@@ -459,7 +459,7 @@ var t = S.zone === "ouaga"
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
-var ESSAI = /\/essai\//.test(location.pathname);
+var ESSAI = /\/essai\//.test(location.pathname) || /[?&]test/.test(location.search);
 /* Compte à rebours promo (heure de Ouaga = UTC) */
 var STOCK_OFFRES = 6; /* à mettre à jour quand le stock change */
 var PROMO_FIN = (function () { var n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 23, 59, 59); })();

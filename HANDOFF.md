@@ -177,3 +177,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - **Agenda** : `tunnel-logger.gs` → `doGet(?dispo=1)` renvoie les créneaux libres (`creneaux_`, réglages `RDV_CFG` : 9 h, 11 h, 15 h, 17 h, 5 jours sans dimanche, au moins 2 h à l'avance). Tout événement de l'agenda principal bloque le créneau ; un événement « toute la journée » bloque la journée sauf si son titre commence par « ~ ». `doPost {agence:1, type:"rdv", slot}` → `rdvReserve_` revérifie sous verrou, crée l'événement (30 min, rencontre 60 min) et passe la fiche en « RDV demandé ». Si le créneau vient d'être pris, le tunnel fait choisir un autre créneau. Si l'agenda ne répond pas, le tunnel propose des créneaux fixes (`creneauxSecours`).
 - Le script a besoin de l'autorisation Google Agenda : après avoir recollé, Déployer → Gérer les déploiements → Nouvelle version, et accepter l'accès à l'agenda.
 - Suivi (onglet Clients Pub, produit « Starter Pack 15 000 ») : Arrivée, Intéressé, Commerce, Pub, Offre vue, Rendez-vous, Numéro donné, Règles acceptées, Clic WhatsApp. App Will Academy → Agence → Tunnel : entonnoir filtré sur le Starter Pack (`AG.offre`).
+
+
+## Tunnel Green Mask EN LIGNE sur Vercel (02/12/2026)
+- Page : https://willshop-app.vercel.app/green-mask/ (fichier `green-mask/index.html` = `tunnels/green-mask-chat.html` enveloppé + pixel Meta 1530587975198974 dans le head). Plus besoin de Systeme.io.
+- À régénérer après chaque modif du tunnel. `?test` dans l'adresse = rien n'est envoyé (Sheet + pixel).
+- Parcours : intérêt → « Pourquoi tu veux le Green Mask ? » → prix animé → ville/quartier → heure de livraison (aujourd'hui avant midi / après-midi / soir, selon l'heure) → numéro → récap 4 500 F → WhatsApp.
