@@ -310,12 +310,12 @@ bot(["Aujourd’hui, tu peux l’avoir à 👇", { card: PA }], function () { se
 /* Étape 2 : le problème */
 function probleme() {
 prog(28);
-bot(["Ok ! Sur ton visage, c’est quoi le souci ?"], function () {
-ask(["Des boutons", "De l’acné", "Des taches", "Un peu de tout"], function (a) {
-S.pb = a;
-track("Veut le produit", { veut: a.slice(0, 20) });
-bot(["Ok ! Le Green Mask va régler ce problème 💪"], temos);
-}, "days");
+bot(["Pourquoi tu veux le Green Mask ?"], function () {
+ask(["😣 J’ai des boutons", "🔴 J’ai de l’acné", "🟤 J’ai des taches", "✨ Je veux une peau propre"], function (a) {
+S.pb = a.replace(/^\S+\s+/, "");
+track("Veut le produit", { veut: S.pb.slice(0, 24) });
+bot(["Ok ! Le Green Mask est fait pour ça 💪"], prix);
+}, "");
 });
 }
 
@@ -334,9 +334,9 @@ send({ type: "visit", step: step, veut: (data && data.veut) || "", zone: S.zone 
 }
 function phoneStep() {
 prog(72);
-bot([S.zone === "ouaga" ? "Ok ! Le livreur va t’appeler sur quel numéro ?" : "Super ! On va te contacter pour l’envoi. C’est quoi ton numéro WhatsApp ?"], function () {
+bot([S.zone === "ouaga" ? "Le livreur t’appelle 10 min avant d’arriver. Ton numéro 👇" : "Super ! On va te contacter pour l’envoi. C’est quoi ton numéro WhatsApp ?"], function () {
 dock.className = "";
-dock.innerHTML = '<div class="form"><input class="fld" id="ftel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ton numéro (ex : 70 12 34 56)" aria-label="Ton numéro WhatsApp"><button class="cta" id="telok" onclick="telOk()">Continuer</button><div class="note" style="text-align:center">Juste pour organiser ta livraison.</div></div>';
+dock.innerHTML = '<div class="form"><input class="fld" id="ftel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ton numéro (ex : 70 12 34 56)" aria-label="Ton numéro WhatsApp"><button class="cta" id="telok" onclick="telOk()">Continuer</button><div class="note" style="text-align:center">🔒 Seulement pour la livraison. Pas de pub.</div></div>';
 var t = document.getElementById("ftel");
 t.addEventListener("keydown", function (e) { if (e.key === "Enter") telOk(); });
 t.addEventListener("focus", function () { setTimeout(function () { t.scrollIntoView({ block: "center" }); }, 300); });
@@ -383,17 +383,40 @@ scroll();
 });
 }
 
-/* Jour */
+/* Jour : à Ouaga on demande l'heure (aujourd'hui = choix normal) */
+function petitDernier() { var b = dock.querySelectorAll(".opt"); if (b.length) b[b.length - 1].classList.add("ask"); }
 function jour() {
 prog(62);
-var q = S.zone === "ouaga" ? "Tu veux être livré(e) aujourd’hui ?" : "Tu veux qu’on l’expédie aujourd’hui ?";
-bot([q], function () {
+if (S.zone !== "ouaga") {
+bot(["Tu veux qu’on l’expédie aujourd’hui ?"], function () {
 ask(["Oui", "Non"], function (a) {
 if (a === "Oui") { S.day = "Aujourd’hui"; track("Jour"); return phoneStep(); }
+autreJour();
+});
+});
+return;
+}
+var h = new Date().getUTCHours(); /* heure de Ouaga */
+var C = [];
+if (h < 11) C.push(["🌞 Avant midi", "Aujourd’hui avant midi"]);
+if (h < 16) C.push(["☀️ L’après-midi", "Aujourd’hui l’après-midi"]);
+if (h < 20) C.push(["🌙 Le soir", "Aujourd’hui le soir"]);
+var auj = C.length > 0;
+if (!auj) C = [["🌞 Demain matin", "Demain matin"], ["☀️ Demain après-midi", "Demain après-midi"], ["🌙 Demain soir", "Demain soir"]];
+var q = auj
+? "Le livreur passe à " + esc(S.lieu) + " aujourd’hui. Tu veux qu’il vienne à quelle heure ?"
+: "Le livreur passe à " + esc(S.lieu) + " demain. Tu veux qu’il vienne à quelle heure ?";
+bot([q], function () {
+ask(C.map(function (c) { return c[0]; }).concat([auj ? "Demain" : "Un autre jour"]), function (a) {
+for (var i = 0; i < C.length; i++) if (C[i][0] === a) { S.day = C[i][1]; track("Jour"); return phoneStep(); }
+autreJour();
+}, "");
+petitDernier();
+});
+}
+function autreJour() {
 bot(["Pas de souci ! On te livre quand ?"], function () {
 ask(["Demain", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"], function (d) { S.day = d; track("Jour"); phoneStep(); }, "days");
-});
-});
 });
 }
 
@@ -428,7 +451,7 @@ return '<div><span>2 sticks Green Mask</span><span>' + fmt(PRODUIT) + '</span></
 }
 function waOrder() {
 var j = S.day.toLowerCase();
-var pb = S.pb ? " Mon souci : " + S.pb.toLowerCase() + "." : "";
+var pb = S.pb ? " " + S.pb + "." : "";
 var t = S.zone === "ouaga"
 ? "Bonjour WillShop, je veux le Green Mask (2 sticks : 3 500 F + 1 000 F livraison = " + fmt(total()) + "), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
 : "Bonjour WillShop, je veux le Green Mask (2 sticks : 3 500 F + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + "." + pb;
