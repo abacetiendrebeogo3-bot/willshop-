@@ -140,6 +140,72 @@ body.drb-on{overflow:hidden}
 /* Réponses toujours visibles sur petits écrans */
 #drb #dock{flex:none}
 @media (max-height:640px){#drb .pcard img{height:110px}#drb .note{padding:7px 10px;font-size:13px}#drb .qbtn{padding:8px 10px}#drb #chat{padding-top:10px}}
+
+/* ===== Intro motion design (04/12) ===== */
+#drb .hrow{width:100%;animation:none}
+#drb .hero{position:relative;width:100%;border-radius:22px;overflow:hidden;background:#fff;border:1px solid #ECEAE3;padding:18px 14px 20px;text-align:center;box-shadow:0 8px 28px rgba(19,34,26,.08);animation:heroIn .5s cubic-bezier(.2,.8,.2,1) both}
+#drb .hero .hst{position:relative;height:180px;display:flex;align-items:flex-end;justify-content:center;gap:14px}
+#drb .hero .hst img{height:148px;width:auto;mix-blend-mode:multiply;opacity:0;position:relative;z-index:1}
+#drb .hero .h1{animation:inL 1.1s cubic-bezier(.16,1,.3,1) .15s forwards,floatA 4s ease-in-out 1.3s infinite}
+#drb .hero .h2{animation:inR 1.1s cubic-bezier(.16,1,.3,1) .15s forwards,floatB 4s ease-in-out 1.3s infinite}
+#drb .hero .sh{position:absolute;left:50%;bottom:-4px;width:150px;height:16px;margin-left:-75px;border-radius:50%;background:radial-gradient(ellipse,rgba(19,34,26,.18),rgba(19,34,26,0) 70%);opacity:0;animation:fadeIn .6s ease .8s forwards}
+#drb .hero .hpr{position:relative;margin-top:14px;opacity:0;animation:priceIn .7s cubic-bezier(.16,1,.3,1) .8s forwards}
+#drb .hero .hpr small{display:block;font:700 12px 'DM Sans',sans-serif;color:#8A938C;letter-spacing:.14em;text-transform:uppercase}
+#drb .hero .hpr b{display:inline-block;font:800 48px 'Bricolage Grotesque',sans-serif;line-height:1.05;color:#B42335;letter-spacing:-.01em}
+#drb .hero .hpr b sup{font-size:.42em;vertical-align:.95em;margin-left:3px}
+#drb .hero .ln{display:block;width:0;height:3px;margin:10px auto 0;border-radius:3px;background:#FCD116;animation:lineGrow .6s cubic-bezier(.16,1,.3,1) 1.2s forwards}
+#drb .hero .hq{position:relative;margin-top:12px;font:800 24px 'Bricolage Grotesque',sans-serif;color:#13221A}
+#drb .hero .hq span{display:inline-block;opacity:0;animation:wordIn .55s cubic-bezier(.16,1,.3,1) forwards}
+#dock.yn{flex-wrap:nowrap}
+#dock.yn .opt{min-height:58px;font-size:18px}
+#dock.yn .opt.y{animation:ynL .55s cubic-bezier(.2,1.4,.4,1) both,blinkY 1.3s ease-in-out .7s infinite!important}
+#dock.yn .opt.n{background:#fff!important;border:2px solid #CFC9B8!important;box-shadow:0 3px 0 #CFC9B8;animation:ynR .55s cubic-bezier(.2,1.4,.4,1) .1s both,blinkN 1.3s ease-in-out 1.35s infinite!important}
+#drb .ben{width:86%;max-width:86%;background:#fff;border:1px solid var(--line);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+#drb .ben .bi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,#E7F1E9,#F6FAF4);font:700 16px 'DM Sans',sans-serif;color:#13221A;opacity:0}
+#drb .ben .bi i{font-style:normal;font-size:22px;flex:none}
+#drb .ben .bi span{flex:1}
+#drb .ben .bi em{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;background:#1C6B37;color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;transform:scale(0)}
+#drb .ben .bi.l{animation:benL .6s cubic-bezier(.2,1.4,.4,1) forwards}
+#drb .ben .bi.r{animation:benR .6s cubic-bezier(.2,1.4,.4,1) forwards}
+#drb .ben .bi em{animation:paPop .35s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:inherit}
+@keyframes heroIn{from{opacity:0;transform:translateY(-14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes fadeIn{to{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes inL{0%{opacity:0;transform:translateX(-140%) rotate(-12deg)}60%{opacity:1}100%{opacity:1;transform:rotate(-5deg)}}
+@keyframes inR{0%{opacity:0;transform:translateX(140%) rotate(12deg)}60%{opacity:1}100%{opacity:1;transform:rotate(5deg)}}
+@keyframes floatA{0%,100%{opacity:1;transform:rotate(-5deg)}50%{opacity:1;transform:translateY(-4px) rotate(-5deg)}}
+@keyframes floatB{0%,100%{opacity:1;transform:rotate(5deg)}50%{opacity:1;transform:translateY(-4px) rotate(5deg)}}
+@keyframes priceIn{0%{opacity:0;transform:translateY(14px) scale(.92);filter:blur(6px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes lineGrow{to{width:70px}}
+@keyframes swayL{0%,100%{opacity:1;transform:translateX(8px) rotate(-8deg)}50%{opacity:1;transform:translateX(8px) translateY(-5px) rotate(-6deg)}}
+@keyframes swayR{0%,100%{opacity:1;transform:translateX(-8px) rotate(8deg)}50%{opacity:1;transform:translateX(-8px) translateY(-5px) rotate(6deg)}}
+@keyframes boom{0%{opacity:1;transform:scale(0)}100%{opacity:0;transform:scale(5)}}
+@keyframes stamp{0%{opacity:0;transform:scale(2.6) rotate(-8deg)}100%{opacity:1;transform:none}}
+@keyframes shine{to{left:130%}}
+@keyframes wordIn{0%{opacity:0;transform:translateY(12px);filter:blur(5px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes ynL{0%{opacity:0;transform:translateX(-120%)}100%{opacity:1;transform:none}}
+@keyframes ynR{0%{opacity:0;transform:translateX(120%)}100%{opacity:1;transform:none}}
+@keyframes blinkY{0%,100%{transform:scale(1);box-shadow:0 3px 0 #C9A400,0 0 0 0 rgba(252,209,22,0)}50%{transform:scale(1.07);box-shadow:0 3px 0 #C9A400,0 0 0 9px rgba(252,209,22,.55)}}
+@keyframes blinkN{0%,100%{transform:scale(1);box-shadow:0 3px 0 #CFC9B8,0 0 0 0 rgba(150,150,140,0)}50%{transform:scale(1.05);box-shadow:0 3px 0 #CFC9B8,0 0 0 8px rgba(150,150,140,.3)}}
+@keyframes benL{0%{opacity:0;transform:translateX(-115%) scale(.9)}100%{opacity:1;transform:none}}
+@keyframes benR{0%{opacity:0;transform:translateX(115%) scale(.9)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#drb .hero *,#drb .ben *{animation-duration:.01s!important;animation-iteration-count:1!important}}
+
+#drb .urg{padding:0;overflow:hidden;white-space:nowrap;position:relative;font-size:14px}
+#drb .urg .tk{display:inline-flex;animation:tick 22s linear infinite}
+#drb .urg .tk span{padding:8px 18px;font-weight:700;position:relative}
+#drb .urg .tk span::after{content:"•";position:absolute;right:-3px;opacity:.6}
+#drb .urg i{font-style:normal}
+#drb .urg .cd{display:inline-block;background:#FFD400;color:#13221A;font-weight:800;border-radius:6px;padding:0 6px;font-variant-numeric:tabular-nums}
+#drb .urg .stk{display:inline-block;background:#fff;color:#B42335;font-weight:800;border-radius:6px;padding:0 6px}
+@keyframes tick{to{transform:translateX(-50%)}}
+/* Bienfaits en grille 2 x 2 : gauche puis droite, ligne par ligne */
+#drb .ben{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:88%;max-width:88%}
+#drb .ben .bi{flex-direction:column;justify-content:center;text-align:center;gap:6px;padding:14px 8px 12px;font-size:15px;line-height:1.25;position:relative;min-height:108px}
+#drb .ben .bi i{font-size:28px}
+#drb .ben .bi em{position:absolute;top:6px;right:6px;width:22px;height:22px;font-size:13px}
+@keyframes benL{0%{opacity:0;transform:translateX(-140%) scale(.85)}70%{opacity:1;transform:translateX(5px)}100%{opacity:1;transform:none}}
+@keyframes benR{0%{opacity:0;transform:translateX(140%) scale(.85)}70%{opacity:1;transform:translateX(-5px)}100%{opacity:1;transform:none}}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -147,7 +213,7 @@ body.drb-on{overflow:hidden}
 <div class="who" style="flex:1"><b>WillShop Beauté</b><span><i class="dot"></i>Conseillère · en ligne</span></div>
 <div class="prog" id="prog" style="width:0"></div>
 </header>
-<div class="urg" id="urg"><b>🔥 Promo 3 500 F : finit aujourd’hui !</b><small>Demain le prix passe à 5 500 F · ⚠️ Il ne reste que <span id="stk">6</span> offres en stock</small></div>
+<div class="urg" id="urg"><div class="tk"><span>🔥 Promo 3 500 F les 2 · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Stock limité : plus que <i class="stk">6</i> offres</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison 1 000 F partout</span><span>📈 Demain le prix passe à 5 500 F</span><span>🔥 Promo 3 500 F les 2 · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Stock limité : plus que <i class="stk">6</i> offres</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison 1 000 F partout</span><span>📈 Demain le prix passe à 5 500 F</span></div></div>
 <div id="chat"></div>
 <div id="dock"></div>
 </div></div>
@@ -287,18 +353,37 @@ function total() { return PRIX[S.zone][S.qty - 1]; }
 /* Étape 1 : intérêt */
 var VIS = { acne: "https://willshop-app.vercel.app/media/green-mask/v-acne.jpg", boutons: "https://willshop-app.vercel.app/media/green-mask/v-boutons.jpg", homme: "https://willshop-app.vercel.app/media/green-mask/v-homme.jpg" };
 function visCard(u) { return '<div class="bub pcard vis"><img src="' + u + '" alt="Green Mask au thé vert, 2 sticks à 3 500 F"></div>'; }
+var INTRO_ASK = null;
 function start() {
 S = { qty: 1 };
 track("Arrivée");
 px("ViewContent", { content_name: "Green Mask Stick x2", value: 3500, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
-bot([{ now: 1, card: visCard(VIS.boutons) }, "Salut 👋 Tu es intéressé(e) par le Green Mask au thé vert ?"], function () {
-ask(["Oui, je suis intéressé(e) 👍", "J’ai une question"], function (a) {
-if (/question/.test(a)) return other();
+var ST = "https://willshop-app.vercel.app/media/green-mask/stick.jpg";
+var q = ["Tu", "es", "intéressé(e)", "?"].map(function (w, i) { return '<span style="animation-delay:' + (1.4 + i * 0.12).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
+add('<div class="row hrow"><div class="hero"><div class="aft"><div class="hst"><img class="h1" src="' + ST + '" alt="Green Mask"><img class="h2" src="' + ST + '" alt="Green Mask"><div class="sh"></div></div><div class="hpr"><small>Les 2 sticks</small><b>3 500<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
+INTRO_ASK = function () {
+ask(["Oui ✅", "Non"], function (a) {
+if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
 px("TunnelDemarre", {}, true);
 track("Étape 1", { veut: "Oui" });
-probleme();
-});
+bienfaits();
+}, "yn");
+var b = dock.querySelectorAll(".opt");
+b[0].className = "opt main y"; b[1].className = "opt n";
+b[0].style.animationDelay = b[1].style.animationDelay = "";
+};
+setTimeout(INTRO_ASK, 1900);
+
+}
+/* Étape 2 : ce que fait le produit (4 points animés gauche / droite) */
+var BIENS = [["😣", "Sèche les <b>boutons</b>"], ["🔴", "Calme l’<b>acné</b>"], ["⚫", "Enlève les <b>points noirs</b>"], ["💧", "Réduit le <b>gras</b> du visage"]];
+function bienfaits() {
+prog(28);
+S.pb = "boutons et acné";
+var h = '<div class="ben">' + BIENS.map(function (x, i) { var d = (0.3 + i * 0.55).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><i>' + x[0] + '</i><span>' + x[1] + '</span><em style="animation-delay:' + (0.3 + i * 0.55 + 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+bot(["Super ! 😍 Le Green Mask agit contre 👇", { card: h }], function () {
+setTimeout(function () { track("Offre vue"); prog(40); zone(); }, 2400);
 });
 }
 /* Témoignages : mettre ici les noms des VRAIES captures WhatsApp (numéros masqués), dans media/green-mask/ */
@@ -478,15 +563,15 @@ var ESSAI = /\/essai\//.test(location.pathname) || /[?&]test/.test(location.sear
 var STOCK_OFFRES = 6; /* à mettre à jour quand le stock change */
 var PROMO_FIN = (function () { var n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 23, 59, 59); })();
 (function cd() {
-var el = document.getElementById("cd"), box = document.getElementById("urg");
-document.getElementById("stk").textContent = STOCK_OFFRES;
-if (!el) return;
+var els = document.querySelectorAll("#urg .cd");
+document.querySelectorAll("#urg .stk").forEach(function (x) { x.textContent = STOCK_OFFRES; });
+if (!els.length) return;
 function z(n) { return (n < 10 ? "0" : "") + n; }
 function tick() {
 var r = Math.floor((PROMO_FIN - Date.now()) / 1000);
 if (r <= 0) { PROMO_FIN += 86400000; r = Math.floor((PROMO_FIN - Date.now()) / 1000); }
 var j = Math.floor(r / 86400), h = Math.floor(r % 86400 / 3600), m = Math.floor(r % 3600 / 60), sec = r % 60;
-el.textContent = (j ? j + "j " : "") + z(h) + ":" + z(m) + ":" + z(sec);
+var t = (j ? j + "j " : "") + z(h) + ":" + z(m) + ":" + z(sec); els.forEach(function (x) { x.textContent = t; });
 setTimeout(tick, 1000);
 }
 tick();
