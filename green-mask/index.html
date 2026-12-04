@@ -208,6 +208,10 @@ body.drb-on{overflow:hidden}
 #drb .ben .bi img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 #drb .ben .bi span{padding:8px 6px 10px;font-size:14.5px;line-height:1.25}
 #drb .ben .bi em{box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#drb .ben .bi{position:relative}
+#drb .ben .bi .ill{position:absolute;left:6px;top:6px;background:rgba(19,34,26,.6);color:#fff;font:600 10px 'DM Sans',sans-serif;padding:2px 6px;border-radius:6px}
+#drb .ben .bi:nth-child(3){grid-column:1 / -1}
+#drb .ben .bi:nth-child(3) img{aspect-ratio:auto;height:240px;object-position:center 35%}
 @keyframes benL{0%{opacity:0;transform:translateX(-140%) scale(.85)}70%{opacity:1;transform:translateX(5px)}100%{opacity:1;transform:none}}
 @keyframes benR{0%{opacity:0;transform:translateX(140%) scale(.85)}70%{opacity:1;transform:translateX(-5px)}100%{opacity:1;transform:none}}
 </style>
@@ -381,11 +385,11 @@ setTimeout(INTRO_ASK, 250);
 
 }
 /* Étape 2 : ce que fait le produit (4 points animés gauche / droite) */
-var BIENS = [["b1.jpg", "Sèche les <b>boutons</b>"], ["b2.jpg", "Calme l’<b>acné</b>"], ["b3.jpg", "Enlève les <b>points noirs</b>"], ["b4.jpg", "Peau <b>nette</b>, moins grasse"]];
+var BIENS = [["b1.jpg", "Sèche les <b>boutons</b>"], ["b2.jpg", "Enlève les <b>points noirs</b>"], ["b3.jpg", "Calme l’<b>acné</b> · peau <b>nette</b>"]];
 function bienfaits() {
 prog(28);
 S.pb = "boutons et acné";
-var h = '<div class="ben">' + BIENS.map(function (x, i) { var d = (0.3 + i * 0.55).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><img src="https://willshop-app.vercel.app/media/green-mask/' + x[0] + '" alt=""><span>' + x[1] + '</span><em style="animation-delay:' + (0.3 + i * 0.55 + 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+var h = '<div class="ben">' + BIENS.map(function (x, i) { var d = (0.3 + i * 0.55).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><img src="https://willshop-app.vercel.app/media/green-mask/' + x[0] + '" alt="Illustration"><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.3 + i * 0.55 + 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
 bot(["Super ! 😍 Le Green Mask agit contre 👇", { card: h }], function () {
 setTimeout(function () { track("Offre vue"); prog(40); zone(); }, 2400);
 });
