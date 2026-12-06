@@ -132,6 +132,15 @@ h2 .count{font:600 13px var(--sans);color:var(--mut)}
 .btn.ghost{background:none}
 .btn.wide{flex:1 1 0;min-width:0}
 .btn[disabled]{opacity:.5;cursor:default}
+/* Mode simple Direction */
+.simple{min-height:calc(100vh - 140px);min-height:calc(100dvh - 140px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:22px;padding:24px 6px}
+.s-text{margin:0;font:600 clamp(21px,6vw,28px)/1.35 var(--sans);color:var(--ink);max-width:30ch;overflow-wrap:anywhere}
+.s-hello{font-size:clamp(28px,9vw,40px)}
+.s-btn{min-height:58px;width:100%;max-width:340px;font-size:18px;border-radius:16px}
+.s-link{font-size:15px}
+body.is-simple #seg{display:none}
+.s-links{display:flex;gap:26px;justify-content:center}
+.s-foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:14px 18px calc(14px + env(safe-area-inset-bottom));font-size:14px}
 select.sel{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px var(--sans);padding:0 8px;max-width:100%}
 .panel{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .panel .opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -890,6 +899,7 @@ function renderLogin(msg) {
 function logout(msg) { store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
 function startTab(r) {
   const tabs = ROLES[r].map(x => x[0]), saved = String(store("ws_tab") || "").split("|");
+  if (r === "ceo") return "home"; // mode simple : la Direction ouvre toujours sur « Bonjour »
   if (saved[1] === dayKey() && tabs.includes(saved[0])) return saved[0];
   if (r === "sales" && store("ws_dayDone") === dayKey()) return "home";
   return tabs[0];
@@ -1410,8 +1420,82 @@ function renderReview() {
         <button class="btn pri" data-rev="${last ? "end" : i + 1}">${last ? "Ouvrir le tableau de bord" : "Suivant →"}</button></div>
     </section>`;
 }
+/* ---------- Direction : mode simple (06/12/2026) : chaque écran = 1 phrase + 1 bouton ----------
+   S'affiche à la place de l'Accueil Direction. « Tout voir » ouvre l'accueil complet (jusqu'à la prochaine ouverture de l'app). */
+let simpleOff = false, sStep = 0;
+const nb = (n, un, plusieurs) => n + "\u00a0" + (n > 1 ? (plusieurs || un + "s") : un);
+const nF = n => F(n).replace(/ /g, "\u00a0"); // montant jamais coupé en fin de ligne
+// Nombre de personnes qui ont écrit sur WhatsApp un jour donné (superviseur). null = WhatsApp pas connecté ou pas encore lu.
+function waPeople(day) {
+  if (!svData || !svData.last) return null;
+  const k = startOfDay(day).getTime(), tels = new Set();
+  (svData.msgs || []).forEach(r => { const at = new Date(r[0]); if (r[3] === "IN" && !isNaN(at) && startOfDay(at).getTime() === k) tels.add(String(r[1])); });
+  return tels.size;
+}
+function simpleBilan() {
+  const y0 = new Date(today().getTime() - DAY);
+  const cmd = orders.filter(o => !isProspect(o) && !isPromise(o) && !is(o, /^annul/i) && sameDay(o.date, y0)).length;
+  const liv = orders.filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, y0)).length;
+  const cash = orders.filter(o => o.payeLe && sameDay(o.payeLe, y0) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
+  const pub = pubFor(y0), wa = waPeople(y0);
+  const last = svData && svData.last ? new Date(svData.last) : null;
+  const p1 = wa === 0 && last && last < y0 ? "Aucun message WhatsApp reçu depuis le " + last.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + "." : wa === null ? (svLoading || (!svData && !svErr) ? "Lecture de WhatsApp…" : "WhatsApp pas connecté.") : wa ? nb(wa, "personne") + (wa > 1 ? " ont écrit" : " a écrit") + " sur WhatsApp." : "Personne n'a écrit sur WhatsApp.";
+  const p2 = cmd ? nb(cmd, "commande") + ", " + nb(liv, "livrée") + "." : liv ? "Pas de nouvelle commande, " + nb(liv, "livrée") + "." : "Aucune commande.";
+  const p3 = cash ? nF(cash) + " encaissés" + (pub !== null ? " pour " + nF(pub) + " de pub." : ".") : pub ? nF(pub) + " de pub, rien encaissé." : "Rien encaissé.";
+  return { y0, cmd, liv, cash, pub, text: "Hier :<br>" + p1 + "<br>" + p2 + "<br>" + p3 + (pub === null ? " Pub pas notée." : "") };
+}
+// Un écran par souci, seulement s'il y en a
+function simpleIssues() {
+  const h = new Date().getHours(), t0 = today(), y0 = new Date(t0.getTime() - DAY), t1 = t0.getTime() + DAY, out = [];
+  caisse().aValider.forEach(r => out.push({ text: `${esc(r.livreur)} dit avoir remis ${nF(r.montant)}.`, btn: "Reçu ✓", act: "remok:" + r.id, alt: "Pas reçu", altAct: "remko:" + r.id }));
+  const noDriver = orders.filter(o => isToDeliver(o) && !o.livreur && (deliveryDate(o) || 0) <= t1).length;
+  if (noDriver) out.push({ text: nb(noDriver, "livraison") + (noDriver > 1 ? " n'ont" : " n'a") + " pas de livreur.", btn: "Choisir le livreur", act: "todo:assign" });
+  const late = orders.filter(o => is(o, /^nouv/i) && o.date && Date.now() - o.date.getTime() > 2 * 3600000).length;
+  if (late) out.push({ text: nb(late, "client") + (late > 1 ? " attendent" : " attend") + " un appel depuis plus de 2 h.", btn: "Voir qui appeler", act: "todo:call" });
+  stockStats().filter(x => x.dispo <= 0).forEach(x => out.push({ text: `${esc(x.produit)} : stock épuisé.`, btn: "Voir le stock", act: "tab:stock" }));
+  if (h < 18 && pubFor(y0) === null) out.push({ text: "La pub d'hier n'est pas notée.", btn: "Noter la pub", act: "tab:camp" });
+  if (h >= 18 && pubFor(t0) === null) out.push({ text: "Note la pub d'aujourd'hui.", btn: "Noter la pub", act: "tab:camp" });
+  return out;
+}
+function simpleScreens() {
+  const h = new Date().getHours(), t0 = today(), b = salesBuckets();
+  const toDay = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length, call = b.call.length;
+  const first = myName ? myName.split(" ")[0] : "";
+  const todayTxt = toDay || call ? "Aujourd'hui : " + [toDay ? nb(toDay, "livraison") + " à faire" : "", call ? nb(call, "client") + " à confirmer" : ""].filter(Boolean).join(" et ") + "."
+    : "Rien de prévu aujourd'hui. Tout est en ordre 👍";
+  return [
+    { text: (h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir") + " " + esc(first) + " 👋", btn: h < 15 ? "Bilan d'hier" : "Voir le bilan", act: "next", hello: true },
+    { text: simpleBilan().text, btn: "Et aujourd'hui ?", act: "next" },
+    ...simpleIssues().map(x => ({ ...x, issue: true })),
+    toDay || call ? { text: todayTxt, btn: "Voir la liste", act: toDay ? "todo:jour" : "todo:call", last: true } : { text: todayTxt, btn: "Retour au début", act: "restart", last: true }
+  ];
+}
+function renderSimple() {
+  if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "home" && isSimple()) render(); }), 0);
+  const all = simpleScreens(), i = Math.min(sStep, all.length - 1), x = all[i];
+  return `<section class="simple" aria-live="polite">
+    <p class="s-text${x.hello ? " s-hello" : ""}">${x.text}</p>
+    <button class="btn pri s-btn" data-s="${x.act}">${x.btn}</button>
+    ${x.issue ? `<div class="s-links">${x.alt ? `<button class="linkbtn s-link" data-s="${x.altAct}">${x.alt}</button>` : ""}<button class="linkbtn s-link" data-s="next">Plus tard</button></div>` : ""}
+    <div class="s-foot">${i > 0 ? `<button class="linkbtn" data-s="back">← Retour</button>` : "<span></span>"}<button class="linkbtn" data-s="full">Tout voir</button></div>
+  </section>`;
+}
+const isSimple = () => role === "ceo" && realRole === "ceo" && !simpleOff && tab === "home";
+function simpleGo(a) {
+  const [k, v] = a.split(":"), n = simpleScreens().length;
+  if (k === "next") sStep = Math.min(sStep + 1, n - 1);
+  else if (k === "back") sStep = Math.max(0, Math.min(sStep, n - 1) - 1);
+  else if (k === "restart") sStep = 0;
+  else if (k === "full") { simpleOff = true; reviewStep = -1; }
+  else if (k === "remok" || k === "remko") { validateRemise(isNaN(+v) ? v : +v, k === "remko"); return; }
+  else if (k === "tab") { sStep++; tab = v; }
+  else if (k === "todo") { if (!/^(jour|call)$/.test(v)) sStep++; ordersMode = "todo"; store("ws_omode", "todo"); jumpGroup = v; tab = "orders"; }
+  window.scrollTo(0, 0); render();
+  if (k === "todo") { const el = document.getElementById("grp-" + v); if (el) el.scrollIntoView({ behavior: "smooth" }); }
+}
 function renderHome() {
   if (role === "sales") return renderSalesHome();
+  if (isSimple()) return renderSimple();
   if (reviewStep >= 0) return renderReview();
   const s = stats(dirSourceFilter), al = alerts(), fu = funnel(today(), /minceur/i), sb = salesBuckets();
   const chStats = channelStats(), ps = promiseStats();
@@ -1434,7 +1518,7 @@ function renderHome() {
   const tile = (go, l, v, sub, hot) => `<button class="tile${hot ? " hot" : ""}" ${go}><span class="l">${l}</span><b>${v}</b><small>${sub}</small></button>`;
   return `
     <h1>${h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"} ${esc(myName)}</h1>
-    <p class="sub">${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · <button class="linkbtn" data-rev="0">revue du matin</button></p>
+    <p class="sub">${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · <button class="linkbtn" data-rev="0">revue du matin</button>${realRole === "ceo" ? ` · <button class="linkbtn" data-s="simple">mode simple</button>` : ""}</p>
     
     <!-- Filtre par canal de vente -->
     <div class="chan-seg" role="tablist" aria-label="Filtrer par canal">
@@ -3128,9 +3212,12 @@ function render() {
   if (!cred) return renderLogin("");
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
+  const simple = isSimple();
+  document.getElementById("nav").hidden = simple; document.body.classList.toggle("is-simple", simple);
+  if (fab && simple) fab.hidden = true;
   const y = window.scrollY;
   const R = { camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
-  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button></p>` + (sh ? sheetHtml() : "");
+  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button></p>`) + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3172,6 +3259,7 @@ function bind() {
     setTimeout(() => { b.textContent = label; }, 1500);
   });
   view.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
+  view.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { if (b.dataset.s === "simple") { simpleOff = false; sStep = 0; window.scrollTo(0, 0); render(); } else simpleGo(b.dataset.s); });
   view.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { const v = b.dataset.rev; if (v === "end") { reviewStep = -1; store("ws_review", dayKey()); } else reviewStep = +v; window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { setRole("ceo", b.dataset.go); });
   view.querySelectorAll("[data-step-go]").forEach(b => b.onclick = () => { salesStep = Math.min(+b.dataset.stepGo, SALES_STEPS.length); if (salesStep >= SALES_STEPS.length) store("ws_dayDone", dayKey()); window.scrollTo(0, 0); render(); });
