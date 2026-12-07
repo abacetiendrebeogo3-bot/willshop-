@@ -1198,7 +1198,7 @@ const NEXT_Q = {
   assign: "Choisis qui livre ce client.",
   fid: "Client déjà livré. Envoie ce message pour garder le lien et le faire racheter."
 };
-const TAGS = ["VIP", "Fidèle", "Nouveau client", "Pressé", "Hésitant", "Ne pas relancer"];
+const TAGS = ["VIP", "Fidèle", "Nouveau client", "Pressé", "Hésitant", "Ne pas relancer", "IA à vérifier"];
 const TAG_CLS = { "VIP": "t-vip", "Fidèle": "t-fid", "Nouveau client": "t-new", "Pressé": "t-vite", "Hésitant": "t-hes", "Ne pas relancer": "t-stop" };
 const TAG_RE = /\s*\[Tags?:([^\]]*)\]\s*/i;
 const tagsOf = o => { const m = TAG_RE.exec(o.note || ""); return m ? m[1].split(",").map(x => x.trim()).filter(Boolean) : []; };
@@ -3179,7 +3179,7 @@ function render() {
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
   const y = window.scrollY;
   const R = { camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
-  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
+  view.innerHTML = ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "") + (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3187,6 +3187,7 @@ const findO = el => orders.find(x => x.row === +el.closest("[data-row]").dataset
 function bind() {
   bindSheet();
   if (tab === "wa") bindSv();
+  bindDaily();
   if (tab === "camp") bindCamp();
   view.querySelectorAll("[data-dir-src]").forEach(b => b.onclick = () => { dirSourceFilter = b.dataset.dirSrc; render(); });
   view.querySelectorAll("[data-client-filter]").forEach(b => b.onclick = () => { clientFilter = b.dataset.clientFilter; render(); });
@@ -3391,7 +3392,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 29; // même numéro que willshop-vN dans sw.js
+const APP_V = 30; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -3471,6 +3472,82 @@ async function aiRun(id, yes) {
     a.state = "done"; if (m.content !== undefined) m.content += "\n(Fait : " + a.label + ")"; toast("C'est enregistré ✓");
   } catch (e) { a.state = "err"; a.err = e.message; }
   render();
+}
+
+/* ---------- Automatique : l'IA crée les commandes vues sur WhatsApp (toutes les 30 min, app ouverte) ---------- */
+const AUTO_TAG = "IA à vérifier", AUTO_EVERY = 30 * 60000;
+let autoBusy = false;
+async function autoOrders() {
+  if (autoBusy || !sample || !cred || !loaded || !["ceo", "sales"].includes(realRole)) return;
+  const last = Number(localStorage.getItem("ws_auto_at") || 0);
+  if (Date.now() - last < AUTO_EVERY) return;
+  autoBusy = true; localStorage.setItem("ws_auto_at", String(Date.now()));
+  try {
+    await loadSv(true); if (!svData) return;
+    const from = Math.max(last, Date.now() - SV_D), since = Date.now() - SV_D, by = {};
+    const perso = {}; (svData.suivi || []).forEach(x => { if (x[1] === "perso") perso[svKey(x[0])] = 1; });
+    (svData.msgs || []).forEach(r => { const at = new Date(r[0]); if (isNaN(at) || at < since || perso[svKey(r[1])]) return; const c = by[r[1]] || (by[r[1]] = { nom: "", neuf: false, lignes: [] }); if (r[2] && r[3] === "IN") c.nom = r[2]; if (r[3] === "IN" && at >= from) c.neuf = true; c.lignes.push(`${at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} ${r[3] === "OUT" ? "COMMERCIALE" : "CLIENT"} : ${String(r[4] || "").slice(0, 300)}`); });
+    const enCours = tel => orders.some(o => svKey(o.tel) === svKey(tel) && !/^(annul|livr|échec|echec)/i.test(o.statut || ""));
+    const convs = Object.entries(by).filter(([tel, c]) => c.neuf && !enCours(tel)).slice(0, 30).map(([tel, c]) => `--- ${c.nom || "?"} +${tel}\n${c.lignes.slice(-30).join("\n")}`);
+    if (!convs.length) return;
+    const prompt = `Tu es l'assistant de WillShop (Ouagadougou). Voici des discussions WhatsApp récentes avec des clients sans commande en cours.
+Appelle l'outil commande_creer UNIQUEMENT pour les clients qui ont clairement commandé (ils veulent être livrés, donnent un lieu ou un jour, disent « je prends », « livrez-moi », « passez »…). Rien pour une simple question, un prix demandé ou un client qui hésite. N'invente ni produit ni prix.
+Produits et prix (stock) : ${stock.map(x => x.produit + (x.vente ? " " + x.vente + " F l'unité" : "")).join(" ; ") || "non renseigné"}.
+Ne réponds rien d'autre que les appels d'outil.
+
+${convs.join("\n\n")}`;
+    const { actions } = await sample(prompt, { tools: true });
+    const found = (actions || []).filter(a => a.name === "commande_creer");
+    if (!found.length) return;
+    await load(true); // relire le Sheet juste avant d'écrire, pour éviter les doublons
+    let n = 0; const faits = {};
+    for (const a of found) {
+      const d = aiDescribe(a), q = d.input; if (!q || !q.tel || String(q.tel).length < 8 || enCours(q.tel) || faits[svKey(q.tel)]) continue;
+      const it = q.produit && q.produit !== "?" ? aiFindStock(q.produit) : null;
+      await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: it ? it.produit : "? (à compléter)", qte: q.qte || 1, prix: q.prix || 0, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "[Tags: " + AUTO_TAG + "] Créée par l'IA" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") });
+      faits[svKey(q.tel)] = 1; n++;
+    }
+    if (n) { toast(`🤖 L'IA a créé ${n} commande${n > 1 ? "s" : ""} à vérifier`); await load(true); }
+  } catch (e) { console.warn("autoOrders", e); }
+  finally { autoBusy = false; }
+}
+setInterval(autoOrders, 60000);
+setTimeout(autoOrders, 20000);
+
+/* ---------- Accueil : commandes de l'IA à vérifier, point du soir, bilan du jour ---------- */
+let eveOpen = null;
+function dailyHtml() {
+  const t0 = today(), h = new Date().getHours();
+  const ia = orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i));
+  const iaHtml = ia.length ? `<article class="card" style="border-left:4px solid var(--bx);margin-bottom:12px"><div class="eyebrow">🤖 L'IA a créé ${ia.length} commande${ia.length > 1 ? "s" : ""} à vérifier</div>
+    ${ia.map(o => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="who" style="font-size:15px">${esc(o.nom || o.tel)} · ${esc(o.produit)} x${o.qte} · ${o.prix ? F(o.prix) : "prix ?"}</div>
+      <div class="meta">${esc([o.lieu, o.jour].filter(Boolean).join(" · "))}${noteText(o) ? " · " + esc(noteText(o).slice(0, 140)) : ""}</div>
+      <div class="actions"><button class="btn small pri" data-iaok="${o.row}">✅ C'est bon</button><button class="btn small" data-iaedit="${o.row}">Corriger</button><button class="btn small ghost" data-iano="${o.row}">Pas une commande</button></div></div>`).join("")}</article>` : "";
+  // Point du soir : livraisons prévues jusqu'à aujourd'hui, pas encore livrées
+  const aLivrer = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || t0) <= t0 && !tagsOf(o).includes(AUTO_TAG));
+  const showEve = aLivrer.length && (h >= 19 || eveOpen === true) && eveOpen !== false;
+  const eveHtml = !aLivrer.length ? "" : showEve ? `<article class="card" style="border-left:4px solid var(--gold);margin-bottom:12px"><div class="c-top"><div class="eyebrow">🌙 Point du soir : ${aLivrer.length} livraison${aLivrer.length > 1 ? "s" : ""} du jour</div><button class="btn small ghost" data-eve="0">Fermer</button></div>
+    ${aLivrer.map(o => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="who" style="font-size:15px">${esc(o.nom || o.tel)} · ${esc(o.produit)} · ${F(o.prix)}</div><div class="meta">${esc([o.lieu, o.livreur].filter(Boolean).join(" · "))} · Livrée ?</div>
+      <div class="actions"><button class="btn small pri" data-evok="${o.row}|Espèces">Oui, espèces</button><button class="btn small pri" data-evok="${o.row}|Orange Money">Oui, Orange Money</button><button class="btn small pri" data-evok="${o.row}|Moov Money">Oui, Moov</button><button class="btn small ghost" data-evno="${o.row}">Non, demain</button></div></div>`).join("")}</article>`
+    : `<div class="actions" style="margin-bottom:10px"><button class="btn small" data-eve="1">🌙 Point des livraisons du jour (${aLivrer.length})</button></div>`;
+  // Bilan du jour (calculé, sans IA)
+  const recues = orders.filter(o => o.date && sameDay(o.date, t0) && !is(o, /^(prospect|annul)/i) && o.type !== "promesse");
+  const livrees = orders.filter(o => o.livreeLe && sameDay(o.livreeLe, t0) && is(o, /^livr/i));
+  const encaisse = orders.filter(o => o.payeLe && sameDay(o.payeLe, t0) && !is(o, /^annul/i)).reduce((n, o) => n + (Number(o.prix) || 0), 0);
+  const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
+  const pub = pubFor(t0) || 0, reste = encaisse - pub - cout;
+  const bilan = `<article class="card" style="margin-bottom:16px"><div class="eyebrow">📊 Bilan du jour</div>
+    <div class="meta" style="color:var(--ink);font-size:15px;line-height:1.7;margin-top:6px">Commandes reçues : <b>${recues.length}</b> · Livrées : <b>${livrees.length}</b><br>Encaissé : <b>${F(encaisse)}</b>${realRole === "ceo" ? `<br>Pub : ${pubFor(t0) === null ? "pas saisie" : F(pub)}${cout ? " · Coût produits : " + F(cout) : ""}<br>Il reste : <b>${F(reste)}</b>` : ""}</div></article>`;
+  return iaHtml + eveHtml + bilan;
+}
+function bindDaily() {
+  const find = r => orders.find(o => o.row === Number(r));
+  view.querySelectorAll("[data-iaok]").forEach(b => b.onclick = () => { const o = find(b.dataset.iaok); if (!o) return; const nt = tagsOf(o).filter(t => t !== AUTO_TAG), note = ((nt.length ? "[Tags: " + nt.join(", ") + "] " : "") + noteText(o)).trim(); change(o, { note }, { note }, "Commande validée ✓"); });
+  view.querySelectorAll("[data-iano]").forEach(b => b.onclick = () => { const o = find(b.dataset.iano); if (o) change(o, { statut: "Annulée" }, { statut: "Annulée" }, "Retirée : ce n'était pas une commande"); });
+  view.querySelectorAll("[data-iaedit]").forEach(b => b.onclick = () => { const o = find(b.dataset.iaedit); if (o) { tab = "orders"; query = o.tel; render(); } });
+  view.querySelectorAll("[data-eve]").forEach(b => b.onclick = () => { eveOpen = b.dataset.eve === "1"; render(); });
+  view.querySelectorAll("[data-evok]").forEach(b => b.onclick = () => { const [r, pay] = b.dataset.evok.split("|"), o = find(r); if (o) delivered(o, pay); });
+  view.querySelectorAll("[data-evno]").forEach(b => b.onclick = () => { const o = find(b.dataset.evno); if (o) reschedule(o, new Date(today().getTime() + DAY)); });
 }
 
 /* ---------- Invitation ---------- */
