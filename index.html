@@ -1479,6 +1479,18 @@ function ceoScreens() {
   const wa = waPeopleSince(since);
   S.push({ text: wa === null ? (svLoading || (!svData && !svErr) ? "Lecture de WhatsApp…" : "WhatsApp n'est pas connecté.<br>Je ne peux pas compter les messages.")
     : wa ? "Pendant ton absence,<br>" + nb(wa, "personne") + (wa > 1 ? " t'ont écrit" : " t'a écrit") + " sur WhatsApp." : "Personne n'a écrit sur WhatsApp pendant ton absence.", btn: "Suivant" });
+  // Tunnel : visites, numéros laissés, commandes, puis chaque client du tunnel qui veut être livré
+  const vis = visits.filter(v => after(v.date));
+  const tun = orders.filter(o => (o.source || "Tunnel") === "Tunnel" && after(o.date) && !is(o, /^annul/i) && !isPromise(o));
+  const tCmd = tun.filter(o => !isProspect(o)), tPro = tun.filter(o => isProspect(o));
+  if (vis.length || tun.length) {
+    const pc = {}; [...vis, ...tun].forEach(x => { if (x.produit) pc[x.produit] = (pc[x.produit] || 0) + 1; });
+    const top = Object.keys(pc).sort((a, c) => pc[c] - pc[a])[0], nom = top && Object.keys(pc).length === 1 ? "Tunnel " + esc(top) : "Tunnels";
+    S.push({ text: "🌐 " + nom + " depuis ta dernière visite :<br>" + nb(vis.length, "personne") + (vis.length > 1 ? " l'ont ouvert" : " l'a ouvert") + ",<br>" + (tCmd.length ? nb(tCmd.length, "commande") : "aucune commande") + (tPro.length ? ", " + nb(tPro.length, "numéro") + " laissé" + (tPro.length > 1 ? "s" : "") + " sans finir" : "") + ".", btn: "Suivant" });
+    tCmd.filter(o => is(o, /^nouv/i)).forEach(o => S.push({ key: "tun" + o.row,
+      text: "🛒 " + (o.nom ? "<b>" + esc(o.nom) + "</b>" : "Un client") + " veut sa livraison" + (o.lieu ? " à " + esc(o.lieu) : "") + (o.jour ? ", " + esc(o.jour.toLowerCase()) : "") + ".<br>" + prodLine(o),
+      btn: "Écrire sur WhatsApp", href: waLink(o.tel, msgFor(o, taskFor(o))), attr: `data-swa="${o.row}" data-sdo="tun${o.row}"`, links: [telA(o.tel)], later: true }));
+  }
   const nouv = orders.filter(o => !isProspect(o) && !isPromise(o) && !is(o, /^annul/i) && after(o.date) && !tagsOf(o).includes(AUTO_TAG)).length;
   S.push({ text: nouv ? nb(nouv, "nouvelle commande", "nouvelles commandes") + " depuis ta dernière visite." : "Pas de nouvelle commande depuis ta dernière visite.", btn: "Suivant" });
   orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).forEach(o => S.push({ key: "ia" + o.row,
@@ -3664,7 +3676,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 34; // même numéro que willshop-vN dans sw.js
+const APP_V = 35; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
