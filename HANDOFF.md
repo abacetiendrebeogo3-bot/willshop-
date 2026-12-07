@@ -96,7 +96,7 @@
 - Contrôle fait : `eslint no-undef` sur tout le JS (aucune autre fonction inconnue) + test des boutons avec un faux Sheet (Playwright, 320 et 375 px).
 - **Dictée vocale dans l'Assistant** : bouton micro à gauche de la zone de texte (`micToggle()`, `micListen()`, `micStop()`). Reconnaissance vocale du navigateur (`SpeechRecognition`, `fr-FR`), **gratuite**, a besoin d'internet. Relance toute seule après un silence (2 min max) ; le bouton rouge arrête et envoie. Si le navigateur ne sait pas faire : message « utilise le micro du clavier ». Le micro s'arrête si on quitte l'onglet.
 
-### Commandes payées restées à 0 F (07/12/2026, v35)
+### Commandes payées restées à 0 F (07/12/2026, v36)
 - Causes vues dans le Sheet : (1) commandes créées par l'IA avec produit « ? (à compléter) » et prix 0 → marquées payées, elles comptent 0 F ; (2) statut mis à « Livrée » depuis la liste des statuts, sans passer par le paiement → rien d'encaissé.
 - Fiche commande (`sheetHtml()` vue `pay`) : si le prix est 0 (ou produit « ? »), on demande le **montant** (+ le produit) avant le mode de paiement. Déjà payée à 0 F : bouton « Enregistrer le montant » (corrige seulement le prix).
 - Statut « Livrée » sans paiement → ouvre « Payé comment ? » (`sh.deliver`) puis `delivered()`.
