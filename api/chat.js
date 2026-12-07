@@ -17,6 +17,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { ligne, tag: { type: "string", enum: TAGS }, retirer: { type: "boolean" } }, required: ["ligne", "tag"] } },
   { name: "commande_note", description: "Ajouter une note à une commande (la note existante est gardée).",
     input_schema: { type: "object", properties: { ligne, note: { type: "string" } }, required: ["ligne", "note"] } },
+  { name: "commande_creer", description: "Créer une commande vue dans une discussion WhatsApp (le client a clairement dit qu'il veut acheter ou être livré). Mets \"?\" pour un produit non dit et 0 pour un prix inconnu : n'invente rien.",
+    input_schema: { type: "object", properties: { nom: { type: "string" }, tel: { type: "string", description: "Numéro du client, chiffres seulement" }, produit: { type: "string", description: "Nom du produit tel qu'écrit dans le stock, ou ?" }, qte: { type: "integer", minimum: 1 }, prix: { type: "integer", description: "Prix total en F, 0 si inconnu" }, lieu: { type: "string", description: "Quartier ou ville de livraison" }, jour: { type: "string", description: "Jour de livraison dit par le client (Aujourd'hui, Demain, lundi…)" }, preuve: { type: "string", description: "La phrase du client qui montre la commande" } }, required: ["nom", "tel", "produit", "qte", "prix", "preuve"] } },
   { name: "relance_faite", description: "Marquer comme faite la tâche du jour d'une commande (relance, rappel, message de livraison…).",
     input_schema: { type: "object", properties: { ligne }, required: ["ligne"] } }
 ];

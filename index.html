@@ -3011,6 +3011,30 @@ async function svMark(tel, etat, heures) {
 }
 // L'IA écrit un message adapté pour chaque client de la liste (15 max). Rien n'est envoyé : la commerciale touche « Écrire ».
 let svAiAllBusy = "";
+// L'IA lit les discussions des dernières 24 h et propose les commandes à créer (rien n'est créé sans « Confirmer »)
+let svFind = null, svFindBusy = false;
+async function svFindOrders() {
+  if (!sample || svFindBusy) return;
+  svFindBusy = true; render();
+  try {
+    if (!svData) await loadSv(true);
+    const since = Date.now() - SV_D, by = {};
+    (svData && svData.msgs || []).forEach(r => { const at = new Date(r[0]); if (isNaN(at) || at < since) return; (by[r[1]] = by[r[1]] || { nom: "", lignes: [] }); if (r[2] && r[3] === "IN") by[r[1]].nom = r[2]; by[r[1]].lignes.push(`${at.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} ${r[3] === "OUT" ? "COMMERCIALE" : "CLIENT"} : ${String(r[4] || "").slice(0, 300)}`); });
+    const convs = Object.entries(by).filter(([tel]) => !orders.some(o => svKey(o.tel) === svKey(tel) && !/^(annul|livr|échec|echec)/i.test(o.statut || ""))).slice(0, 40)
+      .map(([tel, c]) => `--- ${c.nom || "?"} +${tel}\n${c.lignes.slice(-30).join("\n")}`);
+    if (!convs.length) { svFind = { content: "Aucune nouvelle discussion sans commande ces dernières 24 h.", actions: [] }; return; }
+    const prompt = `Tu es l'assistant de WillShop (Ouagadougou). Voici les discussions WhatsApp des dernières 24 h avec des clients qui n'ont PAS encore de commande dans l'app.
+Trouve les clients qui ont clairement passé une commande (ils veulent être livrés, donnent un lieu, un jour, une quantité, disent « je prends », « livrez-moi »…). Pour chacun, appelle l'outil commande_creer. N'appelle rien pour une simple question ou un client hésitant.
+Produits et prix (stock) : ${stock.map(x => x.produit + (x.vente ? " " + x.vente + " F l'unité" : "")).join(" ; ") || "non renseigné"}.
+Ensuite, écris UNE phrase courte : combien de commandes trouvées.
+
+${convs.join("\n\n")}`;
+    const { text, actions } = await sample(prompt, { tools: true });
+    svFind = { content: text || "", actions: (actions || []).filter(a => a.name === "commande_creer").map(a => Object.assign(aiDescribe(a), { state: "wait" })) };
+    if (!svFind.actions.length && !svFind.content) svFind.content = "Aucune commande trouvée dans les discussions.";
+  } catch (e) { banner("IA : " + esc(e.message)); }
+  finally { svFindBusy = false; render(); }
+}
 async function svAiAll() {
   const todo = svAlerts().filter(a => (svFilter === "all" || a.prio === svFilter) && !svAi[a.tel]).slice(0, 15);
   for (let k = 0; k < todo.length; k++) { svAiAllBusy = (k + 1) + "/" + todo.length; await svAskAi(todo[k]); }
@@ -3095,7 +3119,8 @@ function renderSv() {
     ${svConnCard()}
     ${health}
     ${svErr ? `<div class="banner err">${esc(svErr)}</div>` : ""}
-    <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button>${svAiReady && list.length ? `<button class="btn small pri" id="svAiAll" ${svAiAllBusy ? "disabled" : ""}>${I_SPARK} ${svAiAllBusy ? "L'IA écrit " + svAiAllBusy : "L'IA prépare tout"}</button>` : ""}</div>
+    <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button>${sample ? `<button class="btn small pri" id="svFind" ${svFindBusy ? "disabled" : ""}>🛒 ${svFindBusy ? "L'IA lit…" : "L'IA cherche les commandes"}</button>` : ""}${svAiReady && list.length ? `<button class="btn small pri" id="svAiAll" ${svAiAllBusy ? "disabled" : ""}>${I_SPARK} ${svAiAllBusy ? "L'IA écrit " + svAiAllBusy : "L'IA prépare tout"}</button>` : ""}</div>
+    ${svFind ? `<div style="margin:6px 0 14px">${svFind.content ? `<div class="meta" style="margin-bottom:6px">${esc(svFind.content)}</div>` : ""}${svFind.actions.map((a, j) => aiCard(a, "w:" + j)).join("")}</div>` : ""}
     ${svAllHtml(all.length === 0)}
     <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>`;
 }
@@ -3114,6 +3139,10 @@ function bindSv() {
   const g = id => document.getElementById(id);
   if (g("svRefresh")) g("svRefresh").onclick = () => loadSv();
   if (g("svAiAll")) g("svAiAll").onclick = svAiAll;
+  if (g("svFind")) g("svFind").onclick = svFindOrders;
+  view.querySelectorAll("[data-aiok]").forEach(b => b.onclick = () => aiRun(b.dataset.aiok, true));
+  view.querySelectorAll("[data-aino]").forEach(b => b.onclick = () => aiRun(b.dataset.aino, false));
+  view.querySelectorAll("[data-aied]").forEach(b => b.onclick = () => { aiEdit(b.dataset.aied); render(); });
   if (g("svConn")) g("svConn").onclick = svWaConnect;
   if (g("svDisc")) g("svDisc").onclick = svWaDisconnect;
   if (g("svStat")) g("svStat").onclick = () => { svWa = { state: "…" }; render(); svWaStatus(); };
@@ -3258,6 +3287,7 @@ function bind() {
   view.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => askAI(b.dataset.sugg));
   view.querySelectorAll("[data-aiok]").forEach(b => b.onclick = () => aiRun(b.dataset.aiok, true));
   view.querySelectorAll("[data-aino]").forEach(b => b.onclick = () => aiRun(b.dataset.aino, false));
+  view.querySelectorAll("[data-aied]").forEach(b => b.onclick = () => { aiEdit(b.dataset.aied); render(); });
 }
 function setRole(r, t) {
   role = r; tab = t || ROLES[r][0][0]; query = ""; panel = null; filter = "all";
@@ -3361,7 +3391,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 28; // même numéro que willshop-vN dans sw.js
+const APP_V = 29; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -3380,6 +3410,18 @@ function aiDescribe(a) {
     const after = i.type === "inventaire" ? q : i.type === "entree" ? it.stock + q : it.stock - q;
     return { name: a.name, input: Object.assign({}, i, { produit: it.produit, quantite: q }), ok: true, label: `Stock ${it.produit} : ${it.stock} → ${after}` + (i.type === "entree" ? ` (entrée de ${q})` : i.type === "perte" ? ` (perte de ${q})` : "") };
   }
+  if (a.name === "commande_creer") {
+    const tel = String(i.tel || "").replace(/\D/g, ""), k = svKey(tel);
+    if (tel.length < 8) return bad("Numéro du client manquant.");
+    const deja = orders.find(x => svKey(x.tel) === k && !/^(annul|livr|échec|echec)/i.test(x.statut || ""));
+    if (deja) return bad(`${i.nom || "+" + tel} a déjà une commande en cours : ${deja.produit}, ${deja.statut} (ligne ${deja.row}).`);
+    const it = i.produit && i.produit !== "?" ? aiFindStock(i.produit) : null, qte = Math.max(1, Math.round(Number(i.qte) || 1));
+    const prix = Math.round(Number(i.prix) || 0) || (it && it.vente ? it.vente * qte : 0);
+    const inp = Object.assign({}, i, { tel, qte, prix, produit: it ? it.produit : (i.produit || "?") });
+    const manque = [!it && "produit", !prix && "prix"].filter(Boolean);
+    return { name: a.name, input: inp, ok: !manque.length, edit: true, preuve: i.preuve || "",
+      label: `🛒 ${i.nom || "Client"} · +${tel} · ${inp.produit} x${qte} · ${prix ? F(prix) : "prix ?"}${i.lieu ? " · " + i.lieu : ""}${i.jour ? " · " + i.jour : ""}` + (manque.length ? ` (à compléter : ${manque.join(", ")})` : "") };
+  }
   if (!o) return bad(`Commande ligne ${i.ligne || "?"} introuvable.`);
   if (a.name === "commande_statut") return STATUTS.includes(i.statut) ? { name: a.name, input: i, ok: true, label: `${who} : statut ${o.statut} → ${i.statut}` } : bad("Statut inconnu.");
   if (a.name === "commande_tag") return TAGS.includes(i.tag) ? { name: a.name, input: i, ok: true, label: `${who} : ${i.retirer ? "retirer" : "ajouter"} le tag « ${i.tag} »` } : bad("Tag inconnu.");
@@ -3388,19 +3430,35 @@ function aiDescribe(a) {
   return bad("Action inconnue.");
 }
 function aiCard(a, id) {
-  const st = a.state, btns = st === "wait" && a.ok ? `<div class="actions"><button class="btn small pri" data-aiok="${id}">✅ Confirmer</button><button class="btn small ghost" data-aino="${id}">Annuler</button></div>`
+  const st = a.state, btns = st === "wait" && (a.ok || a.edit) ? `<div class="actions">${a.ok ? `<button class="btn small pri" data-aiok="${id}">✅ Confirmer</button>` : ""}${a.edit ? `<button class="btn small" data-aied="${id}">Modifier</button>` : ""}<button class="btn small ghost" data-aino="${id}">${a.edit ? "Ignorer" : "Annuler"}</button></div>`
     : `<div class="meta">${st === "busy" ? "J'enregistre…" : st === "done" ? "✅ Fait" : st === "no" ? "Annulé" : st === "err" ? "❌ " + esc(a.err || "Pas enregistré") : ""}</div>`;
-  return `<article class="card ai-act" style="margin:6px 0 10px;border-left:4px solid var(--${a.ok ? "bx" : "line"})"><div class="eyebrow">${a.ok ? "🔧 Je vais faire ça" : "Impossible"}</div>
-    <div class="who" style="font-size:15px;margin:4px 0 8px">${esc(a.label)}</div>${a.ok ? btns : ""}</article>`;
+  return `<article class="card ai-act" style="margin:6px 0 10px;border-left:4px solid var(--${a.ok ? "bx" : "line"})"><div class="eyebrow">${a.name === "commande_creer" ? (a.ok || a.edit ? "Nouvelle commande vue sur WhatsApp" : "Déjà enregistrée") : a.ok ? "🔧 Je vais faire ça" : "Impossible"}</div>
+    <div class="who" style="font-size:15px;margin:4px 0 8px">${esc(a.label)}</div>${a.preuve ? `<div class="meta">Le client : « ${esc(String(a.preuve).slice(0, 200))} »</div>` : ""}${a.ok || a.edit ? btns : ""}</article>`;
+}
+function aiAct(id) {
+  const [i, j] = id.split(":"), m = i === "w" ? svFind : chat[Number(i)];
+  return [m, m && m.actions && m.actions[Number(j)]];
+}
+function aiEdit(id) {
+  const [m, a] = aiAct(id); if (!a) return; const p = a.input;
+  closeOrderModal(); openOrderModal("commande", "WhatsApp direct");
+  setTimeout(() => {
+    const set = (k, v) => { const el = document.getElementById(k); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
+    set("moTel", String(p.tel).replace(/^226(?=\d{8}$)/, "")); set("moNom", p.nom); set("moQte", p.qte); set("moPrix", p.prix || ""); set("moLieu", p.lieu);
+    set("moNote", "WhatsApp" + (p.jour ? " · livraison " + p.jour : "") + (p.preuve ? " · « " + String(p.preuve).slice(0, 120) + " »" : ""));
+    const sel = document.getElementById("moProduit"); if (sel) { const op = [...sel.options].find(x => normTxt(x.value) === normTxt(p.produit) || normTxt(x.text).includes(normTxt(p.produit))); if (op) { sel.value = op.value; sel.dispatchEvent(new Event("change")); } }
+  }, 150);
+  a.state = "no"; if (m.content !== undefined) m.content += "\n(Ouvert pour modification : " + a.label + ")";
 }
 async function aiRun(id, yes) {
-  const [i, j] = id.split(":").map(Number), m = chat[i], a = m && m.actions && m.actions[j];
+  const [m, a] = aiAct(id);
   if (!a || a.state !== "wait") return;
-  if (!yes) { a.state = "no"; m.content += "\n(Annulé : " + a.label + ")"; return render(); }
+  if (!yes) { a.state = "no"; if (m.content !== undefined) m.content += "\n(Annulé : " + a.label + ")"; return render(); }
   a.state = "busy"; render();
   try {
     const p = a.input, o = p.ligne ? orders.find(x => x.row === Number(p.ligne)) : null;
-    if (a.name === "stock_ajuster") { await api("stockMove", { produit: p.produit, type: p.type, qte: p.quantite, note: "Via l'assistant" + (p.note ? " · " + p.note : "") }); load(true); }
+    if (a.name === "commande_creer") { const q = a.input; await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: q.produit, qte: q.qte, prix: q.prix, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "Créée par l'assistant" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") }); load(true); }
+    else if (a.name === "stock_ajuster") { await api("stockMove", { produit: p.produit, type: p.type, qte: p.quantite, note: "Via l'assistant" + (p.note ? " · " + p.note : "") }); load(true); }
     else if (!o) throw new Error("Commande introuvable");
     else if (a.name === "commande_statut") { await api("update", { row: o.row, patch: { statut: p.statut } }); o.statut = p.statut; }
     else if (a.name === "commande_tag") {
@@ -3410,7 +3468,7 @@ async function aiRun(id, yes) {
     }
     else if (a.name === "commande_note") { const note = ((o.note ? o.note + " · " : "") + String(p.note).trim()).slice(0, 400); await api("update", { row: o.row, patch: { note } }); o.note = note; }
     else if (a.name === "relance_faite") { const t = taskFor(o); if (!t || !t.tok) throw new Error("Plus de relance à marquer"); const toks = o.toks.filter(x => x.toLowerCase() !== t.tok.toLowerCase()).concat([t.tok]); await api("update", { row: o.row, patch: { relances: toks.join(", "), derniere: "now" } }); o.toks = toks; o.relances = relOf(toks); }
-    a.state = "done"; m.content += "\n(Fait : " + a.label + ")"; toast("C'est enregistré ✓");
+    a.state = "done"; if (m.content !== undefined) m.content += "\n(Fait : " + a.label + ")"; toast("C'est enregistré ✓");
   } catch (e) { a.state = "err"; a.err = e.message; }
   render();
 }
