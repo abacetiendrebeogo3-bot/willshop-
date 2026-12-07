@@ -3089,7 +3089,19 @@ function renderSv() {
     ${health}
     ${svErr ? `<div class="banner err">${esc(svErr)}</div>` : ""}
     <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button></div>
-    <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>`;
+    <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>
+    ${svAllHtml()}`;
+}
+// Toutes les discussions (lecture seule) : pour voir aussi ceux qui n'ont pas besoin d'action
+function svAllHtml() {
+  if (!svData) return "";
+  const convs = svConvs(3);
+  const row = c => `<div class="card sv-row"><div class="c-top"><div><div class="who">${esc(c.nom || "+" + c.tel)}</div>
+      <div class="meta">${c.last.at.toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${c.n} message${c.n > 1 ? "s" : ""}</div></div>
+      <a class="btn small ghost" href="${esc(waLink(c.tel))}" target="_blank" rel="noopener">${I_WA} Ouvrir</a></div>
+    <div class="meta" style="color:var(--ink)"><b>${c.last.out ? "Commerciale" : "Client"} :</b> ${esc(String(c.last.text).slice(0, 160))}</div></div>`;
+  return `<details class="sv-all" style="margin-top:18px"><summary class="btn small ghost">Toutes les discussions (3 jours) : <b>${convs.length}</b></summary>
+    <div class="list" style="margin-top:10px">${convs.length ? convs.map(row).join("") : empty("Aucune discussion ces 3 derniers jours.")}</div></details>`;
 }
 function bindSv() {
   const g = id => document.getElementById(id);
@@ -3250,7 +3262,34 @@ function dataForAI() {
   return "Date | Produit | Qté | Prix F | Zone | Quartier/Ville | Téléphone | Jour livraison | Statut | Relances faites | Note | Étape atteinte | Livreur | Paiement | Livrée le\n" + rows.join("\n")
     + `\n\nTunnel aujourd'hui : ${fu.steps.map(s => s.l + " " + s.n).join(", ")}.`
     + `\nÉquipe : ${team.map(t => t.nom + " (" + t.role + ")").join(", ") || "pas encore renseignée"}.`
-    + `\nStock : ${stockStats().map(x => x.produit + " : " + x.stock + " en stock, " + x.reserve + " réservés, " + x.sold7 + " vendus en 7 jours").join(" ; ") || "non renseigné"}.`;
+    + `\nStock : ${stockStats().map(x => x.produit + " : " + x.stock + " en stock, " + x.reserve + " réservés, " + x.sold7 + " vendus en 7 jours").join(" ; ") || "non renseigné"}.`
+    + aiTasks() + aiWhatsApp();
+}
+// Ce que l'équipe doit faire aujourd'hui (relances, livraisons, confirmations…)
+function aiTasks() {
+  const now = new Date(), list = [];
+  orders.forEach(o => { const t = taskFor(o, now); if (t) list.push(`${o.nom ? o.nom + " " : ""}${o.tel} · ${o.produit} · ${o.statut} · ${t.label}`); });
+  return list.length ? `\n\nÀ faire aujourd'hui (${list.length}) :\n` + list.slice(0, 120).join("\n") : "\n\nÀ faire aujourd'hui : rien.";
+}
+// Conversations WhatsApp de la commerciale (3 derniers jours) + alertes du superviseur
+function svConvs(days) {
+  if (!svData) return [];
+  const since = Date.now() - (days || 3) * SV_D, by = {};
+  (svData.msgs || []).forEach(r => {
+    const at = new Date(r[0]); if (isNaN(at) || at < since || !r[1]) return;
+    const c = by[r[1]] || (by[r[1]] = { tel: r[1], nom: "", n: 0, last: null });
+    if (r[2] && r[3] === "IN") c.nom = r[2];
+    c.n++; if (!c.last || at >= c.last.at) c.last = { at, out: r[3] === "OUT", text: r[4] || "" };
+  });
+  const names = {}; orders.forEach(o => { if (o.nom) names[svKey(o.tel)] = o.nom; });
+  return Object.values(by).map(c => { if (!c.nom) c.nom = names[svKey(c.tel)] || ""; return c; }).sort((a, b) => b.last.at - a.last.at);
+}
+function aiWhatsApp() {
+  if (!svData) return "\n\nWhatsApp : discussions pas encore chargées.";
+  const convs = svConvs(3).slice(0, 60).map(c => `${c.nom || "?"} +${c.tel} · ${c.n} messages · dernier ${c.last.out ? "de la commerciale" : "du client"} le ${c.last.at.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} : « ${String(c.last.text).slice(0, 160)} »`);
+  const al = svAlerts().slice(0, 40).map(a => `${a.nom || "?"} +${a.tel} · ${a.titre} · ${a.raison}`);
+  return `\n\nWhatsApp de la commerciale, 3 derniers jours (${convs.length} discussions) :\n${convs.join("\n") || "aucune"}`
+    + `\n\nAlertes du superviseur WhatsApp (${al.length}) :\n${al.join("\n") || "aucune"}`;
 }
 const RULES = () => `Tu es l'assistant de gestion de WillShop, une boutique en ligne à Ouagadougou, Burkina Faso (Kit Minceur, Green Mask Stick…). Tu parles à ${role === "sales" ? "un commercial de WillShop" : role === "driver" ? "un livreur de WillShop" : "Wilfried, le patron"}.
 Réponds en français simple et direct, phrases courtes, chiffres précis en francs CFA (F). Pas de jargon. Si une info n'est pas dans les données, dis-le.
@@ -3295,6 +3334,7 @@ let aiCtl = null, busy = false;
 async function askAI(q) {
   q = String(q || "").trim(); if (!q || busy || !sample) return;
   busy = true; chat.push({ role: "user", content: q }); chat = chat.slice(-12); render();
+  if (!svData && realRole !== "driver") { try { await loadSv(true); } catch (e) {} }
   const box = document.getElementById("chat");
   const bubble = document.createElement("div"); bubble.className = "msg ai"; bubble.textContent = "Je réfléchis…"; box.appendChild(bubble);
   bubble.scrollIntoView({ block: "end" });

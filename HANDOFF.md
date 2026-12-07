@@ -16,7 +16,7 @@
 | Tunnel Green Mask | `tunnels/green-mask-actuel.html` (format chat « Dr Bébé », avec les retouches du Kit du 19/10) | https://abacetiendrebeogo3.systeme.io/green-mask |
 | Tunnel Green Mask v2 (25/11) | `tunnels/green-mask-chat.html` : chat « WillShop Beauté », visuels pub (`media/green-mask/`), parcours intérêt → souci (boutons/acné/taches) → ville → quartier → jour → numéro → récap 3 500 + 1 000 = 4 500 F → WhatsApp. Build : `python3 build_gm_chat.py green-mask-actuel.html green-mask-chat.html` (script hors dépôt, reconstruit depuis l'ancien). Essai : https://willshop-app.vercel.app/essai/green-mask.html | À coller dans Systeme.io /green-mask |
 | Médias | `media/` (servis par Vercel sous `/media/...`) | Vidéo d'Awa, images, avis clientes |
-| Assistant IA | `api/chat.js` (fonction Vercel) | Inactif tant que `ANTHROPIC_API_KEY` n'est pas dans Vercel |
+| Assistant IA | `api/chat.js` (fonction Vercel) | Claude Haiku 5.5 (le moins cher), effort bas. Inactif tant que `ANTHROPIC_API_KEY` n'est pas dans Vercel |
 
 ## 2. Règles de sécurité (à respecter)
 - **Ne jamais mettre de clé API, de PIN ou de mot de passe dans le code ou le chat.** Les clés vont dans les variables d'environnement Vercel, ajoutées par Wilfried lui-même.
@@ -97,6 +97,7 @@
 - Pour une prochaine campagne : changer `CAMP` (nom, `start`, `plan`, `produit`).
 
 ## 8. Superviseur WhatsApp (22/10)
+- 07/12 : en bas de l'onglet WhatsApp, « Toutes les discussions (3 jours) » liste toutes les conversations, même celles qui n'ont pas besoin d'action (avant, seules les alertes s'affichaient).
 - **But** : lire le WhatsApp de la commerciale (connecté par QR code via Evolution API, serveur Railway) et lui dire qui répondre ou relancer. **Lecture seule** : rien n'est jamais envoyé depuis ce numéro (risque de bannissement), la commerciale envoie elle-même avec le bouton « Écrire ».
 - **Flux** : Evolution → webhook `MESSAGES_UPSERT` → pont Apps Script `doPost` avec `?k=<clé>` (`waWebhook_`) → onglet **Messages** (Date ISO · Tél · Nom · Sens IN/OUT · Texte · Type · ID). Onglet **Suivi WA** (Tél · État perso/pause · Jusqu'à · Par · Le).
 - **Pont** : actions `waData` (messages 14 j + suivi), `waMark` (perso / pause / reactiver), `waKey` (Direction : clé secrète du webhook, créée toute seule dans les propriétés du script).
@@ -125,7 +126,7 @@ Web Push : clés VAPID dans les variables Vercel, abonnements enregistrés dans 
 Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa avec le Green Mask.
 
 ### D. Plus tard
-- Assistant IA : Wilfried ajoute `ANTHROPIC_API_KEY` dans Vercel.
+- Assistant IA : Wilfried ajoute `ANTHROPIC_API_KEY` dans Vercel. 07/12 étape 1 faite (Haiku 5.5 + l'assistant voit les tâches du jour, les discussions WhatsApp 3 jours et les alertes du superviseur). Étape 2 à faire : actions avec carte « Confirmer » (stock via `stockMove`, statut/note via `update`). Étape 3 : relances IA en 1 clic (passer `api/relance.js` d'OpenAI à Haiku).
 - Branchement respond.io (forfait Growth requis pour l'API) ou API WhatsApp Cloud de Meta (projet « Mon Closeur »).
 
 ## Will Academy (app séparée)
