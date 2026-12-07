@@ -848,7 +848,7 @@ async function change(o, local, patch, okText) {
 const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut : " + st);
 const setLivreur = (o, nom) => change(o, { livreur: nom }, { livreur: nom }, nom ? "Attribuée à " + nom : "Livreur retiré");
 const startRun = o => change(o, { statut: "En livraison" }, { statut: "En livraison" }, "Bonne route 🛵");
-const markPaid = (o, mode) => change(o, { paiement: mode, payeLe: new Date(), payePar: myName }, { paye: mode }, "Payé · " + F(o.prix) + " en " + mode);
+const markPaid = (o, mode, x = {}) => change(o, Object.assign({ paiement: mode, payeLe: new Date(), payePar: myName }, x), Object.assign({ paye: mode }, x), "Payé · " + F(x.prix || o.prix) + " en " + mode);
 const deliverPaid = o => change(o, { statut: "Livrée", livreeLe: new Date() }, { statut: "Livrée", livreeLe: "now" }, "Livrée (déjà payée)");
 async function declareRemise() {
   try { const r = await api("remise"); toast("Remise déclarée : " + F(r.montant) + ". Wilfried va valider."); load(true); }
@@ -859,7 +859,7 @@ async function validateRemise(id, refus) {
   try { await api("remiseOk", { id, refus }); toast(refus ? "Remise refusée" : "Argent reçu ✓"); load(true); }
   catch (e) { banner("Pas enregistré : " + esc(e.message)); load(true); }
 }
-const delivered = (o, pay) => change(o, { statut: "Livrée", paiement: pay, livreeLe: new Date(), payeLe: o.payeLe || new Date(), payePar: o.payePar || myName }, { statut: "Livrée", paiement: pay, livreeLe: "now" }, "Livrée · " + F(o.prix) + " en " + pay);
+const delivered = (o, pay, x = {}) => change(o, Object.assign({ statut: "Livrée", paiement: pay, livreeLe: new Date(), payeLe: o.payeLe || new Date(), payePar: o.payePar || myName }, x), Object.assign({ statut: "Livrée", paiement: pay, livreeLe: "now" }, x), "Livrée · " + F(x.prix || o.prix) + " en " + pay);
 function failed(o, motif) {
   const note = (o.note ? o.note + " | " : "") + "Échec " + new Date().toLocaleDateString("fr-FR") + " : " + motif;
   return change(o, { statut: "Échec", note }, { statut: "Échec", note }, "Échec noté, le commercial va rappeler");
@@ -1246,7 +1246,8 @@ const iniOf = o => {
   return l ? l.split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase() : String(o.tel || "").replace(/\D/g, "").slice(-2) || "?";
 };
 let sh = null, shAnim = false;
-function openSheet(row, v) { const fresh = !sh; sh = { row, v: v || "main" }; shAnim = fresh; render(); }
+let shAmt = 0, shProd = "";
+function openSheet(row, v) { if (!sh || sh.row !== row) { shAmt = 0; shProd = ""; } const fresh = !sh; sh = { row, v: v || "main" }; shAnim = fresh; render(); }
 function closeSheet() { sh = null; render(); }
 function todoBubbles(b, active, attr) {
   return `<div class="bubbles">${TODO_GROUPS.map((g, i) => `<button class="bub k-${TASK_COLOR[g.k] || g.c}${b[g.k].length ? "" : " zero"}" ${attr}="${g.k}" aria-pressed="${g.k === active}" style="animation-delay:${i * 35}ms">
@@ -1322,8 +1323,17 @@ function sheetHtml() {
     body = `${back}<div class="wsub"><p class="ghint" style="margin:0">Touche pour ajouter ou enlever. Les tags sont visibles par toute l'équipe.</p><div class="choices">${TAGS.map(x => `<button class="choice" data-stag="${esc(x)}" aria-pressed="${tags.includes(x)}">${x}</button>`).join("")}</div></div>`;
   } else if (sh.v === "drv") {
     body = `${back}<div class="wsub"><p class="ghint" style="margin:0">Qui livre ce client ?</p>${drvChoices()}</div>`;
+  } else if (sh.v === "pay" && (!o.prix || (!o.payeLe && /^\?/.test(o.produit)))) {
+    // Commande sans prix (souvent créée par l'IA) : on demande le montant, sinon l'argent encaissé reste à 0 F
+    const prods = existingProducts().filter(x => x.nom && !/^\?/.test(x.nom));
+    const sug = [...new Set([3500, 4500, 7000, ...prods.map(x => x.prix * (o.qte || 1))].filter(n => n > 0))].slice(0, 5);
+    body = `${back}<div class="wsub"><p class="ghint" style="margin:0"><b>Le prix n'est pas noté.</b> Combien le client a payé ?</p>
+      ${/^\?/.test(o.produit) && prods.length ? `<div class="choices">${prods.slice(0, 6).map(x => `<button class="choice" data-sprod="${esc(x.nom)}" aria-pressed="${shProd === x.nom}">${esc(x.nom)}</button>`).join("")}</div>` : ""}
+      <div class="choices">${sug.map(n => `<button class="choice" data-samt="${n}">${F(n)}</button>`).join("")}</div>
+      <input class="field" id="shAmt" type="number" inputmode="numeric" min="0" placeholder="Montant en F (ex : 3500)" value="${shAmt || ""}" style="margin-top:8px">
+      ${o.payeLe ? `<div class="choices" style="margin-top:10px"><button class="choice" data-spay="${esc(o.paiement || "Espèces")}">✓ Enregistrer le montant</button></div>` : `<p class="ghint" style="margin:10px 0 0">Payé comment ?</p><div class="choices">${PAIEMENTS.map(m => `<button class="choice" data-spay="${esc(m)}">${m}</button>`).join("")}</div>`}</div>`;
   } else if (sh.v === "pay") {
-    body = `${back}<div class="wsub">${o.payeLe ? `<p class="ghint" style="margin:0">Déjà payé en ${esc(o.paiement)}${o.payePar ? " (noté par " + esc(o.payePar) + ")" : ""}.</p>` : `<p class="ghint" style="margin:0">Le client a payé ${F(o.prix)} comment ?</p><div class="choices">${PAIEMENTS.map(m => `<button class="choice" data-spay="${esc(m)}">${m}</button>`).join("")}</div>`}</div>`;
+    body = `${back}<div class="wsub">${o.payeLe ? `<p class="ghint" style="margin:0">Déjà payé en ${esc(o.paiement)}${o.payePar ? " (noté par " + esc(o.payePar) + ")" : ""}.</p>` : `<p class="ghint" style="margin:0">${sh.deliver ? "Livrée ✓ " : ""}Le client a payé ${F(o.prix)} comment ?</p><div class="choices">${PAIEMENTS.map(m => `<button class="choice" data-spay="${esc(m)}">${m}</button>`).join("")}</div>`}</div>`;
   } else if (sh.v === "day") {
     const t0 = today(), next = [1, 2, 3, 4, 5, 6].map(i => new Date(t0.getTime() + i * DAY));
     body = `${back}<div class="wsub"><p class="ghint" style="margin:0">Nouveau jour de livraison</p><div class="choices">${next.map((d, i) => `<button class="choice" data-sday="${d.getTime()}">${i === 0 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()}</button>`).join("")}</div></div>`;
@@ -1342,9 +1352,19 @@ function bindSheet() {
   view.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => openSheet(o.row, b.dataset.sv));
   view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh = null; setTimeout(() => doneTask(o, t), 400); }));
   view.querySelectorAll("[data-sskip]").forEach(b => b.onclick = () => { sh = null; doneTask(o, taskFor(o)); });
-  view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { sh = null; setStatut(o, b.dataset.sstat); });
+  // « Livrée » sans paiement noté : on demande d'abord comment le client a payé (sinon 0 F encaissé)
+  view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { const st = b.dataset.sstat; if (/^livr/i.test(st) && !o.payeLe) { sh = { row: o.row, v: "pay", deliver: true }; render(); return; } sh = null; setStatut(o, st); });
+  view.querySelectorAll("[data-samt]").forEach(b => b.onclick = () => { const i = document.getElementById("shAmt"); if (i) i.value = b.dataset.samt; shAmt = +b.dataset.samt; });
+  view.querySelectorAll("[data-sprod]").forEach(b => b.onclick = () => { shProd = b.dataset.sprod; const x = existingProducts().find(y => y.nom === shProd); if (x && x.prix && !shAmt) shAmt = x.prix * (o.qte || 1); const i = document.getElementById("shAmt"); if (i && i.value) shAmt = +i.value; render(); });
   view.querySelectorAll("[data-sdrv]").forEach(b => b.onclick = () => { sh = null; setLivreur(o, b.dataset.sdrv); });
-  view.querySelectorAll("[data-spay]").forEach(b => b.onclick = () => { sh = null; markPaid(o, b.dataset.spay); });
+  view.querySelectorAll("[data-spay]").forEach(b => b.onclick = () => {
+    const mode = b.dataset.spay, deliver = !!sh.deliver, ai = document.getElementById("shAmt");
+    const extra = {};
+    if (ai) { const n = Math.round(+ai.value || 0); if (!(n > 0)) { toast("Écris d'abord le montant payé"); ai.focus(); return; } extra.prix = n; if (shProd) extra.produit = shProd; }
+    sh = null; shAmt = 0; shProd = "";
+    if (o.payeLe && extra.prix) change(o, extra, extra, "Montant noté : " + F(extra.prix)); // déjà payé : on corrige seulement le montant
+    else if (deliver) delivered(o, mode, extra); else markPaid(o, mode, extra);
+  });
   view.querySelectorAll("[data-sday]").forEach(b => b.onclick = () => { sh = null; reschedule(o, new Date(+b.dataset.sday)); });
   view.querySelectorAll("[data-stag]").forEach(b => b.onclick = () => {
     const cur = tagsOf(o), x = b.dataset.stag, nt = cur.includes(x) ? cur.filter(y => y !== x) : [...cur, x];
@@ -1377,6 +1397,7 @@ function orderCard(o, opts = {}) {
         ${isProspect(o) && !t ? `<span class="tg">Arrêté à : ${esc(o.etape || "Numéro donné")}</span>` : ""}
         ${o.livreur ? `<span class="tg">🛵 ${esc(o.livreur)}</span>` : ""}
         ${o.payeLe ? `<span class="tg t-fid">Payé</span>` : ""}
+        ${!o.prix && !isProspect(o) && !is(o, /^annul/i) ? `<span class="tg" style="background:#fde8e8;color:#b71c1c">⚠️ Prix à noter</span>` : ""}
         ${o.creePar && o.creePar !== "Tunnel" ? `<span class="tg">👤 ${esc(o.creePar)}</span>` : ""}
         ${tagChips(o)}
       </span>

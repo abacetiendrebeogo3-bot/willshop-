@@ -96,6 +96,13 @@
 - Contrôle fait : `eslint no-undef` sur tout le JS (aucune autre fonction inconnue) + test des boutons avec un faux Sheet (Playwright, 320 et 375 px).
 - **Dictée vocale dans l'Assistant** : bouton micro à gauche de la zone de texte (`micToggle()`, `micListen()`, `micStop()`). Reconnaissance vocale du navigateur (`SpeechRecognition`, `fr-FR`), **gratuite**, a besoin d'internet. Relance toute seule après un silence (2 min max) ; le bouton rouge arrête et envoie. Si le navigateur ne sait pas faire : message « utilise le micro du clavier ». Le micro s'arrête si on quitte l'onglet.
 
+### Commandes payées restées à 0 F (07/12/2026, v35)
+- Causes vues dans le Sheet : (1) commandes créées par l'IA avec produit « ? (à compléter) » et prix 0 → marquées payées, elles comptent 0 F ; (2) statut mis à « Livrée » depuis la liste des statuts, sans passer par le paiement → rien d'encaissé.
+- Fiche commande (`sheetHtml()` vue `pay`) : si le prix est 0 (ou produit « ? »), on demande le **montant** (+ le produit) avant le mode de paiement. Déjà payée à 0 F : bouton « Enregistrer le montant » (corrige seulement le prix).
+- Statut « Livrée » sans paiement → ouvre « Payé comment ? » (`sh.deliver`) puis `delivered()`.
+- Carte : tag rouge « ⚠️ Prix à noter » quand le prix est 0.
+- **Code.gs** : `FIELDS` autorise `produit` (col B) et `prix` (col D) pour Direction et Commerciale ; le prix est écrit en nombre ; le stock suit le produit corrigé ; le journal note « Prix : 0 → 3500 F ». **À recoller dans Apps Script + nouvelle version**, sinon la correction du prix est refusée (« Modification non autorisée »).
+
 - **Rôles** : `ceo` (Direction), `sales` (Commerciale), `driver` (Livreur). Les onglets sont définis dans `const ROLES`.
 - **Session** : `localStorage` (`ws_name`, `ws_pin`, `ws_profile`, `ws_cache`). L'app s'ouvre avec les dernières données en cache, puis se met à jour en arrière-plan.
 - **Logique des actions du jour** : `taskFor()`, `salesBuckets()`, `SALES_STEPS`, `TODO_GROUPS`. Les relances suivent `STEPS` (J+1, J+3, J+7, J+14) et les modèles `TEMPLATES`.

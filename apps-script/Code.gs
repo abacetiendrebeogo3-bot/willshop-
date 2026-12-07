@@ -105,8 +105,8 @@ function remises_() {
 }
 
 var FIELDS = {
-  ceo:    { paye: 0, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
-  sales:  { paye: 0, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
+  ceo:    { paye: 0, produit: 2, prix: 4, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
+  sales:  { paye: 0, produit: 2, prix: 4, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8 }
 };
 
@@ -335,7 +335,7 @@ function api(action, cred, p) {
       // « paye » : le client a payé (mode = Espèces / Orange Money / Moov Money)
       if (patch.paye !== undefined) {
         var mode = String(patch.paye).slice(0, 30);
-        if (mode) { sh2.getRange(row, 16).setValue(mode); sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); notes.push("Payé " + before[3] + " F en " + mode); }
+        if (mode) { sh2.getRange(row, 16).setValue(mode); sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); notes.push("Payé " + (patch.prix || before[3]) + " F en " + mode); }
         else if (role === "ceo") { sh2.getRange(row, 19, 1, 3).setValues([["", "", ""]]); notes.push("Paiement annulé"); }
         delete patch.paye;
       }
@@ -343,11 +343,12 @@ function api(action, cred, p) {
       if (patch.paiement && /^livr/i.test(patch.statut || "") && !before[18]) { sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); }
       Object.keys(patch).forEach(function (k) {
         if (!(k in allowed)) throw new Error("Modification non autorisée");
-        var v = patch[k] === "now" ? stamp_() : String(patch[k]).slice(0, 400);
+        var v = patch[k] === "now" ? stamp_() : k === "prix" ? Math.max(0, Math.round(Number(patch[k]) || 0)) : String(patch[k]).slice(0, 400);
         sh2.getRange(row, allowed[k]).setValue(v);
       });
       sh2.getRange(row, 18).setValue(me.nom + " · " + stamp_());
-      if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + before[3] + " F en " + patch.paiement : ""));
+      if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + (patch.prix || before[3]) + " F en " + patch.paiement : ""));
+      if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
       if (patch.jour !== undefined && patch.statut === undefined) notes.push("Livraison prévue " + patch.jour);
@@ -355,7 +356,7 @@ function api(action, cred, p) {
       if (patch.statut !== undefined) {
         var nowDelivered = /^livr/i.test(patch.statut);
         if (nowDelivered !== wasDelivered) {
-          var st = stockFor_(before[1], before[2]);
+          var st = stockFor_(patch.produit || before[1], before[2]);
           if (st) moveStock_(st.item, nowDelivered ? -st.units : st.units, nowDelivered ? "Sortie (livraison)" : "Retour (livraison annulée)", me.nom, "Commande ligne " + row + " · " + before[6]);
         }
       }
