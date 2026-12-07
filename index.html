@@ -2418,8 +2418,10 @@ function renderOrderModal() {
   }, 100);
 }
 
+let orderSaving = false;
 async function handleOrderModalSubmit(e) {
   e.preventDefault();
+  if (orderSaving) return; // un seul envoi à la fois, même si on appuie plusieurs fois
   const f = e.target;
   const nom = (f.nom.value || "").trim();
   let tel = cleanTel226(f.tel.value);
@@ -2459,6 +2461,12 @@ async function handleOrderModalSubmit(e) {
     return;
   }
 
+  // Anti-doublon : même numéro + même produit enregistré il y a moins de 2 minutes
+  const telD = String(tel).replace(/\D/g, "").slice(-8);
+  if (orders.some(o => String(o.tel || "").replace(/\D/g, "").slice(-8) === telD && o.produit === produit && o.date && Date.now() - o.date.getTime() < 120000)) {
+    closeOrderModal(); toast("Cette commande est déjà enregistrée ✓"); return;
+  }
+  orderSaving = true;
   if (btn) { btn.disabled = true; btn.textContent = "Enregistrement…"; }
 
   const zone = (f.ville ? f.ville.value : "Ouagadougou").trim();
@@ -2478,6 +2486,7 @@ async function handleOrderModalSubmit(e) {
       note
     });
   } catch (err) {
+    orderSaving = false;
     if (btn) {
       btn.disabled = false;
       btn.textContent = isProm ? "🤝 Enregistrer promesse" : "✓ Enregistrer commande";
@@ -2550,7 +2559,7 @@ async function createManualOrder(data) {
   toast(isProm ? "Promesse enregistrée ✓" : "Commande confirmée enregistrée ✓");
 
   try {
-    const res = await api("addOrder", {
+    const res = await api("addOrder", { // 1 seul essai : un 2e essai automatique pourrait créer un doublon
       nom: data.nom,
       tel: data.tel,
       produit: data.produit,
@@ -2563,7 +2572,7 @@ async function createManualOrder(data) {
       dateRelance: data.dateRelance,
       jour: optimisticOrder.jour,
       note: data.note
-    });
+    }, 1);
     if (res && res.row) {
       optimisticOrder.row = res.row;
     } else {
@@ -2571,8 +2580,10 @@ async function createManualOrder(data) {
     }
   } catch (err) {
     console.error("Erreur addOrder:", err);
-    banner("⚠️ La " + (isProm ? "promesse" : "commande") + " a été ajoutée dans l'app, mais n'a pas pu être enregistrée dans Google Sheets : " + esc(err.message));
-  }
+    // On retire la commande de l'écran : sinon elle reste affichée alors qu'elle n'existe pas dans le Sheet
+    orders = orders.filter(o => o !== optimisticOrder); render();
+    banner("⚠️ La " + (isProm ? "promesse" : "commande") + " de " + esc(data.nom || data.tel) + " n'a PAS été enregistrée : " + esc(err.message) + ". Vérifie la connexion et refais-la une seule fois.");
+  } finally { orderSaving = false; }
 }
 
 async function convertPromesse(row) {
@@ -3392,7 +3403,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 31; // même numéro que willshop-vN dans sw.js
+const APP_V = 32; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
