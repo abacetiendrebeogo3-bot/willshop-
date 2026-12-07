@@ -3089,18 +3089,18 @@ function renderSv() {
     ${health}
     ${svErr ? `<div class="banner err">${esc(svErr)}</div>` : ""}
     <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button></div>
-    <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>
-    ${svAllHtml()}`;
+    ${svAllHtml(all.length === 0)}
+    <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>`;
 }
 // Toutes les discussions (lecture seule) : pour voir aussi ceux qui n'ont pas besoin d'action
-function svAllHtml() {
+function svAllHtml(open) {
   if (!svData) return "";
   const convs = svConvs(3);
   const row = c => `<div class="card sv-row"><div class="c-top"><div><div class="who">${esc(c.nom || "+" + c.tel)}</div>
       <div class="meta">${c.last.at.toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · ${c.n} message${c.n > 1 ? "s" : ""}</div></div>
       <a class="btn small ghost" href="${esc(waLink(c.tel))}" target="_blank" rel="noopener">${I_WA} Ouvrir</a></div>
     <div class="meta" style="color:var(--ink)"><b>${c.last.out ? "Commerciale" : "Client"} :</b> ${esc(String(c.last.text).slice(0, 160))}</div></div>`;
-  return `<details class="sv-all" style="margin-top:18px"><summary class="btn small ghost">Toutes les discussions (3 jours) : <b>${convs.length}</b></summary>
+  return `<details class="sv-all" style="margin:4px 0 14px" ${open ? "open" : ""}><summary class="btn small ghost">Toutes les discussions (3 jours) : <b>${convs.length}</b></summary>
     <div class="list" style="margin-top:10px">${convs.length ? convs.map(row).join("") : empty("Aucune discussion ces 3 derniers jours.")}</div></details>`;
 }
 function bindSv() {
@@ -3142,7 +3142,7 @@ function render() {
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
   const y = window.scrollY;
   const R = { camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
-  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button></p>` + (sh ? sheetHtml() : "");
+  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3350,6 +3350,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+const APP_V = 25; // même numéro que willshop-vN dans sw.js
 /* ---------- Invitation ---------- */
 const APP_URL = "https://willshop-app.vercel.app";
 function invite(m) {
