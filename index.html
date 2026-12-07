@@ -201,6 +201,11 @@ select.sel{min-height:36px;border-radius:10px;border:1px solid var(--line);backg
 .msg.me{align-self:flex-end;background:var(--bx-fill);color:var(--on-bx);border-bottom-right-radius:5px}
 .msg.ai{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:5px}
 .composer{display:flex;gap:8px;margin-top:12px}
+.composer .mic{flex:none;width:46px;padding:0;display:grid;place-items:center}
+.composer .mic svg{width:22px;height:22px}
+.composer .mic.on{background:#c62828;color:#fff;border-color:#c62828;animation:micp 1.2s infinite}
+@keyframes micp{50%{box-shadow:0 0 0 7px rgba(198,40,40,.18)}}
+.michint{font-size:13px;color:#c62828;margin:8px 2px 0;font-weight:600}
 .composer textarea{flex:1;min-width:0;resize:none;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px var(--sans);background:var(--surface);color:var(--ink);min-height:46px}
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 /* Rappel et revue du matin */
@@ -1358,7 +1363,8 @@ function orderCard(o, opts = {}) {
   const relDue = isPromiseDue(o);
   const relDateStr = o.dateRelance ? o.dateRelance.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }) : (o.dateRelanceRaw || "");
 
-  return `<button class="ocard k-${col}" data-open="${o.row}">
+  const tagN = isProm ? "div" : "button"; // une promesse contient des boutons : un bouton dans un bouton casse la carte
+  return `<${tagN} class="ocard k-${col}" data-open="${o.row}"${isProm ? ' role="button" tabindex="0"' : ""}>
     <span class="pic">${esc(iniOf(o))}</span>
     <span class="oc-m">
       <span class="oc-t">${esc(title)}</span>
@@ -1386,7 +1392,7 @@ function orderCard(o, opts = {}) {
       ` : ""}
     </span>
     <span class="oc-r"><b>${F(o.prix)}</b>${SV(AIC.chev)}</span>
-  </button>`;
+  </${tagN}>`;
 }
 
 /* ---------- Direction : revue du matin, une étape à la fois ---------- */
@@ -1524,7 +1530,7 @@ function driverScreens() {
   S.push({ text: hello() + " " + firstName() + " 👋<br>" + (now.length ? nb(now.length, "livraison") + " aujourd'hui." : "Pas de livraison pour le moment."), btn: now.length ? "Première livraison" : "Suivant", hello: true });
   now.forEach((o, k) => {
     const m = sMode[o.row], base = "<b>" + esc(o.lieu || o.zone || "Adresse ?") + "</b><br>" + prodLine(o) + (o.nom ? "<br>" + esc(o.nom) : "");
-    if (m === "pay") S.push({ key: "d" + o.row, text: base + "<br>Le client a payé comment ?", multi: PAIEMENTS.map(p => `<button class="btn pri s-btn" data-spay="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
+    if (m === "pay") S.push({ key: "d" + o.row, text: base + "<br>Le client a payé comment ?", multi: PAIEMENTS.map(p => `<button class="btn pri s-btn" data-sdpay="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
     else if (m === "fail") S.push({ key: "d" + o.row, text: base + "<br>Pourquoi pas livrée ?", multi: MOTIFS.map(p => `<button class="btn s-btn" data-sfail="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
     else S.push({ key: "d" + o.row, text: "Livraison " + (k + 1) + " sur " + now.length + "<br>" + base, btn: "Livrée ✓", attr: o.payeLe ? `data-spaid="${o.row}"` : `data-smode="${o.row}|pay"`,
       sec: o.tel ? `<a class="btn s-btn" href="tel:${esc(String(o.tel).replace(/[^\d+]/g, ""))}">📞 Appeler le client</a>` : "",
@@ -1614,7 +1620,7 @@ function bindSimple() {
   view.querySelectorAll("[data-swa]").forEach(b => b.addEventListener("click", () => { const o = find(b.dataset.swa); if (!o) return; sDone.add("c" + o.row); const t = taskFor(o); setTimeout(() => { if (t && t.tok) doneTask(o, t); else render(); }, 600); }));
   view.querySelectorAll("[data-sconf]").forEach(b => b.onclick = () => { const o = find(b.dataset.sconf); if (o) { sDone.add("c" + o.row); setStatut(o, "Confirmée"); } });
   view.querySelectorAll("[data-smode]").forEach(b => b.onclick = () => { const [r, m] = b.dataset.smode.split("|"); sMode[r] = m; render(); });
-  view.querySelectorAll("[data-spay]").forEach(b => b.onclick = () => { const [r, p] = b.dataset.spay.split("|"); const o = find(r); if (o) { delete sMode[r]; delivered(o, p); } });
+  view.querySelectorAll("[data-sdpay]").forEach(b => b.onclick = () => { const [r, p] = b.dataset.sdpay.split("|"); const o = find(r); if (o) { delete sMode[r]; delivered(o, p); } });
   view.querySelectorAll("[data-spaid]").forEach(b => b.onclick = () => { const o = find(b.dataset.spaid); if (o) deliverPaid(o); });
   view.querySelectorAll("[data-sfail]").forEach(b => b.onclick = () => { const [r, p] = b.dataset.sfail.split("|"); const o = find(r); if (o) { delete sMode[r]; failed(o, p); } });
   view.querySelectorAll("[data-sremise]").forEach(b => b.onclick = () => { b.disabled = true; b.textContent = "Envoi…"; sDone.add("cash"); declareRemise(); });
@@ -2116,6 +2122,44 @@ function renderHistory() {
 }
 
 /* ---------- Assistant ---------- */
+/* ---------- Dictée vocale (gratuite : reconnaissance vocale du téléphone, en français) ---------- */
+let rec = null, micOn = false, micBase = "", micInterim = "", micT0 = 0;
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function micToggle() {
+  if (micOn) return micStop(true);
+  if (!SpeechRec) { toast("La dictée n'existe pas sur ce navigateur. Utilise le micro de ton clavier 🎤 (Gboard)."); return; }
+  const ta = document.getElementById("askBox");
+  micBase = ta ? ta.value.trim() : ""; micInterim = ""; micOn = true; micT0 = Date.now();
+  micListen(); render();
+}
+function micListen() {
+  const r = new SpeechRec(); rec = r;
+  r.lang = "fr-FR"; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+  r.onresult = e => {
+    let fin = "", tmp = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else tmp += e.results[i][0].transcript; }
+    if (fin) micBase = (micBase + " " + fin).trim();
+    micInterim = tmp;
+    const ta = document.getElementById("askBox"); if (ta) ta.value = (micBase + " " + micInterim).trim();
+  };
+  r.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") { micOn = false; rec = null; toast("Autorise le micro pour WillShop dans les réglages du téléphone."); render(); }
+    else if (e.error === "network") { micOn = false; rec = null; toast("La dictée a besoin d'internet."); render(); }
+  };
+  // Le téléphone coupe après un silence : on relance tant que le bouton rouge n'est pas touché (2 min max)
+  r.onend = () => { if (!micOn || rec !== r) return; if (Date.now() - micT0 > 120000) return micStop(true); try { micListen(); } catch (x) { micStop(true); } };
+  try { r.start(); } catch (x) {}
+}
+function micStop(send) {
+  const r = rec; rec = null; micOn = false;
+  let done = false;
+  const finish = () => {
+    if (done) return; done = true; if (r) r.onresult = null;
+    const t = (micBase + " " + micInterim).trim(); micBase = micInterim = "";
+    if (send && t) askAI(t); else { render(); const ta = document.getElementById("askBox"); if (ta && t) ta.value = t; }
+  };
+  if (r) { r.onend = finish; try { r.stop(); } catch (x) {} setTimeout(finish, 1200); } else finish();
+}
 function renderAI() {
   if (!sample) return `<h1>Assistant</h1><p class="sub">Pose tes questions sur les ventes, les clients, les relances, le stock et le tunnel.</p>
     <div class="remind" style="margin-top:16px"><span class="eyebrow">Pas encore activé</span><b>Il manque ta clé Anthropic</b>
@@ -2124,7 +2168,8 @@ function renderAI() {
   return `<h1>Assistant</h1><p class="sub">Il lit ton Google Sheet : commandes, prospects, livraisons et tunnel.</p>
     <div class="chat" id="chat">${chat.map((m, i) => `<div class="msg ${m.role === "user" ? "me" : "ai"}">${esc(m.content)}</div>${(m.actions || []).map((a, j) => aiCard(a, i + ":" + j)).join("")}`).join("")}</div>
     ${chat.length ? "" : `<div class="sugg">${sugg.map(t => `<button class="chip" data-sugg="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
-    <div class="composer"><textarea id="askBox" rows="1" placeholder="Écris ta question…" aria-label="Ta question"></textarea><button class="btn pri" id="send">Envoyer</button></div>`;
+    ${micOn ? `<p class="michint">🎙️ J'écoute… Parle, puis touche le bouton rouge pour envoyer.</p>` : ""}
+    <div class="composer"><button class="btn mic${micOn ? " on" : ""}" id="mic" aria-label="${micOn ? "Arrêter et envoyer" : "Parler au lieu d'écrire"}">${micOn ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>'}</button><textarea id="askBox" rows="1" placeholder="${micOn ? "Je t'écoute…" : "Écris ou parle…"}" aria-label="Ta question">${micOn ? esc((micBase + " " + micInterim).trim()) : ""}</textarea><button class="btn pri" id="send">Envoyer</button></div>`;
 }
 
 /* ---------- Stock ---------- */
@@ -2695,7 +2740,8 @@ async function handleOrderModalSubmit(e) {
       note
     });
   } catch (err) {
-    orderSaving = false;
+    orderSaving = false; console.error(err);
+    banner("⚠️ La commande n'a PAS été enregistrée (erreur de l'app : " + esc(err.message) + "). Envoie une capture à Wilfried.");
     if (btn) {
       btn.disabled = false;
       btn.textContent = isProm ? "🤝 Enregistrer promesse" : "✓ Enregistrer commande";
@@ -2752,7 +2798,7 @@ async function createManualOrder(data) {
 
   orders.unshift(optimisticOrder);
   if (role === "ceo") {
-    journal.unshift([fmtTime(now), creator, "Nouvelle " + (isProm ? "promesse" : "commande") + " (" + data.source + ")", tempRow, data.tel, data.produit + " · " + (data.nom || data.lieu)]);
+    journal.unshift([fmtDate(now), creator, "Nouvelle " + (isProm ? "promesse" : "commande") + " (" + data.source + ")", tempRow, data.tel, data.produit + " · " + (data.nom || data.lieu)]);
   }
 
   if (isProm) {
@@ -2800,7 +2846,7 @@ async function convertPromesse(row) {
   if (!o) return;
   const now = new Date();
   const nowStr = now.toLocaleDateString("fr-FR");
-  const base = noteText(o);
+  const base = (o.note || "").replace(/\[Client:[^\]]*\]\s*/gi, "").trim(); // garde les tags, évite le nom en double
   const newNote = ((o.nom ? "[Client: " + o.nom + "] " : "") + "[Convertie en commande le " + nowStr + "] " + base).trim();
 
   o.type = "commande";
@@ -2893,7 +2939,7 @@ async function savePostpone(o, newDateStr) {
   o.dateRelance = d;
   o.dateRelanceRaw = newDateStr;
   const disp = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" });
-  const base = noteText(o);
+  const base = (o.note || "").replace(/\[Client:[^\]]*\]\s*/gi, "").trim(); // garde les tags, évite le nom en double
   const newNote = ((o.nom ? "[Client: " + o.nom + "] " : "") + "[Relance reportée au " + disp + "] " + base).trim();
   o.note = newNote;
   render();
@@ -2971,7 +3017,7 @@ function openCancelModal(row) {
 async function saveCancelProm(o, reason) {
   closeOrderModal();
   o.statut = "Annulée";
-  const base = noteText(o);
+  const base = (o.note || "").replace(/\[Client:[^\]]*\]\s*/gi, "").trim(); // garde les tags, évite le nom en double
   const newNote = ((o.nom ? "[Client: " + o.nom + "] " : "") + "[Annulée: " + reason + "] " + base).trim();
   o.note = newNote;
   if (sh && sh.row === o.row) sh = null;
@@ -3388,6 +3434,7 @@ function renderTabs() {
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
 }
 function render() {
+  if (micOn && tab !== "ai") micStop(false);
   renderTabs();
   const fab = document.getElementById("fabAdd");
   if (fab) {
@@ -3507,7 +3554,8 @@ function bind() {
   const f = document.getElementById("addForm");
   if (f) f.onsubmit = e => { e.preventDefault(); addMember(document.getElementById("mNom").value.trim(), document.getElementById("mRole").value, document.getElementById("mTel").value.replace(/[^0-9+ ]/g, "").trim(), document.getElementById("mPin").value.replace(/\D/g, "")); f.reset(); };
   const bb = document.getElementById("bilanBtn"); if (bb) bb.onclick = makeBilan;
-  const send = document.getElementById("send"); if (send) send.onclick = () => askAI(document.getElementById("askBox").value);
+  const send = document.getElementById("send"); if (send) send.onclick = () => { if (micOn) micStop(true); else askAI(document.getElementById("askBox").value); };
+  const mic = document.getElementById("mic"); if (mic) mic.onclick = micToggle;
   const ta = document.getElementById("askBox"); if (ta) ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAI(ta.value); } };
   view.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => askAI(b.dataset.sugg));
   view.querySelectorAll("[data-aiok]").forEach(b => b.onclick = () => aiRun(b.dataset.aiok, true));
@@ -3616,7 +3664,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 33; // même numéro que willshop-vN dans sw.js
+const APP_V = 34; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

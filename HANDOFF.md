@@ -87,6 +87,14 @@
 - v33 remet tout le monde en fond blanc une fois (`ws_themeV`).
 - Prototype cliquable : artifact « App WillShop simple » (fichier projet `prototypes/direction-simple.html`).
 - À faire plus tard : simplifier aussi l'intérieur des anciens onglets (Commandes, Stock, Campagne…) avec le même principe.
+### Réparations boutons + dictée vocale (07/12/2026, v34)
+- **Bouton « Payé » de la fiche commande ne faisait rien** : `bindSimple()` réutilisait le même attribut `data-spay` que la fiche (`bindSheet()`) et écrasait son action. Le parcours simple utilise maintenant `data-sdpay`. Règle : **un nom d'attribut `data-…` = un seul usage** (vérifier avec `grep` avant d'en créer un).
+- **« Enregistrer commande » ne faisait rien en Direction** : `createManualOrder()` appelait `fmtTime()` qui n'existe pas → plantage silencieux. Remplacé par `fmtDate()`. `handleOrderModalSubmit()` affiche maintenant un bandeau rouge si une erreur de l'app bloque l'envoi.
+- **Carte promesse cassée** : un `<button>` contenait d'autres boutons (interdit en HTML) → les boutons sortaient de la carte. `orderCard()` fait une `<div role="button">` pour les promesses.
+- Convertir / reporter / annuler une promesse : la note ne double plus `[Client: …]` et garde les tags.
+- Contrôle fait : `eslint no-undef` sur tout le JS (aucune autre fonction inconnue) + test des boutons avec un faux Sheet (Playwright, 320 et 375 px).
+- **Dictée vocale dans l'Assistant** : bouton micro à gauche de la zone de texte (`micToggle()`, `micListen()`, `micStop()`). Reconnaissance vocale du navigateur (`SpeechRecognition`, `fr-FR`), **gratuite**, a besoin d'internet. Relance toute seule après un silence (2 min max) ; le bouton rouge arrête et envoie. Si le navigateur ne sait pas faire : message « utilise le micro du clavier ». Le micro s'arrête si on quitte l'onglet.
+
 - **Rôles** : `ceo` (Direction), `sales` (Commerciale), `driver` (Livreur). Les onglets sont définis dans `const ROLES`.
 - **Session** : `localStorage` (`ws_name`, `ws_pin`, `ws_profile`, `ws_cache`). L'app s'ouvre avec les dernières données en cache, puis se met à jour en arrière-plan.
 - **Logique des actions du jour** : `taskFor()`, `salesBuckets()`, `SALES_STEPS`, `TODO_GROUPS`. Les relances suivent `STEPS` (J+1, J+3, J+7, J+14) et les modèles `TEMPLATES`.
