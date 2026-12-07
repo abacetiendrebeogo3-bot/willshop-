@@ -3009,6 +3009,13 @@ async function svMark(tel, etat, heures) {
   try { await api("waMark", { tel, etat, heures }); toast(etat === "perso" ? "Contact perso : il ne sera plus signalé" : "Remis à plus tard"); if (svData && svData.suivi) svData.suivi.push([tel, etat, etat === "pause" ? new Date(Date.now() + (heures || 3) * SV_H).toISOString() : ""]); }
   catch (e) { delete svHidden[tel]; render(); banner("Pas enregistré : " + esc(e.message)); }
 }
+// L'IA écrit un message adapté pour chaque client de la liste (15 max). Rien n'est envoyé : la commerciale touche « Écrire ».
+let svAiAllBusy = "";
+async function svAiAll() {
+  const todo = svAlerts().filter(a => (svFilter === "all" || a.prio === svFilter) && !svAi[a.tel]).slice(0, 15);
+  for (let k = 0; k < todo.length; k++) { svAiAllBusy = (k + 1) + "/" + todo.length; await svAskAi(todo[k]); }
+  svAiAllBusy = ""; render(); if (todo.length) toast("Messages prêts ✓ Touche « Écrire » pour envoyer");
+}
 async function svAskAi(a, btn) {
   svAiBusy = a.tel; render();
   try {
@@ -3088,7 +3095,7 @@ function renderSv() {
     ${svConnCard()}
     ${health}
     ${svErr ? `<div class="banner err">${esc(svErr)}</div>` : ""}
-    <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button></div>
+    <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button>${svAiReady && list.length ? `<button class="btn small pri" id="svAiAll" ${svAiAllBusy ? "disabled" : ""}>${I_SPARK} ${svAiAllBusy ? "L'IA écrit " + svAiAllBusy : "L'IA prépare tout"}</button>` : ""}</div>
     ${svAllHtml(all.length === 0)}
     <div class="list">${!svData ? empty(svLoading ? "Lecture des discussions WhatsApp…" : "Chargement…") : list.length ? list.map(card).join("") : empty(all.length ? "Rien dans ce filtre." : "Tout est à jour 👏 Personne n'attend de réponse.")}</div>`;
 }
@@ -3106,6 +3113,7 @@ function svAllHtml(open) {
 function bindSv() {
   const g = id => document.getElementById(id);
   if (g("svRefresh")) g("svRefresh").onclick = () => loadSv();
+  if (g("svAiAll")) g("svAiAll").onclick = svAiAll;
   if (g("svConn")) g("svConn").onclick = svWaConnect;
   if (g("svDisc")) g("svDisc").onclick = svWaDisconnect;
   if (g("svStat")) g("svStat").onclick = () => { svWa = { state: "…" }; render(); svWaStatus(); };
@@ -3352,7 +3360,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 26; // même numéro que willshop-vN dans sw.js
+const APP_V = 27; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

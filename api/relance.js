@@ -1,7 +1,10 @@
 // WillShop — Superviseur : rédige LE message de relance d'un prospect à partir de sa conversation WhatsApp.
-// Clé OpenAI sur Vercel (OPENAI_API_KEY), jamais dans le téléphone. Appelé seulement quand on touche « Rédiger avec l'IA ».
+// Utilise Claude Haiku 5.5 (ANTHROPIC_API_KEY, pas cher) ; OpenAI (OPENAI_API_KEY) seulement si la clé Anthropic manque. Les clés restent sur Vercel.
+// L'IA écrit seulement : c'est la commerciale qui envoie depuis son WhatsApp.
 const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec";
 const MODEL = process.env.OPENAI_SUPERVISOR_MODEL || "gpt-4o-mini";
+const CLAUDE = process.env.ANTHROPIC_MODEL_RELANCE || "claude-haiku-5-5";
+function parseOut(t) { t = String(t || ""); const m = t.match(/\{[\s\S]*\}/); try { return JSON.parse(m ? m[0] : t); } catch (e) { return { message: t.trim() }; } }
 
 async function whoIs(cred) {
   const r = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "login", cred }), redirect: "follow" });
@@ -11,10 +14,10 @@ async function whoIs(cred) {
 }
 
 module.exports = async function handler(req, res) {
-  const key = process.env.OPENAI_API_KEY;
-  if (req.method === "GET") return res.status(200).json({ ready: !!key });
+  const akey = process.env.ANTHROPIC_API_KEY, key = process.env.OPENAI_API_KEY;
+  if (req.method === "GET") return res.status(200).json({ ready: !!(akey || key) });
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
-  if (!key) return res.status(503).json({ error: "IA pas encore activée : ajoute OPENAI_API_KEY dans Vercel (projet willshop-app)." });
+  if (!akey && !key) return res.status(503).json({ error: "IA pas encore activée : ajoute ANTHROPIC_API_KEY dans Vercel (projet willshop-app)." });
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   let me;
@@ -38,6 +41,18 @@ Conversation WhatsApp (heure GMT = heure de Ouaga) :
 ${msgs || "(vide)"}`;
 
   try {
+    if (akey) {
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": akey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: CLAUDE, max_tokens: 1000, output_config: { effort: "low" }, system, messages: [{ role: "user", content: user }] })
+      });
+      const j = await r.json();
+      if (!r.ok) { const msg = (j.error && j.error.message) || String(r.status); return res.status(502).json({ error: /credit|balance/i.test(msg) ? "Crédit Anthropic épuisé : recharge ton compte." : "IA : " + msg }); }
+      const out = parseOut((j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n"));
+      if (!out.message) return res.status(502).json({ error: "Réponse vide de l'IA. Réessaie." });
+      return res.status(200).json({ resume: out.resume || "", message: out.message });
+    }
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
