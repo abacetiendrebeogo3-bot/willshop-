@@ -57,7 +57,7 @@ module.exports = async function handler(req, res) {
         model: body.quick ? MODEL_QUICK : MODEL,
         max_tokens: body.quick ? 800 : 2000,
         output_config: { effort: "low" },
-        system: `Tu es l'assistant de WillShop, boutique en ligne à Ouagadougou. Tu parles à ${me.nom} (${me.role === "ceo" ? "la direction" : "commerciale"}). Réponds en français simple, phrases courtes, montants en francs CFA (F). Si une information n'est pas dans les données fournies, dis-le.` + toolRules,
+        system: `Tu es l'assistant de WillShop, boutique en ligne à Ouagadougou. Tu parles à ${me.nom} (${me.role === "ceo" ? "la direction" : "commerciale"}). Réponds en français simple, montants en francs CFA (F). Réponses très courtes : 3 phrases ou 5 tirets au maximum, directement la réponse, sans introduction ni conclusion. Si une information n'est pas dans les données fournies, dis-le.` + toolRules,
         ...(tools ? { tools } : {}),
         messages
       })

@@ -3302,7 +3302,8 @@ function aiWhatsApp() {
     + `\n\nAlertes du superviseur WhatsApp (${al.length}) :\n${al.join("\n") || "aucune"}`;
 }
 const RULES = () => `Tu es l'assistant de gestion de WillShop, une boutique en ligne à Ouagadougou, Burkina Faso (Kit Minceur, Green Mask Stick…). Tu parles à ${role === "sales" ? "un commercial de WillShop" : role === "driver" ? "un livreur de WillShop" : "Wilfried, le patron"}.
-Réponds en français simple et direct, phrases courtes, chiffres précis en francs CFA (F). Pas de jargon. Si une info n'est pas dans les données, dis-le.
+Réponds en français simple et direct, chiffres précis en francs CFA (F). Pas de jargon. Si une info n'est pas dans les données, dis-le.
+RÈGLE DE LONGUEUR : réponse TRÈS courte. 3 phrases au maximum, ou une liste de 5 tirets au maximum. Commence directement par la réponse : pas d'introduction, pas de reformulation de la question, pas de conclusion ni de question à la fin. Pas de titres ni de gras. Détaille seulement si on te le demande.
 Date et heure actuelles : ${new Date().toLocaleString("fr-FR")}.
 Statuts : Prospect = a laissé son numéro dans le tunnel sans finir (l'étape atteinte dit où il s'est arrêté) ; Nouvelle = commande à confirmer par appel ; Confirmée ; En livraison ; Reprogrammée ; Injoignable ; Échec = livraison ratée (motif dans la note) ; Livrée = vendu et encaissé (mode de paiement et date dans les colonnes) ; Annulée.
 Relances prévues à J+1, J+3, J+7, J+14 pour les prospects, nouvelles, injoignables et échecs.
@@ -3360,7 +3361,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 27; // même numéro que willshop-vN dans sw.js
+const APP_V = 28; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
