@@ -19,6 +19,8 @@ const TOOLS = [
     input_schema: { type: "object", properties: { ligne, note: { type: "string" } }, required: ["ligne", "note"] } },
   { name: "commande_creer", description: "Créer une commande vue dans une discussion WhatsApp (le client a clairement dit qu'il veut acheter ou être livré). Mets \"?\" pour un produit non dit et 0 pour un prix inconnu : n'invente rien.",
     input_schema: { type: "object", properties: { nom: { type: "string" }, tel: { type: "string", description: "Numéro du client, chiffres seulement" }, produit: { type: "string", description: "Nom du produit tel qu'écrit dans le stock, ou ?" }, qte: { type: "integer", minimum: 1 }, prix: { type: "integer", description: "Prix total en F, 0 si inconnu" }, lieu: { type: "string", description: "Quartier ou ville de livraison" }, jour: { type: "string", description: "Jour de livraison dit par le client (Aujourd'hui, Demain, lundi…)" }, preuve: { type: "string", description: "La phrase du client qui montre la commande" } }, required: ["nom", "tel", "produit", "qte", "prix", "preuve"] } },
+  { name: "caisse_maj", description: "Enregistrer l'argent que Wilfried a sur lui maintenant (ex. « j'ai 15 000 F »). L'app calcule ensuite le partage en enveloppes.",
+    input_schema: { type: "object", properties: { montant: { type: "integer", minimum: 0 } }, required: ["montant"] } },
   { name: "relance_faite", description: "Marquer comme faite la tâche du jour d'une commande (relance, rappel, message de livraison…).",
     input_schema: { type: "object", properties: { ligne }, required: ["ligne"] } }
 ];
@@ -48,7 +50,7 @@ module.exports = async function handler(req, res) {
   if (!messages.length || messages[messages.length - 1].role !== "user") return res.status(400).json({ error: "Question manquante" });
 
   // Actions possibles : l'IA les PROPOSE seulement. L'app affiche « Confirmer » et c'est l'utilisateur qui valide.
-  const tools = body.tools ? TOOLS.filter(t => me.role === "ceo" || t.name !== "stock_ajuster") : null;
+  const tools = body.tools ? TOOLS.filter(t => me.role === "ceo" || (t.name !== "stock_ajuster" && t.name !== "caisse_maj")) : null;
   const toolRules = tools ? `\nTu peux proposer des changements avec tes outils (${tools.map(t => t.name).join(", ")}). Quand on te demande de modifier quelque chose, appelle l'outil au lieu d'expliquer comment faire. Une commande se désigne par son numéro de ligne (colonne Ligne, ex. L245). Si plusieurs commandes correspondent, demande laquelle avant d'agir. Ne dis jamais que c'est fait : l'app demande d'abord une confirmation. Ajoute une phrase courte qui résume ce que tu proposes.` : "";
 
   try {

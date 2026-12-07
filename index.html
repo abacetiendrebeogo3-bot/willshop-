@@ -3304,7 +3304,7 @@ function dataForAI() {
     + `\n\nTunnel aujourd'hui : ${fu.steps.map(s => s.l + " " + s.n).join(", ")}.`
     + `\nÉquipe : ${team.map(t => t.nom + " (" + t.role + ")").join(", ") || "pas encore renseignée"}.`
     + `\nStock : ${stockStats().map(x => x.produit + " : " + x.stock + " en stock, " + x.reserve + " réservés, " + x.sold7 + " vendus en 7 jours").join(" ; ") || "non renseigné"}.`
-    + aiTasks() + aiWhatsApp();
+    + aiTasks() + aiWhatsApp() + moneyForAI();
 }
 // Ce que l'équipe doit faire aujourd'hui (relances, livraisons, confirmations…)
 function aiTasks() {
@@ -3392,7 +3392,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 30; // même numéro que willshop-vN dans sw.js
+const APP_V = 31; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -3411,6 +3411,7 @@ function aiDescribe(a) {
     const after = i.type === "inventaire" ? q : i.type === "entree" ? it.stock + q : it.stock - q;
     return { name: a.name, input: Object.assign({}, i, { produit: it.produit, quantite: q }), ok: true, label: `Stock ${it.produit} : ${it.stock} → ${after}` + (i.type === "entree" ? ` (entrée de ${q})` : i.type === "perte" ? ` (perte de ${q})` : "") };
   }
+  if (a.name === "caisse_maj") { if (realRole !== "ceo") return bad("Réservé à la direction."); const n = Math.round(Number(i.montant)); return n >= 0 ? { name: a.name, input: { montant: n }, ok: true, label: `💰 J'ai sur moi : ${F(n)} (avant : ${F(money().caisse)})` } : bad("Montant invalide."); }
   if (a.name === "commande_creer") {
     const tel = String(i.tel || "").replace(/\D/g, ""), k = svKey(tel);
     if (tel.length < 8) return bad("Numéro du client manquant.");
@@ -3458,7 +3459,8 @@ async function aiRun(id, yes) {
   a.state = "busy"; render();
   try {
     const p = a.input, o = p.ligne ? orders.find(x => x.row === Number(p.ligne)) : null;
-    if (a.name === "commande_creer") { const q = a.input; await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: q.produit, qte: q.qte, prix: q.prix, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "Créée par l'assistant" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") }); load(true); }
+    if (a.name === "caisse_maj") { moneySetCaisse(a.input.montant); }
+    else if (a.name === "commande_creer") { const q = a.input; await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: q.produit, qte: q.qte, prix: q.prix, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "Créée par l'assistant" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") }); load(true); }
     else if (a.name === "stock_ajuster") { await api("stockMove", { produit: p.produit, type: p.type, qte: p.quantite, note: "Via l'assistant" + (p.note ? " · " + p.note : "") }); load(true); }
     else if (!o) throw new Error("Commande introuvable");
     else if (a.name === "commande_statut") { await api("update", { row: o.row, patch: { statut: p.statut } }); o.statut = p.statut; }
@@ -3538,7 +3540,58 @@ function dailyHtml() {
   const pub = pubFor(t0) || 0, reste = encaisse - pub - cout;
   const bilan = `<article class="card" style="margin-bottom:16px"><div class="eyebrow">📊 Bilan du jour</div>
     <div class="meta" style="color:var(--ink);font-size:15px;line-height:1.7;margin-top:6px">Commandes reçues : <b>${recues.length}</b> · Livrées : <b>${livrees.length}</b><br>Encaissé : <b>${F(encaisse)}</b>${realRole === "ceo" ? `<br>Pub : ${pubFor(t0) === null ? "pas saisie" : F(pub)}${cout ? " · Coût produits : " + F(cout) : ""}<br>Il reste : <b>${F(reste)}</b>` : ""}</div></article>`;
-  return iaHtml + eveHtml + bilan;
+  return iaHtml + eveHtml + bilan + (realRole === "ceo" ? moneyHtml() : "");
+}
+/* ---------- Argent (direction seulement, gardé dans CE téléphone : rien dans le Sheet) ---------- */
+const MONEY_DEF = { caisse: 0, at: "", pub: 3600, frais: 0, env: [{ nom: "Moi", type: "%", val: 40 }, { nom: "Épargne", type: "%", val: 30 }, { nom: "Réserve stock", type: "%", val: 30 }], valide: "" };
+function money() { try { return Object.assign({}, MONEY_DEF, JSON.parse(store("ws_money") || "{}")); } catch (e) { return Object.assign({}, MONEY_DEF); } }
+function moneySave(m) { store("ws_money", JSON.stringify(m)); }
+function moneyPlan(m) {
+  m = m || money();
+  const manque = stockStats().filter(x => x.dispo < 0).map(x => ({ nom: "Racheter " + x.produit + " (" + (-x.dispo) + ")", montant: -x.dispo * (x.achat || 0) }));
+  const oblig = [{ nom: "Pub de demain", montant: Math.round(Number(m.pub) || 0) }, ...manque, { nom: "Expéditions / frais", montant: Math.round(Number(m.frais) || 0) }].filter(x => x.montant > 0);
+  let reste = Math.max(0, m.caisse - oblig.reduce((n, x) => n + x.montant, 0));
+  const fixes = m.env.filter(e => e.type === "F").map(e => { const v = Math.min(reste, Math.round(Number(e.val) || 0)); reste -= v; return { nom: e.nom, montant: v }; });
+  const totPct = m.env.filter(e => e.type === "%").reduce((n, e) => n + (Number(e.val) || 0), 0) || 1;
+  const base = reste;
+  const pcts = m.env.filter(e => e.type === "%").map(e => ({ nom: e.nom, montant: Math.floor(base * (Number(e.val) || 0) / totPct / 25) * 25 }));
+  const reparti = [...fixes, ...pcts];
+  const trou = m.caisse - oblig.reduce((n, x) => n + x.montant, 0);
+  return { oblig, reparti, trou, total: m.caisse };
+}
+function moneyHtml() {
+  const m = money(), pl = moneyPlan(m);
+  const line = x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span>${esc(x.nom)}</span><b>${F(x.montant)}</b></div>`;
+  const envRows = m.env.map((e, i) => `<div style="display:flex;gap:6px;margin:5px 0;align-items:center"><input class="field" data-envn="${i}" value="${esc(e.nom)}" style="flex:2;min-width:0"><input class="field" data-envv="${i}" type="number" inputmode="numeric" value="${esc(e.val)}" style="flex:1;min-width:0"><select class="field" data-envt="${i}" style="flex:0 0 64px"><option ${e.type === "%" ? "selected" : ""}>%</option><option ${e.type === "F" ? "selected" : ""}>F</option></select><button class="btn small ghost" data-envdel="${i}" aria-label="Supprimer">✕</button></div>`).join("");
+  return `<article class="card" style="margin-bottom:16px"><div class="eyebrow">💰 Mon argent</div>
+    <div style="display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="meta">J'ai sur moi :</span><input class="field" id="mCaisse" type="number" inputmode="numeric" value="${m.caisse || ""}" placeholder="Ex : 15000" style="flex:1;min-width:110px"><button class="btn small pri" id="mSave">OK</button></div>
+    ${m.at ? `<div class="meta">Mis à jour ${esc(m.at)}</div>` : ""}
+    ${m.caisse ? `<div style="margin-top:10px"><div class="meta" style="font-weight:600">1. D'abord l'obligatoire</div>${pl.oblig.map(line).join("") || '<div class="meta">Rien</div>'}
+      ${pl.trou < 0 ? `<div class="banner warn" style="margin-top:6px">Il manque ${F(-pl.trou)} pour l'obligatoire. Baisse la pub ou attends les encaissements.</div>` : `<div class="meta" style="font-weight:600;margin-top:8px">2. Le reste (${F(pl.trou)}) dans tes enveloppes</div>${pl.reparti.map(line).join("")}`}
+      <div class="actions" style="margin-top:8px"><button class="btn small pri" id="mOk">${m.valide ? "✅ Validé " + esc(m.valide) + " · revalider" : "✅ Valider ce partage"}</button></div></div>` : ""}
+    <details style="margin-top:10px"><summary class="meta">Régler : pub par jour, frais, mes enveloppes</summary>
+      <div style="display:flex;gap:6px;margin:8px 0;align-items:center"><span class="meta" style="flex:2">Pub par jour (F)</span><input class="field" id="mPub" type="number" inputmode="numeric" value="${m.pub}" style="flex:1;min-width:0"></div>
+      <div style="display:flex;gap:6px;margin:8px 0;align-items:center"><span class="meta" style="flex:2">Expéditions / frais à payer (F)</span><input class="field" id="mFrais" type="number" inputmode="numeric" value="${m.frais}" style="flex:1;min-width:0"></div>
+      <div class="meta" style="margin-top:8px">Enveloppes (nom · valeur · % ou F fixe). Les montants fixes passent avant les %.</div>${envRows}
+      <div class="actions"><button class="btn small" id="mAdd">+ Enveloppe</button><button class="btn small pri" id="mSet">Enregistrer</button></div>
+      <div class="meta">Gardé seulement dans ce téléphone : personne d'autre ne le voit.</div></details></article>`;
+}
+function moneySetCaisse(n) { const m = money(); m.caisse = Math.max(0, Math.round(Number(n) || 0)); m.at = new Date().toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }); m.valide = ""; moneySave(m); }
+function bindMoney() {
+  const g = id => document.getElementById(id); if (!g("mSave")) return;
+  g("mSave").onclick = () => { moneySetCaisse(g("mCaisse").value); toast("Caisse enregistrée"); render(); };
+  if (g("mOk")) g("mOk").onclick = () => { const m = money(); m.valide = new Date().toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }); moneySave(m); toast("Partage validé ✓"); render(); };
+  const readEnv = () => { const m = money(); m.pub = Math.max(0, +g("mPub").value || 0); m.frais = Math.max(0, +g("mFrais").value || 0);
+    m.env = m.env.map((e, i) => ({ nom: (view.querySelector(`[data-envn="${i}"]`).value || "").trim() || "Enveloppe", val: Math.max(0, +view.querySelector(`[data-envv="${i}"]`).value || 0), type: view.querySelector(`[data-envt="${i}"]`).value })); return m; };
+  g("mSet").onclick = () => { moneySave(readEnv()); toast("Réglages enregistrés"); render(); };
+  g("mAdd").onclick = () => { const m = readEnv(); m.env.push({ nom: "Nouvelle", type: "%", val: 10 }); moneySave(m); render(); setTimeout(() => { const d = view.querySelector("details summary.meta"); if (d) d.parentElement.open = true; }, 0); };
+  view.querySelectorAll("[data-envdel]").forEach(b => b.onclick = () => { const m = readEnv(); m.env.splice(+b.dataset.envdel, 1); moneySave(m); render(); setTimeout(() => { const d = view.querySelector("details summary.meta"); if (d) d.parentElement.open = true; }, 0); });
+}
+function moneyForAI() {
+  if (realRole !== "ceo") return "";
+  const m = money(); if (!m.caisse) return "\n\nArgent : caisse pas encore indiquée.";
+  const pl = moneyPlan(m);
+  return `\n\nArgent de Wilfried (privé) : ${F(m.caisse)} sur lui (${m.at}). Obligatoire : ${pl.oblig.map(x => x.nom + " " + F(x.montant)).join(", ") || "rien"}. Reste ${F(pl.trou)} réparti : ${pl.reparti.map(x => x.nom + " " + F(x.montant)).join(", ")}. Pub prévue ${F(m.pub)} par jour.`;
 }
 function bindDaily() {
   const find = r => orders.find(o => o.row === Number(r));
@@ -3548,6 +3601,7 @@ function bindDaily() {
   view.querySelectorAll("[data-eve]").forEach(b => b.onclick = () => { eveOpen = b.dataset.eve === "1"; render(); });
   view.querySelectorAll("[data-evok]").forEach(b => b.onclick = () => { const [r, pay] = b.dataset.evok.split("|"), o = find(r); if (o) delivered(o, pay); });
   view.querySelectorAll("[data-evno]").forEach(b => b.onclick = () => { const o = find(b.dataset.evno); if (o) reschedule(o, new Date(today().getTime() + DAY)); });
+  bindMoney();
 }
 
 /* ---------- Invitation ---------- */
