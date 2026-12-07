@@ -76,6 +76,17 @@
 - Plan pub complet (compte, pixel, budget jour par jour, structure de campagne, règles) : `tunnels/kit-minceur-media/PLAN_PUB.md`.
 
 ## 6. App WillShop (`index.html`)
+
+### Mode simple (07/12/2026, v33) — 1 phrase + 1 bouton par écran
+- **Tout le monde ouvre sur le parcours pas à pas** (onglet virtuel `s`, `renderSimple()`), puis la **vue d'ensemble** (onglet virtuel `ov`, `renderOverview()`). La barre d'onglets du bas est cachée ; chaque ancien onglet a un bouton « ← Vue d'ensemble » en haut.
+- **Direction** (`ceoScreens()`) : « Bonne arrivée, ça fait 1 h depuis ta dernière visite » → personnes qui ont écrit sur WhatsApp → nouvelles commandes → chaque commande trouvée par l'IA (« Oui, c'est bon / Corriger / Pas une commande ») → livraisons faites / à faire → argent encaissé → soucis (remise livreur, sans livreur, appel en retard, stock épuisé, pub pas notée) → fin : « Vue d'ensemble » ou « Revoir étape par étape ».
+- **Commerciale** (`salesScreens()`) : « N clients t'attendent » → compte-rendu de 10/12/14/16/18 h s'il est dû → un client à la fois dans l'ordre de `SALES_STEPS` (« Écrire sur WhatsApp » avec le message prêt, « Appeler », « C'est confirmé ✓ », « Plus tard »).
+- **Livreur** (`driverScreens()`) : « N livraisons aujourd'hui » → une livraison à la fois (« Livrée ✓ » puis Espèces / Orange Money / Moov ; « Pas livrée » puis le motif ; « Appeler le client ») → « Tu as X F à remettre » → fin.
+- **Dernière visite** : `ws_seen` (localStorage) mis à jour chaque minute et quand l'app passe en arrière-plan. Après 30 min (`SIMPLE_GAP`) sans ouvrir, le parcours recommence (`simpleWake()`).
+- « Plus tard » cache l'écran pour cette session (`sDone`). Actions : `bindSimple()`.
+- v33 remet tout le monde en fond blanc une fois (`ws_themeV`).
+- Prototype cliquable : artifact « App WillShop simple » (fichier projet `prototypes/direction-simple.html`).
+- À faire plus tard : simplifier aussi l'intérieur des anciens onglets (Commandes, Stock, Campagne…) avec le même principe.
 - **Rôles** : `ceo` (Direction), `sales` (Commerciale), `driver` (Livreur). Les onglets sont définis dans `const ROLES`.
 - **Session** : `localStorage` (`ws_name`, `ws_pin`, `ws_profile`, `ws_cache`). L'app s'ouvre avec les dernières données en cache, puis se met à jour en arrière-plan.
 - **Logique des actions du jour** : `taskFor()`, `salesBuckets()`, `SALES_STEPS`, `TODO_GROUPS`. Les relances suivent `STEPS` (J+1, J+3, J+7, J+14) et les modèles `TEMPLATES`.
