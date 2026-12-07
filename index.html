@@ -1913,7 +1913,7 @@ function renderAI() {
     <span>${realRole === "ceo" ? "Dès que ton crédit Anthropic est chargé, ajoute ta clé dans Vercel (Paramètres du projet → Environment Variables → <b>ANTHROPIC_API_KEY</b>), puis redéploie. L'assistant, le bilan du jour et les messages IA s'allumeront tout seuls." : "Wilfried doit activer l'assistant. En attendant, utilise les messages déjà écrits dans « Ma journée »."}</span></div>`;
   const sugg = role === "sales" ? ["Qui dois-je appeler en premier ?", "Écris un message pour un client injoignable", "Quels prospects ont le plus de chances d'acheter ?"] : ["Combien j'ai encaissé cette semaine ?", "Quels quartiers commandent le plus ?", "Où mon tunnel perd-il le plus de monde ?", "Quel livreur a le plus d'échecs ?"];
   return `<h1>Assistant</h1><p class="sub">Il lit ton Google Sheet : commandes, prospects, livraisons et tunnel.</p>
-    <div class="chat" id="chat">${chat.map(m => `<div class="msg ${m.role === "user" ? "me" : "ai"}">${esc(m.content)}</div>`).join("")}</div>
+    <div class="chat" id="chat">${chat.map((m, i) => `<div class="msg ${m.role === "user" ? "me" : "ai"}">${esc(m.content)}</div>${(m.actions || []).map((a, j) => aiCard(a, i + ":" + j)).join("")}`).join("")}</div>
     ${chat.length ? "" : `<div class="sugg">${sugg.map(t => `<button class="chip" data-sugg="${esc(t)}">${esc(t)}</button>`).join("")}</div>`}
     <div class="composer"><textarea id="askBox" rows="1" placeholder="Écris ta question…" aria-label="Ta question"></textarea><button class="btn pri" id="send">Envoyer</button></div>`;
 }
@@ -3248,6 +3248,8 @@ function bind() {
   const send = document.getElementById("send"); if (send) send.onclick = () => askAI(document.getElementById("askBox").value);
   const ta = document.getElementById("askBox"); if (ta) ta.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askAI(ta.value); } };
   view.querySelectorAll("[data-sugg]").forEach(b => b.onclick = () => askAI(b.dataset.sugg));
+  view.querySelectorAll("[data-aiok]").forEach(b => b.onclick = () => aiRun(b.dataset.aiok, true));
+  view.querySelectorAll("[data-aino]").forEach(b => b.onclick = () => aiRun(b.dataset.aino, false));
 }
 function setRole(r, t) {
   role = r; tab = t || ROLES[r][0][0]; query = ""; panel = null; filter = "all";
@@ -3257,9 +3259,9 @@ document.querySelectorAll(".seg button").forEach(b => b.onclick = () => setRole(
 
 /* ---------- IA ---------- */
 function dataForAI() {
-  const rows = orders.slice(-300).map(o => [o.date ? o.date.toLocaleString("fr-FR") : "", o.produit, o.qte, o.prix, o.zone, o.lieu, o.tel, o.jour, o.statut, o.relances.map(s => "J+" + s).join(" "), o.note, o.etape, o.livreur, o.paiement, o.livreeLe ? o.livreeLe.toLocaleString("fr-FR") : ""].join(" | "));
+  const rows = orders.slice(-300).map(o => ["L" + o.row, o.nom || "", o.date ? o.date.toLocaleString("fr-FR") : "", o.produit, o.qte, o.prix, o.zone, o.lieu, o.tel, o.jour, o.statut, o.relances.map(s => "J+" + s).join(" "), o.note, o.etape, o.livreur, o.paiement, o.livreeLe ? o.livreeLe.toLocaleString("fr-FR") : ""].join(" | "));
   const fu = funnel();
-  return "Date | Produit | Qté | Prix F | Zone | Quartier/Ville | Téléphone | Jour livraison | Statut | Relances faites | Note | Étape atteinte | Livreur | Paiement | Livrée le\n" + rows.join("\n")
+  return "Ligne | Nom | Date | Produit | Qté | Prix F | Zone | Quartier/Ville | Téléphone | Jour livraison | Statut | Relances faites | Note | Étape atteinte | Livreur | Paiement | Livrée le\n" + rows.join("\n")
     + `\n\nTunnel aujourd'hui : ${fu.steps.map(s => s.l + " " + s.n).join(", ")}.`
     + `\nÉquipe : ${team.map(t => t.nom + " (" + t.role + ")").join(", ") || "pas encore renseignée"}.`
     + `\nStock : ${stockStats().map(x => x.produit + " : " + x.stock + " en stock, " + x.reserve + " réservés, " + x.sold7 + " vendus en 7 jours").join(" ; ") || "non renseigné"}.`
@@ -3340,8 +3342,8 @@ async function askAI(q) {
   bubble.scrollIntoView({ block: "end" });
   aiCtl = new AbortController();
   try {
-    const { text } = await sample([{ role: "user", content: RULES() }, { role: "assistant", content: "D'accord, j'ai les données." }, ...chat], { cache: false, signal: aiCtl.signal, onText: ({ text }) => { bubble.textContent = text; } });
-    chat.push({ role: "assistant", content: text });
+    const { text, actions } = await sample([{ role: "user", content: RULES() }, { role: "assistant", content: "D'accord, j'ai les données." }, ...chat], { cache: false, tools: true, signal: aiCtl.signal, onText: ({ text }) => { bubble.textContent = text; } });
+    chat.push({ role: "assistant", content: text || "Voici ce que je te propose :", actions: (actions || []).map(a => Object.assign(aiDescribe(a), { state: "wait" })) });
   } catch (e) {
     chat.push({ role: "assistant", content: e.text || (e.code === "rate_limited" ? "Trop de questions d'un coup. Réessaie dans quelques minutes." : e.code === "not_granted" ? "L'assistant n'a pas été autorisé pour cette page." : "Je n'ai pas pu répondre. Réessaie.") });
     if (e.code === "not_granted" || e.code === "sampling_disabled") sample = null;
@@ -3350,7 +3352,60 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 25; // même numéro que willshop-vN dans sw.js
+const APP_V = 26; // même numéro que willshop-vN dans sw.js
+/* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
+const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+function aiFindStock(name) {
+  const n = normTxt(name);
+  return stock.find(x => normTxt(x.produit) === n) || stock.find(x => normTxt(x.produit).includes(n) || n.includes(normTxt(x.produit)));
+}
+function aiDescribe(a) {
+  const i = a.input || {}, o = i.ligne ? orders.find(x => x.row === Number(i.ligne)) : null;
+  const who = o ? `${o.nom || o.tel} · ${o.produit} (ligne ${o.row})` : "";
+  const bad = msg => ({ name: a.name, input: i, label: msg, ok: false });
+  if (a.name === "stock_ajuster") {
+    if (realRole !== "ceo") return bad("Seule la direction peut changer le stock.");
+    const it = aiFindStock(i.produit), q = Math.round(Number(i.quantite));
+    if (!it) return bad(`Produit « ${i.produit} » introuvable dans le stock.`);
+    if (!(q >= 0) || (i.type !== "inventaire" && q <= 0)) return bad("Quantité invalide.");
+    const after = i.type === "inventaire" ? q : i.type === "entree" ? it.stock + q : it.stock - q;
+    return { name: a.name, input: Object.assign({}, i, { produit: it.produit, quantite: q }), ok: true, label: `Stock ${it.produit} : ${it.stock} → ${after}` + (i.type === "entree" ? ` (entrée de ${q})` : i.type === "perte" ? ` (perte de ${q})` : "") };
+  }
+  if (!o) return bad(`Commande ligne ${i.ligne || "?"} introuvable.`);
+  if (a.name === "commande_statut") return STATUTS.includes(i.statut) ? { name: a.name, input: i, ok: true, label: `${who} : statut ${o.statut} → ${i.statut}` } : bad("Statut inconnu.");
+  if (a.name === "commande_tag") return TAGS.includes(i.tag) ? { name: a.name, input: i, ok: true, label: `${who} : ${i.retirer ? "retirer" : "ajouter"} le tag « ${i.tag} »` } : bad("Tag inconnu.");
+  if (a.name === "commande_note") return String(i.note || "").trim() ? { name: a.name, input: i, ok: true, label: `${who} : ajouter la note « ${String(i.note).slice(0, 200)} »` } : bad("Note vide.");
+  if (a.name === "relance_faite") { const t = taskFor(o); return t && t.tok ? { name: a.name, input: i, ok: true, label: `${who} : « ${t.label} » marquée faite` } : bad(`${who} : aucune relance à marquer aujourd'hui.`); }
+  return bad("Action inconnue.");
+}
+function aiCard(a, id) {
+  const st = a.state, btns = st === "wait" && a.ok ? `<div class="actions"><button class="btn small pri" data-aiok="${id}">✅ Confirmer</button><button class="btn small ghost" data-aino="${id}">Annuler</button></div>`
+    : `<div class="meta">${st === "busy" ? "J'enregistre…" : st === "done" ? "✅ Fait" : st === "no" ? "Annulé" : st === "err" ? "❌ " + esc(a.err || "Pas enregistré") : ""}</div>`;
+  return `<article class="card ai-act" style="margin:6px 0 10px;border-left:4px solid var(--${a.ok ? "bx" : "line"})"><div class="eyebrow">${a.ok ? "🔧 Je vais faire ça" : "Impossible"}</div>
+    <div class="who" style="font-size:15px;margin:4px 0 8px">${esc(a.label)}</div>${a.ok ? btns : ""}</article>`;
+}
+async function aiRun(id, yes) {
+  const [i, j] = id.split(":").map(Number), m = chat[i], a = m && m.actions && m.actions[j];
+  if (!a || a.state !== "wait") return;
+  if (!yes) { a.state = "no"; m.content += "\n(Annulé : " + a.label + ")"; return render(); }
+  a.state = "busy"; render();
+  try {
+    const p = a.input, o = p.ligne ? orders.find(x => x.row === Number(p.ligne)) : null;
+    if (a.name === "stock_ajuster") { await api("stockMove", { produit: p.produit, type: p.type, qte: p.quantite, note: "Via l'assistant" + (p.note ? " · " + p.note : "") }); load(true); }
+    else if (!o) throw new Error("Commande introuvable");
+    else if (a.name === "commande_statut") { await api("update", { row: o.row, patch: { statut: p.statut } }); o.statut = p.statut; }
+    else if (a.name === "commande_tag") {
+      const cur = tagsOf(o), nt = p.retirer ? cur.filter(y => y !== p.tag) : cur.includes(p.tag) ? cur : [...cur, p.tag];
+      const note = ((nt.length ? "[Tags: " + nt.join(", ") + "] " : "") + noteText(o)).trim();
+      await api("update", { row: o.row, patch: { note } }); o.note = note;
+    }
+    else if (a.name === "commande_note") { const note = ((o.note ? o.note + " · " : "") + String(p.note).trim()).slice(0, 400); await api("update", { row: o.row, patch: { note } }); o.note = note; }
+    else if (a.name === "relance_faite") { const t = taskFor(o); if (!t || !t.tok) throw new Error("Plus de relance à marquer"); const toks = o.toks.filter(x => x.toLowerCase() !== t.tok.toLowerCase()).concat([t.tok]); await api("update", { row: o.row, patch: { relances: toks.join(", "), derniere: "now" } }); o.toks = toks; o.relances = relOf(toks); }
+    a.state = "done"; m.content += "\n(Fait : " + a.label + ")"; toast("C'est enregistré ✓");
+  } catch (e) { a.state = "err"; a.err = e.message; }
+  render();
+}
+
 /* ---------- Invitation ---------- */
 const APP_URL = "https://willshop-app.vercel.app";
 function invite(m) {
@@ -3361,11 +3416,11 @@ function invite(m) {
 function makeSample() {
   const f = async (input, opts = {}) => {
     const messages = typeof input === "string" ? [{ role: "user", content: input }] : input;
-    const r = await fetch("api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cred, messages, quick: opts.modelTier === "quick" }), signal: opts.signal });
+    const r = await fetch("api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cred, messages: messages.map(m => ({ role: m.role, content: m.content })), quick: opts.modelTier === "quick", tools: !!opts.tools }), signal: opts.signal });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || "Erreur"); e.code = r.status === 429 ? "rate_limited" : r.status === 503 ? "not_granted" : "error"; throw e; }
     if (opts.onText) opts.onText({ text: j.text, delta: j.text });
-    return { text: j.text, truncated: false };
+    return { text: j.text || "", actions: j.actions || [], truncated: false };
   };
   return f;
 }

@@ -126,7 +126,7 @@ Web Push : clés VAPID dans les variables Vercel, abonnements enregistrés dans 
 Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa avec le Green Mask.
 
 ### D. Plus tard
-- Assistant IA : Wilfried ajoute `ANTHROPIC_API_KEY` dans Vercel. 07/12 étape 1 faite (Haiku 5.5 + l'assistant voit les tâches du jour, les discussions WhatsApp 3 jours et les alertes du superviseur). Étape 2 à faire : actions avec carte « Confirmer » (stock via `stockMove`, statut/note via `update`). Étape 3 : relances IA en 1 clic (passer `api/relance.js` d'OpenAI à Haiku).
+- Assistant IA : Wilfried ajoute `ANTHROPIC_API_KEY` dans Vercel. 07/12 étape 1 faite (Haiku 5.5 + l'assistant voit les tâches du jour, les discussions WhatsApp 3 jours et les alertes du superviseur). Étape 2 faite (v26) : l'IA propose des actions (outils `stock_ajuster` réservé direction, `commande_statut`, `commande_tag`, `commande_note`, `relance_faite`) ; `api/chat.js` renvoie `{text, actions}` sans rien écrire ; l'app affiche une carte « Je vais faire ça » + Confirmer/Annuler (`aiDescribe`, `aiCard`, `aiRun` dans index.html) et n'écrit dans le Sheet qu'après Confirmer, via les actions existantes `stockMove` et `update` avec le PIN de la personne. Code.gs inchangé. Étape 3 : relances IA en 1 clic (passer `api/relance.js` d'OpenAI à Haiku).
 - Branchement respond.io (forfait Growth requis pour l'API) ou API WhatsApp Cloud de Meta (projet « Mon Closeur »).
 
 ## Will Academy (app séparée)
