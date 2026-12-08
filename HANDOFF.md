@@ -88,6 +88,12 @@
 - v33 remet tout le monde en fond blanc une fois (`ws_themeV`).
 - Prototype cliquable : artifact « App WillShop simple » (fichier projet `prototypes/direction-simple.html`).
 - À faire plus tard : simplifier aussi l'intérieur des anciens onglets (Commandes, Stock, Campagne…) avec le même principe.
+### Accueil en tuiles (08/12/2026, v37) — remplace le parcours pas à pas
+- Wilfried a choisi la façon « Tuiles » parmi 4 prototypes (`prototypes/4-facons` dans le projet). L'onglet virtuel `s` affiche une grille de tuiles en couleur (`renderTiles`), une par secteur.
+- Chaque écran de `ceoScreens` / `salesScreens` / `driverScreens` porte `g` (groupe) et parfois `tl` (petite ligne sous la tuile). Couleurs et icônes : `GRP` ; libellés Commerciale = `SALES_STEPS`.
+- Toucher une tuile (`grp:ID`) ouvre ses écrans un par un (toujours 1 phrase + 1 bouton) ; à la fin, retour aux tuiles et la tuile devient grise ✓ (`sSeen`). Badge = nombre d'actions. Tuile dorée « Commence ici » = première non vue avec actions.
+- État : `sGroup`, `sGStep`, `sSeen` (remis à zéro après 30 min sans ouvrir). Autres onglets : bouton « ← Accueil » (`home`). Vue d'ensemble : « ← Retour aux tuiles ».
+
 ### Réparations boutons + dictée vocale (07/12/2026, v34)
 - **Bouton « Payé » de la fiche commande ne faisait rien** : `bindSimple()` réutilisait le même attribut `data-spay` que la fiche (`bindSheet()`) et écrasait son action. Le parcours simple utilise maintenant `data-sdpay`. Règle : **un nom d'attribut `data-…` = un seul usage** (vérifier avec `grep` avant d'en créer un).
 - **« Enregistrer commande » ne faisait rien en Direction** : `createManualOrder()` appelait `fmtTime()` qui n'existe pas → plantage silencieux. Remplacé par `fmtDate()`. `handleOrderModalSubmit()` affiche maintenant un bandeau rouge si une erreur de l'app bloque l'envoi.
