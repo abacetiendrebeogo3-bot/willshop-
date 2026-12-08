@@ -148,6 +148,22 @@ a.s-btn{text-decoration:none}a.s-btn svg{width:20px;height:20px}
 .ov-tile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--sunk);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:62px;font:600 16px/1.3 var(--sans);color:var(--ink);cursor:pointer}
 .ov-tile .ic{font-size:22px;flex:none}.ov-tile .go{margin-left:auto;color:var(--bx);font-size:22px;flex:none}
 .ov-tile.hot{border-color:var(--bx);background:var(--bx-soft)}
+/* Tuiles (08/12) : l'accueil montre tous les secteurs, on agit sur chacun */
+.tg-h{margin:4px 0 2px;font:700 clamp(22px,6.4vw,28px)/1.25 var(--sans);color:var(--ink)}
+.tg-sub{margin:0 0 14px;color:var(--mut);font-size:15px}
+.tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tl{position:relative;border:0;border-radius:18px;color:#fff;text-align:left;padding:14px 12px;min-height:122px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;cursor:pointer;font-family:var(--sans)}
+.tl .ic{font-size:28px;position:absolute;top:12px;left:12px}.tl .lb{font-weight:700;font-size:16px;line-height:1.2}.tl .ln{font-size:13px;opacity:.9;line-height:1.25}
+.tl .bd{position:absolute;top:10px;right:10px;background:#fff;color:#1F1917;font-weight:800;font-size:15px;min-width:30px;height:30px;border-radius:15px;display:grid;place-items:center;padding:0 7px}
+.tl.done{filter:grayscale(1);opacity:.45}
+.tl.first{outline:3px solid #E8C46A;outline-offset:2px}
+.tl .here{position:absolute;left:10px;top:-10px;background:#E8C46A;color:#1F1917;font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px}
+.tl:last-child:nth-child(odd){grid-column:span 2;min-height:90px;padding-left:60px;justify-content:center}.tl:last-child:nth-child(odd) .ic{top:50%;transform:translateY(-50%)}
+.tl:focus-visible{outline:3px solid #E8C46A;outline-offset:2px}
+.tg-head{display:flex;align-items:center;gap:10px;color:#fff;border-radius:14px;padding:8px 10px;font-weight:700;width:100%;max-width:420px}
+.tg-head button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:10px;min-height:44px;padding:0 12px;font:600 15px var(--sans);cursor:pointer}
+.tg-head span:last-child{margin-left:auto;opacity:.85;font-weight:600}
+.simple.in-g{justify-content:flex-start;padding-top:6px}.simple.in-g .s-text{margin-top:auto}.simple.in-g .s-links{margin-bottom:auto}
 .s-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;max-width:280px}.s-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.s-dots i.on{background:var(--bx)}
 .s-links{display:flex;gap:26px;justify-content:center}
 .s-foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:14px 18px calc(14px + env(safe-area-inset-bottom));font-size:14px}
@@ -1462,12 +1478,12 @@ function renderReview() {
    Livreur : une livraison à la fois). Onglet virtuel "ov" = vue d'ensemble (une ligne = une phrase).
    Les autres onglets restent les mêmes, avec « ← Vue d'ensemble » en haut. Après 30 min sans ouvrir : retour au parcours. */
 const SIMPLE_GAP = 30 * 60000;
-let sStep = 0, sDone = new Set(), sMode = {};
+let sStep = 0, sDone = new Set(), sMode = {}, sGroup = null, sGStep = 0, sSeen = new Set();
 let sSince = Number(store("ws_seen")) || 0;            // dernière visite (avant cette ouverture)
 function seenNow() { store("ws_seen", String(Date.now())); }
 function simpleWake() {
   const last = Number(store("ws_seen")) || 0;
-  if (last && Date.now() - last >= SIMPLE_GAP) { sSince = last; sStep = 0; sDone = new Set(); sMode = {}; tab = "s"; sh = null; panel = null; if (realRole) role = realRole; }
+  if (last && Date.now() - last >= SIMPLE_GAP) { sSince = last; sStep = 0; sDone = new Set(); sMode = {}; sGroup = null; sGStep = 0; sSeen = new Set(); tab = "s"; sh = null; panel = null; if (realRole) role = realRole; }
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) seenNow(); else { simpleWake(); if (cred && loaded) render(); } });
 window.addEventListener("pagehide", seenNow);
@@ -1499,7 +1515,7 @@ function ceoScreens() {
   S.push({ text: sSince ? "Bonne arrivée " + firstName() + " 👋<br>Ça fait " + absText(now - sSince) + " depuis ta dernière visite." : hello() + " " + firstName() + " 👋", btn: "Voir ce qui s'est passé", hello: true });
   const wa = waPeopleSince(since);
   S.push({ text: wa === null ? (svLoading || (!svData && !svErr) ? "Lecture de WhatsApp…" : "WhatsApp n'est pas connecté.<br>Je ne peux pas compter les messages.")
-    : wa ? "Pendant ton absence,<br>" + nb(wa, "personne") + (wa > 1 ? " t'ont écrit" : " t'a écrit") + " sur WhatsApp." : "Personne n'a écrit sur WhatsApp pendant ton absence.", btn: "Suivant" });
+    : wa ? "Pendant ton absence,<br>" + nb(wa, "personne") + (wa > 1 ? " t'ont écrit" : " t'a écrit") + " sur WhatsApp." : "Personne n'a écrit sur WhatsApp pendant ton absence.", btn: "Suivant", g: "wa", tl: wa === null ? "pas connecté" : nb(wa, "personne") });
   // Tunnel : visites, numéros laissés, commandes, puis chaque client du tunnel qui veut être livré
   const vis = visits.filter(v => after(v.date));
   const tun = orders.filter(o => (o.source || "Tunnel") === "Tunnel" && after(o.date) && !is(o, /^annul/i) && !isPromise(o));
@@ -1507,30 +1523,30 @@ function ceoScreens() {
   if (vis.length || tun.length) {
     const pc = {}; [...vis, ...tun].forEach(x => { if (x.produit) pc[x.produit] = (pc[x.produit] || 0) + 1; });
     const top = Object.keys(pc).sort((a, c) => pc[c] - pc[a])[0], nom = top && Object.keys(pc).length === 1 ? "Tunnel " + esc(top) : "Tunnels";
-    S.push({ text: "🌐 " + nom + " depuis ta dernière visite :<br>" + nb(vis.length, "personne") + (vis.length > 1 ? " l'ont ouvert" : " l'a ouvert") + ",<br>" + (tCmd.length ? nb(tCmd.length, "commande") : "aucune commande") + (tPro.length ? ", " + nb(tPro.length, "numéro") + " laissé" + (tPro.length > 1 ? "s" : "") + " sans finir" : "") + ".", btn: "Suivant" });
+    S.push({ text: "🌐 " + nom + " depuis ta dernière visite :<br>" + nb(vis.length, "personne") + (vis.length > 1 ? " l'ont ouvert" : " l'a ouvert") + ",<br>" + (tCmd.length ? nb(tCmd.length, "commande") : "aucune commande") + (tPro.length ? ", " + nb(tPro.length, "numéro") + " laissé" + (tPro.length > 1 ? "s" : "") + " sans finir" : "") + ".", btn: "Suivant", g: "tun", tl: nb(vis.length, "visite") + " · " + nb(tCmd.length, "commande") });
     tCmd.filter(o => is(o, /^nouv/i)).forEach(o => S.push({ key: "tun" + o.row,
       text: "🛒 " + (o.nom ? "<b>" + esc(o.nom) + "</b>" : "Un client") + " veut sa livraison" + (o.lieu ? " à " + esc(o.lieu) : "") + (o.jour ? ", " + esc(o.jour.toLowerCase()) : "") + ".<br>" + prodLine(o),
-      btn: "Écrire sur WhatsApp", href: waLink(o.tel, msgFor(o, taskFor(o))), attr: `data-swa="${o.row}" data-sdo="tun${o.row}"`, links: [telA(o.tel)], later: true }));
+      btn: "Écrire sur WhatsApp", href: waLink(o.tel, msgFor(o, taskFor(o))), attr: `data-swa="${o.row}" data-sdo="tun${o.row}"`, links: [telA(o.tel)], later: true, g: "tun" }));
   }
   const nouv = orders.filter(o => !isProspect(o) && !isPromise(o) && !is(o, /^annul/i) && after(o.date) && !tagsOf(o).includes(AUTO_TAG)).length;
-  S.push({ text: nouv ? nb(nouv, "nouvelle commande", "nouvelles commandes") + " depuis ta dernière visite." : "Pas de nouvelle commande depuis ta dernière visite.", btn: "Suivant" });
+  S.push({ text: nouv ? nb(nouv, "nouvelle commande", "nouvelles commandes") + " depuis ta dernière visite." : "Pas de nouvelle commande depuis ta dernière visite.", btn: "Suivant", g: "cmd", tl: nouv ? nb(nouv, "nouvelle", "nouvelles") : "rien de nouveau" });
   orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).forEach(o => S.push({ key: "ia" + o.row,
     text: "🤖 L'IA a trouvé une commande dans WhatsApp :<br><b>" + who(o) + "</b><br>" + prodLine(o) + (o.lieu ? "<br>" + esc(o.lieu) : "") + "<br>C'est bon ?",
-    btn: "✅ Oui, c'est bon", attr: `data-iaok="${o.row}"`, links: [`<button class="linkbtn s-link" data-iaedit="${o.row}">Corriger</button>`, `<button class="linkbtn s-link" data-iano="${o.row}">Pas une commande</button>`] }));
+    btn: "✅ Oui, c'est bon", attr: `data-iaok="${o.row}"`, links: [`<button class="linkbtn s-link" data-iaedit="${o.row}">Corriger</button>`, `<button class="linkbtn s-link" data-iano="${o.row}">Pas une commande</button>`], g: "cmd" }));
   const liv = orders.filter(o => is(o, /^livr/i) && after(o.livreeLe)).length;
   const reste = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length;
-  S.push({ text: (liv ? nb(liv, "livraison") + " faite" + (liv > 1 ? "s" : "") + " pendant ton absence." : "Aucune livraison faite pendant ton absence.") + "<br>" + (reste ? "Il reste " + nb(reste, "livraison") + " pour aujourd'hui." : "Plus rien à livrer aujourd'hui 👍"), btn: "Suivant" });
+  S.push({ text: (liv ? nb(liv, "livraison") + " faite" + (liv > 1 ? "s" : "") + " pendant ton absence." : "Aucune livraison faite pendant ton absence.") + "<br>" + (reste ? "Il reste " + nb(reste, "livraison") + " pour aujourd'hui." : "Plus rien à livrer aujourd'hui 👍"), btn: "Suivant", g: "liv", tl: reste ? "reste " + reste + " à livrer" : "tout est livré" });
   const cash = orders.filter(o => o.payeLe && after(o.payeLe) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
   const cashJ = orders.filter(o => o.payeLe && sameDay(o.payeLe, t0) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
-  S.push({ text: (cash ? "💰 " + nF(cash) + " encaissés pendant ton absence." : "Pas d'argent encaissé pendant ton absence.") + (cashJ && cashJ !== cash ? "<br>Total aujourd'hui : " + nF(cashJ) + "." : ""), btn: "Suivant" });
-  caisse().aValider.forEach(r => S.push({ key: "rem" + r.id, text: `${esc(r.livreur)} dit avoir remis ${nF(r.montant)}.`, btn: "Reçu ✓", act: "remok:" + r.id, links: [`<button class="linkbtn s-link" data-s="remko:${r.id}">Pas reçu</button>`], later: true }));
+  S.push({ text: (cash ? "💰 " + nF(cash) + " encaissés pendant ton absence." : "Pas d'argent encaissé pendant ton absence.") + (cashJ && cashJ !== cash ? "<br>Total aujourd'hui : " + nF(cashJ) + "." : ""), btn: "Suivant", g: "cash", tl: nF(cashJ || cash) + " encaissés" });
+  caisse().aValider.forEach(r => S.push({ key: "rem" + r.id, text: `${esc(r.livreur)} dit avoir remis ${nF(r.montant)}.`, btn: "Reçu ✓", act: "remok:" + r.id, links: [`<button class="linkbtn s-link" data-s="remko:${r.id}">Pas reçu</button>`], later: true, g: "cash" }));
   const noDriver = orders.filter(o => isToDeliver(o) && !o.livreur && (deliveryDate(o) || 0) <= t0.getTime() + DAY).length;
-  if (noDriver) S.push({ key: "nodriver", text: nb(noDriver, "livraison") + (noDriver > 1 ? " n'ont" : " n'a") + " pas de livreur.", btn: "Choisir le livreur", act: "todo:assign", later: true });
+  if (noDriver) S.push({ key: "nodriver", text: nb(noDriver, "livraison") + (noDriver > 1 ? " n'ont" : " n'a") + " pas de livreur.", btn: "Choisir le livreur", act: "todo:assign", later: true, g: "liv" });
   const late = orders.filter(o => is(o, /^nouv/i) && o.date && now - o.date.getTime() > 2 * 3600000).length;
-  if (late) S.push({ key: "late", text: nb(late, "client") + (late > 1 ? " attendent" : " attend") + " un appel depuis plus de 2 h.", btn: "Voir qui appeler", act: "todo:call", later: true });
-  stockStats().filter(x => x.dispo <= 0).forEach(x => S.push({ key: "stk" + x.produit, text: `${esc(x.produit)} : stock épuisé.`, btn: "Voir le stock", act: "tab:stock", later: true }));
-  if (h < 18 && pubFor(y0) === null) S.push({ key: "puby", text: "La pub d'hier n'est pas notée.", btn: "Noter la pub", act: "tab:camp", later: true });
-  if (h >= 18 && pubFor(t0) === null) S.push({ key: "pubt", text: "Note la pub d'aujourd'hui.", btn: "Noter la pub", act: "tab:camp", later: true });
+  if (late) S.push({ key: "late", text: nb(late, "client") + (late > 1 ? " attendent" : " attend") + " un appel depuis plus de 2 h.", btn: "Voir qui appeler", act: "todo:call", later: true, g: "cmd" });
+  stockStats().filter(x => x.dispo <= 0).forEach(x => S.push({ key: "stk" + x.produit, text: `${esc(x.produit)} : stock épuisé.`, btn: "Voir le stock", act: "tab:stock", later: true, g: "stk" }));
+  if (h < 18 && pubFor(y0) === null) S.push({ key: "puby", text: "La pub d'hier n'est pas notée.", btn: "Noter la pub", act: "tab:camp", later: true, g: "stk" });
+  if (h >= 18 && pubFor(t0) === null) S.push({ key: "pubt", text: "Note la pub d'aujourd'hui.", btn: "Noter la pub", act: "tab:camp", later: true, g: "stk" });
   S.push({ text: "C'est tout pour le moment 👍", end: true });
   return S;
 }
@@ -1541,12 +1557,12 @@ function salesScreens() {
   S.push({ text: hello() + " " + firstName() + " 👋<br>" + (items.length ? nb(items.length, "client") + (items.length > 1 ? " t'attendent." : " t'attend.") : "Rien à faire pour le moment."), btn: items.length ? "Commencer" : "Suivant", hello: true });
   const tk = myTasks(myName);
   CR_HOURS.filter(h => mins >= h * 60 && mins < (h + 2) * 60 && !tk.some(t => t.type === "cr" && Number(t.cle) === h))
-    .forEach(h => S.push({ key: "cr" + h, text: "Il est " + h + " h passées.<br>Envoie le compte-rendu au groupe.", btn: "Envoyer au groupe", attr: `data-cr="${h}" data-sdo="cr${h}"`, later: true }));
+    .forEach(h => S.push({ key: "cr" + h, text: "Il est " + h + " h passées.<br>Envoie le compte-rendu au groupe.", btn: "Envoyer au groupe", attr: `data-cr="${h}" data-sdo="cr${h}"`, later: true, g: "cr" }));
   items.forEach(({ s, o, t }) => {
     const msg = msgFor(o, t);
     S.push({ key: "c" + o.row, text: "<b>" + who(o) + "</b><br>" + prodLine(o) + (o.lieu && o.nom ? "<br>" + esc(o.lieu) : "") + "<br><span class=\"s-tag\">" + esc(t && t.label || s.t) + "</span>",
       btn: "Écrire sur WhatsApp", href: waLink(o.tel, msg), attr: `data-swa="${o.row}"`,
-      links: [telA(o.tel), s.k === "call" ? `<button class="linkbtn s-link" data-sconf="${o.row}">C'est confirmé ✓</button>` : ""].filter(Boolean), later: true });
+      links: [telA(o.tel), s.k === "call" ? `<button class="linkbtn s-link" data-sconf="${o.row}">C'est confirmé ✓</button>` : ""].filter(Boolean), later: true, g: s.k });
   });
   S.push({ text: "Bravo " + firstName() + ", tout est fait 👏", end: true });
   return S;
@@ -1563,15 +1579,15 @@ function driverScreens() {
   S.push({ text: hello() + " " + firstName() + " 👋<br>" + (now.length ? nb(now.length, "livraison") + " aujourd'hui." : "Pas de livraison pour le moment."), btn: now.length ? "Première livraison" : "Suivant", hello: true });
   now.forEach((o, k) => {
     const m = sMode[o.row], base = "<b>" + esc(o.lieu || o.zone || "Adresse ?") + "</b><br>" + prodLine(o) + (o.nom ? "<br>" + esc(o.nom) : "");
-    if (m === "pay") S.push({ key: "d" + o.row, text: base + "<br>Le client a payé comment ?", multi: PAIEMENTS.map(p => `<button class="btn pri s-btn" data-sdpay="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
-    else if (m === "fail") S.push({ key: "d" + o.row, text: base + "<br>Pourquoi pas livrée ?", multi: MOTIFS.map(p => `<button class="btn s-btn" data-sfail="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
-    else S.push({ key: "d" + o.row, text: "Livraison " + (k + 1) + " sur " + now.length + "<br>" + base, btn: "Livrée ✓", attr: o.payeLe ? `data-spaid="${o.row}"` : `data-smode="${o.row}|pay"`,
+    if (m === "pay") S.push({ g: "liv", key: "d" + o.row, text: base + "<br>Le client a payé comment ?", multi: PAIEMENTS.map(p => `<button class="btn pri s-btn" data-sdpay="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
+    else if (m === "fail") S.push({ g: "liv", key: "d" + o.row, text: base + "<br>Pourquoi pas livrée ?", multi: MOTIFS.map(p => `<button class="btn s-btn" data-sfail="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
+     else S.push({ g: "liv", tl: nb(now.length, "livraison"), key: "d" + o.row, text: "Livraison " + (k + 1) + " sur " + now.length + "<br>" + base, btn: "Livrée ✓", attr: o.payeLe ? `data-spaid="${o.row}"` : `data-smode="${o.row}|pay"`,
       sec: o.tel ? `<a class="btn s-btn" href="tel:${esc(String(o.tel).replace(/[^\d+]/g, ""))}">📞 Appeler le client</a>` : "",
       links: [`<button class="linkbtn s-link" data-smode="${o.row}|fail">Pas livrée</button>`], later: true });
   });
   const c = driverCash();
-  if (realRole === "driver" && c.cash > 0) S.push({ key: "cash", text: "Tu as " + nF(c.cash) + " en espèces à remettre à Wilfried.", btn: "J'ai remis " + nF(c.cash), attr: `data-sremise="1"`, later: true });
-  else if (c.declared > 0) S.push({ text: "Wilfried doit confirmer tes " + nF(c.declared) + ".", btn: "Suivant" });
+  if (realRole === "driver" && c.cash > 0) S.push({ key: "cash", text: "Tu as " + nF(c.cash) + " en espèces à remettre à Wilfried.", btn: "J'ai remis " + nF(c.cash), attr: `data-sremise="1"`, later: true, g: "cash", tl: nF(c.cash) + " à remettre" });
+  else if (c.declared > 0) S.push({ text: "Wilfried doit confirmer tes " + nF(c.declared) + ".", btn: "Suivant", g: "cash", tl: "en attente" });
   S.push({ text: now.length ? "C'est tout pour le moment 👍" : "Tout est livré 👏", end: true });
   return S;
 }
@@ -1580,20 +1596,45 @@ function simpleScreens() {
   const all = r === "driver" ? driverScreens() : r === "sales" ? salesScreens() : ceoScreens();
   return all.filter(x => !x.key || !sDone.has(x.key));
 }
+const GRP = { wa: ["💬", "WhatsApp", "#0B6E4F"], tun: ["🌐", "Tunnel", "#2E5B2A"], cmd: ["🛒", "Commandes", "#1F3A5F"], liv: ["🛵", "Livraisons", "#A4470B"],
+  cash: ["💰", "Argent", "#7A5A0C"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
+  jour: ["🛵", "", "#A4470B"], call: ["📞", "", "#1F3A5F"], promesse: ["🤝", "", "#4A3B6B"], relance: ["🔁", "", "#0B6E4F"], veille: ["🌙", "", "#2D4A5A"],
+  hot: ["🔥", "", "#B0301E"], problem: ["⚠️", "", "#8A1F1F"], assign: ["👤", "", "#5A4A1E"], fid: ["💝", "", "#800020"] };
+const grpOf = (k, r) => { const g = GRP[k] || ["•", k, "#800020"], st = SALES_STEPS.find(x => x.k === k); return [g[0], g[1] || (st ? st.t : k), g[2]]; };
+function simpleGroups(all) {
+  const G = [];
+  all.forEach(x => { if (!x.g) return; let g = G.find(y => y.id === x.g); if (!g) G.push(g = { id: x.g, n: 0, list: [] }); g.list.push(x); if (x.key) g.n++; if (!g.tl && x.tl) g.tl = x.tl; });
+  return G;
+}
+function renderTiles(all) {
+  const G = simpleGroups(all), hi = all.find(x => x.hello), end = all.find(x => x.end);
+  const left = G.filter(g => !sSeen.has(g.id)), first = (left.find(g => g.n) || left[0] || {}).id;
+  const sub = left.length ? nb(left.length, "chose") + " à voir. Commence par la tuile dorée." : "Tu as fait le tour 👍 " + (end ? end.text.replace(/<[^>]+>/g, " ") : "");
+  return `<p class="tg-h">${hi ? hi.text.replace(/<br>.*/, "") : ""}</p><p class="tg-sub">${hi && /<br>/.test(hi.text) ? hi.text.replace(/^.*?<br>/, "") + "<br>" : ""}${sub}</p>
+    <div class="tg">${G.map(g => { const [ic, lb, c] = grpOf(g.id), done = sSeen.has(g.id);
+      return `<button class="tl${done ? " done" : ""}${g.id === first ? " first" : ""}" data-s="grp:${g.id}" style="background:${c}">${g.id === first ? '<span class="here">Commence ici</span>' : ""}<span class="ic">${ic}</span>${done ? '<span class="bd">✓</span>' : g.n ? `<span class="bd">${g.n}</span>` : ""}<span class="lb">${esc(lb)}</span>${g.tl ? `<span class="ln">${g.tl}</span>` : ""}</button>`; }).join("")}</div>
+    <button class="btn ${left.length ? "" : "pri "}s-btn" data-s="ov" style="margin:18px auto 0;display:flex;justify-content:center">Vue d'ensemble</button>
+    ${sSeen.size ? `<p class="sub" style="text-align:center"><button class="linkbtn" data-s="restart">Tout remettre à zéro</button></p>` : ""}
+    <p class="sub" style="text-align:center;margin-top:24px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`;
+}
 function renderSimple() {
   if (role !== "driver" && !svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "s") render(); }), 0);
-  const all = simpleScreens(), i = Math.min(sStep, all.length - 1), x = all[i];
+  const every = simpleScreens();
+  const gl = sGroup ? every.filter(x => x.g === sGroup) : [];
+  if (sGroup && sGStep >= gl.length) { sSeen.add(sGroup); sGroup = null; }
+  if (!sGroup) return renderTiles(every);
+  const all = gl, i = sGStep, x = all[i], [gic, glb, gc] = grpOf(sGroup);
   const links = [...(x.links || []), ...(x.later ? [`<button class="linkbtn s-link" data-s="later:${x.key || ""}">Plus tard</button>`] : [])];
   const main = x.end ? `<button class="btn pri s-btn" data-s="ov">Vue d'ensemble</button><button class="btn s-btn" data-s="restart">Revoir étape par étape</button>`
     : x.multi ? `<div class="s-multi">${x.multi.join("")}</div>`
     : x.href ? `<a class="btn pri s-btn" href="${esc(x.href)}" target="_blank" rel="noopener" ${x.attr || ""}>${I_WA} ${x.btn}</a>`
     : `<button class="btn pri s-btn" ${x.attr || `data-s="${x.act || "next"}"`}>${x.btn}</button>`;
-  return `<section class="simple" aria-live="polite">
-    <div class="s-dots" aria-hidden="true">${all.length <= 24 ? all.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("") : `<span class="meta">${i + 1} / ${all.length}</span>`}</div>
+  return `<section class="simple in-g" aria-live="polite">
+    <div class="tg-head" style="background:${gc}"><button data-s="tiles">‹ Tuiles</button><span>${gic} ${esc(glb)}</span><span>${all.length > 1 ? i + 1 + " / " + all.length : ""}</span></div>
     <p class="s-text${x.hello ? " s-hello" : ""}">${x.text}</p>
     ${main}${x.sec || ""}
     ${links.length ? `<div class="s-links">${links.join("")}</div>` : ""}
-    <div class="s-foot">${i > 0 ? `<button class="linkbtn" data-s="back">← Retour</button>` : "<span></span>"}${x.end ? "<span></span>" : `<button class="linkbtn" data-s="ov">Tout voir</button>`}</div>
+    <div class="s-foot">${i > 0 ? `<button class="linkbtn" data-s="back">← Retour</button>` : "<span></span>"}<button class="linkbtn" data-s="tiles">Toutes les tuiles</button></div>
   </section>`;
 }
 /* --- Vue d'ensemble : une ligne = une phrase --- */
@@ -1631,18 +1672,21 @@ function renderOverview() {
     row('data-tabgo="ai"', "🤖", "Demande à l'assistant");
   }
   return `<h1>Vue d'ensemble</h1><p class="sub">Touche une ligne pour voir le détail.</p><div class="ov-list">${L.join("")}</div>
-    <p class="sub" style="text-align:center;margin-top:18px"><button class="linkbtn" data-s="restart">Revoir étape par étape</button></p>`;
+    <p class="sub" style="text-align:center;margin-top:18px"><button class="linkbtn" data-s="tiles">← Retour aux tuiles</button></p>`;
 }
 function simpleGo(a) {
-  const i = a.indexOf(":"), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? "" : a.slice(i + 1), n = simpleScreens().length;
-  if (k === "next") sStep = Math.min(sStep + 1, n - 1);
-  else if (k === "later") { if (v) sDone.add(v); else sStep = Math.min(sStep + 1, n - 1); }
-  else if (k === "back") sStep = Math.max(0, Math.min(sStep, n - 1) - 1);
-  else if (k === "restart") { sStep = role === "sales" || role === "driver" ? 1 : 0; sDone = new Set(); sMode = {}; tab = "s"; if (n <= 2) sStep = 0; }
+  const i = a.indexOf(":"), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? "" : a.slice(i + 1);
+  if (k === "next") sGStep++;
+  else if (k === "later") { if (v) sDone.add(v); else sGStep++; }
+  else if (k === "back") { if (sGStep > 0) sGStep--; else sGroup = null; }
+  else if (k === "grp") { sGroup = v; sGStep = 0; tab = "s"; }
+  else if (k === "tiles") { if (sGroup && tab === "s") sSeen.add(sGroup); sGroup = null; tab = "s"; }
+  else if (k === "home") { tab = "s"; }
+  else if (k === "restart") { sGroup = null; sGStep = 0; sSeen = new Set(); sDone = new Set(); sMode = {}; tab = "s"; }
   else if (k === "ov") { tab = "ov"; reviewStep = -1; }
   else if (k === "remok" || k === "remko") { validateRemise(isNaN(+v) ? v : +v, k === "remko"); return; }
-  else if (k === "tab") { sStep++; tab = v; }
-  else if (k === "todo") { sStep++; ordersMode = "todo"; store("ws_omode", "todo"); jumpGroup = v; tab = "orders"; }
+  else if (k === "tab") { sGStep++; tab = v; }
+  else if (k === "todo") { sGStep++; ordersMode = "todo"; store("ws_omode", "todo"); jumpGroup = v; tab = "orders"; }
   window.scrollTo(0, 0); render();
   if (k === "todo") { const el = document.getElementById("grp-" + v); if (el) el.scrollIntoView({ behavior: "smooth" }); }
 }
@@ -3482,7 +3526,7 @@ function render() {
   if (fab && (simple || tab === "ov")) fab.hidden = true;
   const y = window.scrollY;
   const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
-  view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="ov">← Vue d'ensemble</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
+  view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3697,7 +3741,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 36; // même numéro que willshop-vN dans sw.js
+const APP_V = 37; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
