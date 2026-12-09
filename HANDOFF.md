@@ -233,3 +233,11 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Page : https://willshop-app.vercel.app/green-mask/ (fichier `green-mask/index.html` = `tunnels/green-mask-chat.html` enveloppé + pixel Meta 1530587975198974 dans le head). Plus besoin de Systeme.io.
 - À régénérer après chaque modif du tunnel. `?test` dans l'adresse = rien n'est envoyé (Sheet + pixel).
 - Parcours : intérêt → « Pourquoi tu veux le Green Mask ? » → prix animé → ville/quartier → heure de livraison (aujourd'hui avant midi / après-midi / soir, selon l'heure) → numéro → récap 4 500 F → WhatsApp.
+
+## Tunnel Kit Barbe EN LIGNE sur Vercel (09/12/2026)
+- Page : https://willshop-app.vercel.app/kit-barbe/ (`kit-barbe/index.html`, même moteur et même pixel que le Green Mask). `?test` = rien n'est envoyé (Sheet + pixel).
+- Fabriqué depuis `green-mask/index.html` : `python3 tunnels/kit-barbe-media/build_kit_barbe.py green-mask/index.html kit-barbe/index.html`.
+- Vendeur : « Moussa · WillShop », conseiller barbe (chat simple, sans vidéo). Image : vraie photo du kit `media/kit-barbe/kit.jpg`.
+- Parcours : « Tu veux une barbe pleine ? » (prix 9 000 F barré → 6 500 F) → 4 bienfaits (pousse, trous, douce, séduisant · 3 semaines) → ville → quartier → heure → numéro → récap avec choix 1 kit / 2 kits → WhatsApp.
+- Prix : Ouaga 6 500 F livraison offerte (2 kits 12 000 F), paiement à la livraison. Autres villes : + 1 000 F d'expédition (7 500 F / 13 000 F), Mobile Money avant l'envoi.
+- Produit envoyé au Sheet : « Kit Barbe » (qte 1 ou 2).
