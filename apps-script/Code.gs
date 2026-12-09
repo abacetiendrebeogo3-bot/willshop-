@@ -343,17 +343,15 @@ function agentRelance_() {
     if (k) list.push({ r: r, k: k, tel: tel });
   }
   if (!list.length) return "🔁 Personne à relancer pour le moment 👍";
-  var ic = { nouv: "📞", injoi: "📵", prom: "🤝", prosp: "👀" };
-  var lb = { nouv: "pas encore confirmée", injoi: "injoignable", prom: "a promis d'acheter", prosp: "a laissé son numéro" };
-  var t = ["🔁 *" + list.length + " client" + (list.length > 1 ? "s" : "") + " à relancer*", "Touche le lien, vérifie, puis envoie 👇"];
+  var ic = { nouv: "📞", injoi: "📵", prom: "🤝", prosp: "👀" }, code = { nouv: "n", injoi: "i", prom: "m", prosp: "p" };
+  var lb = { nouv: "pas confirmée", injoi: "injoignable", prom: "a promis", prosp: "numéro laissé" };
+  var enc = function (v) { return encodeURIComponent(v).replace(/%20/g, "+"); };
+  var t = ["🔁 *" + list.length + " à relancer* · touche le lien 👇"];
   list.forEach(function (x, n) {
-    var nom = cli_(x.r), p = String(x.r[1] || "notre produit").replace(/\s*\(.*\)\s*$/, "");
-    var bj = "Bonjour" + (nom && !/^client/i.test(nom) ? " " + nom.split(" ")[0] : "") + " 👋 C'est WillShop.\n";
-    var msg = x.k === "nouv" ? bj + "On a bien reçu ta commande de " + p + " 🙏\nOn te livre à quelle heure aujourd'hui ?"
-      : x.k === "injoi" ? bj + "On a essayé de t'appeler pour ton " + p + ".\nTu es disponible aujourd'hui pour la livraison ? 🛵"
-      : x.k === "prom" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
-      : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
-    t.push("", (n + 1) + ". " + ic[x.k] + " *" + (nom || "Client") + "* · " + p + " (" + lb[x.k] + ")", "https://wa.me/226" + x.tel + "?text=" + encodeURIComponent(msg));
+    var nom = cli_(x.r), p = String(x.r[1] || "").replace(/\s*\(.*\)\s*$/, ""), pre = nom && !/^client/i.test(nom) ? nom.split(" ")[0] : "";
+    var who = pre || x.tel.replace(/(\d{2})(?=\d)/g, "$1 ");
+    t.push("", ic[x.k] + " *" + who + "* · " + p + " · _" + lb[x.k] + "_",
+      "https://willshop-app.vercel.app/r/?t=" + x.tel + "&k=" + code[x.k] + "&p=" + enc(p) + (pre ? "&c=" + enc(pre) : ""));
   });
   return t.join("\n");
 }

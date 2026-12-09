@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>WillShop</title></head>
+<body style="font:16px sans-serif;text-align:center;padding:40px">
+<p id="m">Ouverture de WhatsApp…</p>
+<script>
+// Lien court de #relance : /r/?t=70123456&k=n&p=Kit+Minceur&c=Awa → WhatsApp avec le message déjà écrit.
+// k : n = commande pas confirmée, i = injoignable, m = promesse, p = a laissé son numéro
+(function () {
+  var q = new URLSearchParams(location.search), t = (q.get("t") || "").replace(/\D/g, "");
+  if (t.length === 8) t = "226" + t;
+  var p = (q.get("p") || "notre produit").slice(0, 60), c = (q.get("c") || "").slice(0, 30), k = q.get("k") || "p";
+  var bj = "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\n";
+  var msg = k === "n" ? bj + "On a bien reçu ta commande de " + p + " 🙏\nOn te livre à quelle heure aujourd'hui ?"
+    : k === "i" ? bj + "On a essayé de t'appeler pour ton " + p + ".\nTu es disponible aujourd'hui pour la livraison ? 🛵"
+    : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
+    : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
+  if (t.length < 11) { document.getElementById("m").textContent = "Numéro invalide."; return; }
+  location.replace("https://wa.me/" + t + "?text=" + encodeURIComponent(msg));
+})();
+</script></body></html>
