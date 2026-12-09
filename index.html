@@ -144,6 +144,17 @@ body.is-simple #seg{display:none}
 a.s-btn{text-decoration:none}a.s-btn svg{width:20px;height:20px}
 .simple .s-btn:not(.pri){margin-top:-10px}
 .s-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--bx);font:600 15px var(--sans);cursor:pointer}
+.db-alert{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:var(--warn-soft);border:1px solid var(--warn);border-radius:12px;padding:10px 12px;font:600 15px var(--sans);color:var(--ink);margin:8px 0 2px;cursor:pointer}.db-alert b{margin-left:auto;color:var(--warn)}
+.db-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--surface)}
+.db-card h2{font:600 13px var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}.db-card h2 span{color:var(--ink);text-transform:none;letter-spacing:0;font-weight:700}
+.db-money{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.db-money .m{background:var(--sunk);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}
+.db-money b{font-size:clamp(13px,4.2vw,17px);white-space:nowrap}.db-money span{font-size:11px;color:var(--mut)}.db-money .main{background:var(--bx-fill);color:var(--on-bx)}.db-money .main span{color:var(--hero-mut)}
+.db-note{font-size:12px;color:var(--mut);margin:7px 0 0}.db-note .linkbtn{font-size:12px}
+.db-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-bottom:6px;background:var(--line)}
+.db-row{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;font:500 15px var(--sans);color:var(--ink);text-align:left;cursor:pointer;min-height:44px}
+.db-card h2+.db-row,.db-bar+.db-row{border-top:0}.db-row .dot{width:10px;height:10px;border-radius:50%;flex:none}.db-row .x{color:var(--mut);font-size:12px}
+.db-row .n{margin-left:auto;font-weight:800;font-size:16px}.db-row .go{color:var(--mut);flex:none}.db-row.zero{opacity:.45}.db-card .bad{color:var(--bad)}
+.db-foot{display:flex;gap:8px;margin-top:14px}.db-foot .btn{flex:1;justify-content:center}
 .ov-list{display:flex;flex-direction:column;gap:10px}
 .ov-tile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--sunk);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:62px;font:600 16px/1.3 var(--sans);color:var(--ink);cursor:pointer}
 .ov-tile .ic{font-size:22px;flex:none}.ov-tile .go{margin-left:auto;color:var(--bx);font-size:22px;flex:none}
@@ -1630,12 +1641,57 @@ function renderTiles(all) {
     ${sSeen.size ? `<p class="sub" style="text-align:center"><button class="linkbtn" data-s="restart">Tout remettre à zéro</button></p>` : ""}
     <p class="sub" style="text-align:center;margin-top:24px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`;
 }
+/* --- Tableau de bord Direction (09/12) : remplace les tuiles. Tout d'un coup : argent, commandes du jour, relances, stock --- */
+function renderDash() {
+  const t0 = today(), t1 = t0.getTime() + DAY, on0 = d => d && sameDay(d, t0);
+  const ia = orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).length;
+  // Argent
+  const livrees = orders.filter(o => o.livreeLe && on0(o.livreeLe) && is(o, /^livr/i));
+  const enc = orders.filter(o => o.payeLe && on0(o.payeLe) && !is(o, /^annul/i)).reduce((n, o) => n + (Number(o.prix) || 0), 0);
+  const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
+  const pubT = pubFor(t0), pub = pubT || 0, reste = enc - pub - cout;
+  const cs = caisse(), chez = Object.entries(cs.enMain).filter(([, v]) => v.total > 0);
+  const notes = [];
+  if (chez.length) notes.push("Encore " + chez.map(([n, v]) => nF(v.total) + " chez " + esc(n)).join(", ") + " (pas remis).");
+  if (cs.aValider.length) notes.push(`<button class="linkbtn" data-tabgo="home">${nb(cs.aValider.length, "remise")} à confirmer ›</button>`);
+  if (pubT === null) notes.push(`<button class="linkbtn" data-tabgo="camp">Pub du jour pas notée ›</button>`);
+  else if (livrees.length) { const ppv = Math.round(pub / livrees.length); notes.push("Pub par vente : " + nF(ppv) + (ppv <= 2000 ? " ✅" : " ⚠️")); }
+  // Commandes du jour : reçues aujourd'hui, à livrer aujourd'hui, ou livrées aujourd'hui
+  const day = orders.filter(o => !isProspect(o) && !isPromise(o) && ((o.date && on0(o.date)) || (isToDeliver(o) && (deliveryDate(o) || 0) < t1) || (o.livreeLe && on0(o.livreeLe)) || (is(o, /^(injoig|échec|echec)/i) && o.date && t1 - o.date.getTime() < 3 * DAY)));
+  const ST = [["nouv", "Nouvelles", "à appeler", "#2563EB", /^nouv/i], ["conf", "Confirmées", "pas encore parties", "#7C3AED", /^confirm/i], ["road", "En livraison", "", "#D97706", /^(en livr|reprog)/i],
+    ["livr", "Livrées", "", "#2E7D4F", /^livr/i], ["pb", "Injoignables / échec", "", "#B3261E", /^(injoig|échec|echec)/i], ["annul", "Annulées", "", "#8A8079", /^annul/i]]
+    .map(s => ({ s, n: day.filter(o => is(o, s[4])).length }));
+  const tot = ST.reduce((n, x) => n + x.n, 0);
+  const row = (attr, left, n, zero) => `<button class="db-row${zero ? " zero" : ""}" ${attr}>${left}<span class="n">${n}</span><span class="go">›</span></button>`;
+  // Relances
+  const b = salesBuckets(), wa = svData ? svAlerts().length : null;
+  const rel = [["relance", "🔁 Clients à relancer", b.relance.length], ["promesse", "🤝 Promesses pour aujourd'hui", (b.promesse || []).length], ["fid", "⭐ Anciens clients à fidéliser", b.fid.length]];
+  // Stock
+  const st = stockStats().sort((a, c) => (a.dispo - (a.seuil || 0)) - (c.dispo - (c.seuil || 0)));
+  const low = st.filter(x => x.dispo <= (x.seuil || 0)).length;
+  const d = new Date();
+  return `<p class="tg-h">${hello()} ${firstName()} 👋</p><p class="tg-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</p>
+  ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
+  <section class="db-card"><h2>💰 Argent du jour</h2>
+    <div class="db-money"><div class="m main"><b>${nF(enc)}</b><span>encaissé</span></div><div class="m"><b>${pubT === null ? "?" : nF(pub)}</b><span>pub</span></div><div class="m"><b style="color:${reste < 0 ? "var(--bad)" : "var(--ok)"}">${nF(reste)}</b><span>il reste*</span></div></div>
+    <p class="db-note">* après pub${cout ? " et coût des produits (" + nF(cout) + ")" : ""}. ${notes.join(" ")}</p></section>
+  <section class="db-card"><h2>🛒 Commandes du jour <span>${tot}</span></h2>
+    ${tot ? `<div class="db-bar">${ST.filter(x => x.n).map(x => `<i style="flex:${x.n};background:${x.s[3]}"></i>`).join("")}</div>` : ""}
+    ${ST.map(x => row(`data-tabgo="orders" data-filter="${x.s[0]}"`, `<i class="dot" style="background:${x.s[3]}"></i>${x.s[1]}${x.s[2] && x.n ? ` <span class="x">${x.s[2]}</span>` : ""}`, x.n, !x.n)).join("")}</section>
+  <section class="db-card"><h2>📞 Relances</h2>
+    ${row('data-tabgo="wa"', "💬 WhatsApp sans réponse", wa === null ? "…" : wa, wa === 0)}
+    ${rel.map(r => row(`data-todo="${r[0]}"`, r[1], r[2], !r[2])).join("")}</section>
+  <section class="db-card"><h2>📦 Stock ${low ? `<span class="bad">${low} bientôt fini${low > 1 ? "s" : ""}</span>` : `<span>ça va</span>`}</h2>
+    ${st.length ? st.map(x => row('data-tabgo="stock"', esc(x.produit), `<span class="${x.dispo <= (x.seuil || 0) ? "bad" : ""}">${x.dispo}${x.dispo <= 0 ? " ⛔" : x.dispo <= (x.seuil || 0) ? " ⚠️" : ""}</span>`)).join("") : '<p class="db-note">Pas de stock noté.</p>'}</section>
+  <div class="db-foot"><button class="btn pri" data-tabgo="ai">🤖 Assistant</button><button class="btn" data-s="ov">Tout le détail</button></div>
+  <p class="sub" style="text-align:center;margin-top:20px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`;
+}
 function renderSimple() {
   if (role !== "driver" && !svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "s") render(); }), 0);
   const every = simpleScreens();
   const gl = sGroup ? every.filter(x => x.g === sGroup) : [];
   if (sGroup && sGStep >= gl.length) { sSeen.add(sGroup); sGroup = null; }
-  if (!sGroup) return renderTiles(every);
+  if (!sGroup) return role === "ceo" ? renderDash() : renderTiles(every);
   const all = gl, i = sGStep, x = all[i], [gic, glb, gc] = grpOf(sGroup);
   const links = [...(x.links || []), ...(x.later ? [`<button class="linkbtn s-link" data-s="later:${x.key || ""}">Plus tard</button>`] : [])];
   const main = x.end ? `<button class="btn pri s-btn" data-s="ov">Vue d'ensemble</button><button class="btn s-btn" data-s="restart">Revoir étape par étape</button>`
@@ -1685,7 +1741,7 @@ function renderOverview() {
     row('data-tabgo="ai"', "🤖", "Demande à l'assistant");
   }
   return `<h1>Vue d'ensemble</h1><p class="sub">Touche une ligne pour voir le détail.</p><div class="ov-list">${L.join("")}</div>
-    <p class="sub" style="text-align:center;margin-top:18px"><button class="linkbtn" data-s="tiles">← Retour aux tuiles</button></p>`;
+    <p class="sub" style="text-align:center;margin-top:18px"><button class="linkbtn" data-s="tiles">← Retour</button></p>`;
 }
 function simpleGo(a) {
   const i = a.indexOf(":"), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? "" : a.slice(i + 1);
@@ -3754,7 +3810,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 40; // même numéro que willshop-vN dans sw.js
+const APP_V = 41; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

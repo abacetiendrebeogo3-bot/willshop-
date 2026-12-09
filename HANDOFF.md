@@ -95,6 +95,11 @@
 - Toucher une tuile (`grp:ID`) ouvre ses écrans un par un (toujours 1 phrase + 1 bouton) ; à la fin, retour aux tuiles et la tuile devient grise ✓ (`sSeen`). Badge = nombre d'actions. Tuile dorée « Commence ici » = première non vue avec actions.
 - État : `sGroup`, `sGStep`, `sSeen` (remis à zéro après 30 min sans ouvrir). Autres onglets : bouton « ← Accueil » (`home`). Vue d'ensemble : « ← Retour aux tuiles ».
 
+### Tableau de bord Direction (09/12/2026, v41) — remplace les tuiles pour la Direction
+- Wilfried ne veut plus de tuiles : à l'ouverture, il voit tout d'un coup. La saisie manuelle passe par l'agent WhatsApp. Prototype validé : `prototypes/tableau-de-bord/` dans le projet.
+- `renderDash()` (appelé par `renderSimple` quand `role === "ceo"` et pas de groupe ouvert). Commerciale et Livreur gardent les tuiles.
+- Blocs : alerte « Commandes IA à vérifier » (→ Accueil complet), 💰 Argent du jour (encaissé, pub du jour, reste après pub et coût produits, argent chez les livreurs, pub par vente), 🛒 Commandes du jour par statut (reçues, à livrer ou livrées aujourd'hui ; toucher = onglet Commandes avec le filtre `FILTERS`), 📞 Relances (WhatsApp sans réponse, `salesBuckets` relance / promesse / fid), 📦 Stock (`stockStats`, rouge si dispo ≤ seuil). Bas : Assistant + « Tout le détail » (vue d'ensemble). CSS : classes `db-*`.
+
 ### Réparations boutons + dictée vocale (07/12/2026, v34)
 - **Bouton « Payé » de la fiche commande ne faisait rien** : `bindSimple()` réutilisait le même attribut `data-spay` que la fiche (`bindSheet()`) et écrasait son action. Le parcours simple utilise maintenant `data-sdpay`. Règle : **un nom d'attribut `data-…` = un seul usage** (vérifier avec `grep` avant d'en créer un).
 - **« Enregistrer commande » ne faisait rien en Direction** : `createManualOrder()` appelait `fmtTime()` qui n'existe pas → plantage silencieux. Remplacé par `fmtDate()`. `handleOrderModalSubmit()` affiche maintenant un bandeau rouge si une erreur de l'app bloque l'envoi.
