@@ -222,3 +222,24 @@ ask(L, function (j) { S.day = j; track("Jour"); phoneStep(); }, "days");
 ''')
 open(dst, "w", encoding="utf-8").write(s)
 print("étape 2 :", len(s), "caractères")
+
+# ===== Étape 3 (09/12, 19 h 30) : résultat avec les photos avant/après, tuiles gauche/droite =====
+s = open(dst, encoding="utf-8").read()
+rep("@keyframes resIn",
+    "#drb .ben .bi .im{position:relative;width:100%}\n"
+    "#drb .ben .bi .im b{position:absolute;bottom:6px;display:inline-block;width:auto;height:auto;line-height:1.3;margin:0;font:800 10.5px 'DM Sans',sans-serif;color:#fff;background:#13221A;padding:2px 7px;border-radius:6px}\n"
+    "#drb .ben .bi .im .av{left:6px}#drb .ben .bi .im .ap{right:6px;background:#1C6B37}\n"
+    "@keyframes resIn")
+old_r = s[s.index("var RES = ["):]
+old_r = old_r[:old_r.index("\n") + 1]
+rep(old_r, 'var RES = [["res-pousse.jpg", "Ta barbe <b>pousse</b>"], ["res-trous.jpg", "Les <b>trous</b> se remplissent"], '
+    '["res-pleine.jpg", "Barbe <b>pleine</b> et <b>séduisante</b> 😍"]];\n')
+old_c = s[s.index("var cards = RES.map("):]
+old_c = old_c[:old_c.index("\n});\n", old_c.index("bot([\"Voici ton résultat")) + 5]
+rep(old_c, '''var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><div class="im"><img src="' + M + x[0] + '" alt="Barbe avant et après"><b class="av">Avant</b><b class="ap">Après</b></div><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.7 + i * 0.6).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+bot(["Voici ton résultat en 3 semaines 👇", { card: h }], function () {
+setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 2300);
+});
+''')
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 3 :", len(s), "caractères")

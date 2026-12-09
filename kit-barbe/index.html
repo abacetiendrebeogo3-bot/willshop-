@@ -239,6 +239,9 @@ body.drb-on{overflow:hidden}
 #drb .bub.res i{font-style:normal;font-size:26px;flex:none}
 #drb .bub.resimg{width:78%;max-width:78%;padding:0;overflow:hidden;display:block}
 #drb .bub.resimg img{display:block;width:100%;height:auto}#drb .bub.resimg div{padding:9px 12px;font-size:16px}
+#drb .ben .bi .im{position:relative;width:100%}
+#drb .ben .bi .im b{position:absolute;bottom:6px;display:inline-block;width:auto;height:auto;line-height:1.3;margin:0;font:800 10.5px 'DM Sans',sans-serif;color:#fff;background:#13221A;padding:2px 7px;border-radius:6px}
+#drb .ben .bi .im .av{left:6px}#drb .ben .bi .im .ap{right:6px;background:#1C6B37}
 @keyframes resIn{0%{opacity:0;transform:translateX(-30px) scale(.9)}100%{opacity:1;transform:none}}
 #drb .recu div span:last-child{white-space:nowrap}
 </style>
@@ -412,17 +415,13 @@ setTimeout(INTRO_ASK, 3100);
 }
 /* Étape 2 : ce que fait le produit (4 points animés gauche / droite) */
 /* Résultats : mettre le nom de l’image envoyée par Wilfried (dans media/kit-barbe/) à la place de "" */
-var RES = [["", "🧔🏾", "Ta barbe <b>pousse</b>"], ["", "🎯", "Les <b>trous</b> se remplissent"], ["", "✨", "Barbe <b>douce et brillante</b>"], ["", "😍", "Tu es <b>beau et séduisant</b>"]];
+var RES = [["res-pousse.jpg", "Ta barbe <b>pousse</b>"], ["res-trous.jpg", "Les <b>trous</b> se remplissent"], ["res-pleine.jpg", "Barbe <b>pleine</b> et <b>séduisante</b> 😍"]];
 function bienfaits() {
 prog(28);
 S.pb = "";
-var cards = RES.map(function (x) {
-return { card: x[0]
-? '<div class="bub resimg res"><img src="' + M + x[0] + '" alt=""><div>' + x[1] + " " + x[2] + '</div></div>'
-: '<div class="bub res"><i>' + x[1] + '</i><span>' + x[2] + '</span></div>' };
-});
-bot(["Voici ton résultat en 3 semaines 👇"].concat(cards), function () {
-setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 700);
+var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><div class="im"><img src="' + M + x[0] + '" alt="Barbe avant et après"><b class="av">Avant</b><b class="ap">Après</b></div><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.7 + i * 0.6).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+bot(["Voici ton résultat en 3 semaines 👇", { card: h }], function () {
+setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 2300);
 });
 }
 
