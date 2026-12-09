@@ -415,7 +415,7 @@ function agentTour() {
   agentAsk_(q && q.key);
 }
 // ---------- Routine du matin (8 h 30) : relances d'abord, puis stock et caisse ----------
-// Réveil : déclencheur « agentMatin », tous les jours entre 8 h et 9 h (créé dans Déclencheurs ; pas de ScriptApp ici pour ne pas demander une nouvelle autorisation).
+// Réveil : déclencheur « agentMatin », tous les jours entre 8 h et 9 h (créé dans Déclencheurs).
 function agentToday_() { return Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"); }
 function agentMatinDay_() { try { var o = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_MATIN") || "{}"); return o.d === agentToday_() ? o : null; } catch (e) { return null; } }
 function agentMatinOn_() { var o = agentMatinDay_(); return !!(o && o.on); }
