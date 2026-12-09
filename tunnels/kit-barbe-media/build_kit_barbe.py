@@ -243,3 +243,28 @@ setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile +
 ''')
 open(dst, "w", encoding="utf-8").write(s)
 print("étape 3 :", len(s), "caractères")
+
+# ===== Étape 4 (09/12, 19 h 40) : chute plus rapide, boutons tôt, bandeau fixe =====
+s = open(dst, encoding="utf-8").read()
+# Bandeau rouge : fixe, une seule ligne
+old_tk = re.search(r'<div class="tk">.*?</div></div>', s).group(0)
+rep(old_tk, '<div class="tk fixe"><span>🔥 Promo finit aujourd’hui · ⚠️ Stock limité</span></div></div>')
+rep("#drb .qty{display:flex;gap:8px}\n",
+    "#drb .qty{display:flex;gap:8px}\n"
+    "#drb .urg .tk.fixe{display:flex;justify-content:center;width:100%;animation:none}\n"
+    "#drb .urg .tk.fixe span{padding:8px 10px;white-space:normal;text-align:center}#drb .urg .tk.fixe span::after{content:none}\n")
+# Chute rapide dès l'arrivée
+for a, b in [
+    ("#drb .kbh{animation:heroIn .4s cubic-bezier(.2,.8,.2,1) both,kshk .22s ease .66s,kshk .22s ease 1.21s,kshk .22s ease 1.76s}",
+     "#drb .kbh{animation:kshk .2s ease .32s,kshk .2s ease .6s,kshk .2s ease .88s}"),
+    ("animation:kdrop .62s forwards}", "animation:kdrop .4s forwards}"),
+    ("#drb .kbh .p1{animation-delay:.15s}#drb .kbh .p1 span{animation-delay:.62s}", "#drb .kbh .p1{animation-delay:0s}#drb .kbh .p1 span{animation-delay:.3s}"),
+    ("#drb .kbh .p2{animation-delay:.7s}#drb .kbh .p2 span{animation-delay:1.17s}", "#drb .kbh .p2{animation-delay:.28s}#drb .kbh .p2 span{animation-delay:.58s}"),
+    ("#drb .kbh .p3{animation-delay:1.25s}#drb .kbh .p3 span{animation-delay:1.72s}", "#drb .kbh .p3{animation-delay:.56s}#drb .kbh .p3 span{animation-delay:.86s}"),
+    ("#drb .kbh .hpr{animation-delay:2.05s}#drb .kbh .ln{animation-delay:2.5s}", "#drb .kbh .hpr{animation-delay:.95s;animation-duration:.45s}#drb .kbh .ln{animation-delay:1.25s}"),
+    ("(2.7 + i * 0.12)", "(1.15 + i * 0.08)"),
+    ("setTimeout(INTRO_ASK, 3100);", "setTimeout(INTRO_ASK, 1200);"),
+]:
+    rep(a, b)
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 4 :", len(s), "caractères")

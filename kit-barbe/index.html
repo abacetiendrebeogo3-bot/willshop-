@@ -221,16 +221,18 @@ body.drb-on{overflow:hidden}
 #drb .ben.kb .bi span{padding:6px 4px 0}
 #drb .ben.kb .bi:nth-child(3){grid-column:auto}
 #drb .qty{display:flex;gap:8px}
-#drb .kbh{animation:heroIn .4s cubic-bezier(.2,.8,.2,1) both,kshk .22s ease .66s,kshk .22s ease 1.21s,kshk .22s ease 1.76s}
+#drb .urg .tk.fixe{display:flex;justify-content:center;width:100%;animation:none}
+#drb .urg .tk.fixe span{padding:8px 10px;white-space:normal;text-align:center}#drb .urg .tk.fixe span::after{content:none}
+#drb .kbh{animation:kshk .2s ease .32s,kshk .2s ease .6s,kshk .2s ease .88s}
 #drb .kbh .drop{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:182px}
-#drb .kbh .pd{display:flex;flex-direction:column;align-items:center;opacity:0;animation:kdrop .62s forwards}
+#drb .kbh .pd{display:flex;flex-direction:column;align-items:center;opacity:0;animation:kdrop .4s forwards}
 #drb .kbh .pd img{display:block;width:auto;border-radius:8px;box-shadow:0 8px 16px rgba(0,0,0,.25)}
 #drb .kbh .p1 img{height:142px}#drb .kbh .p2 img{height:122px}#drb .kbh .p3 img{height:94px}
 #drb .kbh .pd span{margin-top:7px;font:800 13px 'DM Sans',sans-serif;color:#fff;background:#13221A;border-radius:8px;padding:3px 9px;transform:scale(0);animation:kbam .4s cubic-bezier(.2,1.9,.4,1) forwards}
-#drb .kbh .p1{animation-delay:.15s}#drb .kbh .p1 span{animation-delay:.62s}
-#drb .kbh .p2{animation-delay:.7s}#drb .kbh .p2 span{animation-delay:1.17s}
-#drb .kbh .p3{animation-delay:1.25s}#drb .kbh .p3 span{animation-delay:1.72s}
-#drb .kbh .hpr{animation-delay:2.05s}#drb .kbh .ln{animation-delay:2.5s}
+#drb .kbh .p1{animation-delay:0s}#drb .kbh .p1 span{animation-delay:.3s}
+#drb .kbh .p2{animation-delay:.28s}#drb .kbh .p2 span{animation-delay:.58s}
+#drb .kbh .p3{animation-delay:.56s}#drb .kbh .p3 span{animation-delay:.86s}
+#drb .kbh .hpr{animation-delay:.95s;animation-duration:.45s}#drb .kbh .ln{animation-delay:1.25s}
 @keyframes kdrop{0%{opacity:1;transform:translateY(-330px);animation-timing-function:cubic-bezier(.55,0,1,.45)}72%{opacity:1;transform:translateY(0) scaleY(.92);animation-timing-function:ease-out}86%{opacity:1;transform:translateY(-14px)}100%{opacity:1;transform:none}}
 @media (max-height:640px){#drb .kbh .drop{height:150px}#drb .kbh .p1 img{height:116px}#drb .kbh .p2 img{height:100px}#drb .kbh .p3 img{height:78px}#drb .kbh .hpr b{font-size:40px}}
 @keyframes kbam{0%{transform:scale(0) rotate(-8deg)}100%{transform:scale(1) rotate(0)}}
@@ -251,7 +253,7 @@ body.drb-on{overflow:hidden}
 <div class="who" style="flex:1"><b>Moussa · WillShop</b><span><i class="dot"></i>Conseiller barbe · en ligne</span></div>
 <div class="prog" id="prog" style="width:0"></div>
 </header>
-<div class="urg" id="urg"><div class="tk"><span>🔥 Promo 6 500 F au lieu de 9 000 F · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Stock limité : plus que <i class="stk">6</i> kits</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison offerte à Ouaga</span><span>🧔🏾 Barbe pleine en 3 semaines</span><span>🔥 Promo 6 500 F au lieu de 9 000 F · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Stock limité : plus que <i class="stk">6</i> kits</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison offerte à Ouaga</span><span>🧔🏾 Barbe pleine en 3 semaines</span></div></div>
+<div class="urg" id="urg"><div class="tk fixe"><span>🔥 Promo finit aujourd’hui · ⚠️ Stock limité</span></div></div>
 <div id="chat"></div>
 <div id="dock"></div>
 </div></div>
@@ -397,7 +399,7 @@ track("Arrivée");
 px("ViewContent", { content_name: "Kit Barbe", value: 6500, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
-var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.7 + i * 0.12).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
+var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (1.15 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
 add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div></div><div class="hpr"><small>Le tout à</small><s>9 000 F</s><b>6 500<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
@@ -410,7 +412,7 @@ var b = dock.querySelectorAll(".opt");
 b[0].className = "opt main y"; b[1].className = "opt n";
 b[0].style.animationDelay = b[1].style.animationDelay = "";
 };
-setTimeout(INTRO_ASK, 3100);
+setTimeout(INTRO_ASK, 1200);
 
 }
 /* Étape 2 : ce que fait le produit (4 points animés gauche / droite) */
