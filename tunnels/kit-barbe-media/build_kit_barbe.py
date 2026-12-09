@@ -284,3 +284,15 @@ for a, b in [
     rep(a, b)
 open(dst, "w", encoding="utf-8").write(s)
 print("étape 5 :", len(s), "caractères")
+
+# ===== Étape 6 (09/12, 20 h 45) : résultats centrés et en pleine largeur =====
+s = open(dst, encoding="utf-8").read()
+rep("#drb .qty{display:flex;gap:8px}\n",
+    "#drb .qty{display:flex;gap:8px}\n"
+    "#drb .row.rescen,#drb .row:has(> .ben){justify-content:center}#drb .row.rescen .av,#drb .row:has(> .ben) .av{display:none}\n"
+    "#drb .row.rescen .ben,#drb .row:has(> .ben) .ben{width:96%;max-width:96%;margin:0 auto}\n")
+rep('''bot(["Résultat en 3 semaines 👇", { card: h }], function () {''',
+    '''bot(["Résultat en 3 semaines 👇", { card: h }], function () {
+var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");''')
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 6 :", len(s), "caractères")
