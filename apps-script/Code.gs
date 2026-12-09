@@ -257,6 +257,23 @@ function agentMsg_(d, gjid, owner) {
     var me0 = agentWho_(d, owner);
     if (me0) { AGENT_CRED_ = {}; AGENT_ME_ = me0; try { if (agentAnswer_(txt)) { if (did0) c1.put("ag_" + did0, "1", 21600); return; } } finally { AGENT_CRED_ = null; AGENT_ME_ = null; } }
   }
+  if (self && !m && /\d/.test(txt)) { // réponse à « 📦 Écris ce que tu as reçu »
+    var pw0 = PropertiesService.getScriptProperties(), wt = null;
+    try { wt = JSON.parse(pw0.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
+    if (wt && wt.w === "stock" && Date.now() - wt.at < 2 * 3600000) {
+      var me2 = agentWho_(d, owner);
+      if (me2) { AGENT_CRED_ = {}; AGENT_ME_ = me2; var so = "";
+        try { so = agentStockIn_(txt); } catch (e) { so = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+        if (so) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); if (agentMatinOn_()) agentAsk_(null, so); else agentReply_(so); return; } }
+    }
+  }
+  if (self && !m && /^\s*(routine du |relances? du )?matin\s*[!.?]*\s*$/.test(low)) { // « matin » : relance la routine du matin à toute heure
+    var dm = String(d.key.id || ""), cm = CacheService.getScriptCache();
+    if (dm && cm.get("ag_" + dm)) return;
+    if (dm) cm.put("ag_" + dm, "1", 21600);
+    if (agentWho_(d, owner)) agentMatin(true);
+    return;
+  }
   if (self && !m && /^\s*(on\s+)?(fais|faire|fait)?\s*(le\s+)?point\s*[!.?]*\s*$/.test(low)) { // « point » : le tour de questions démarre tout de suite, à toute heure
     var did1 = String(d.key.id || ""), c2 = CacheService.getScriptCache();
     if (did1 && c2.get("ag_" + did1)) return;
@@ -394,7 +411,99 @@ function agentTour() {
   if (h < 8 || h > 21) return;
   var q = agentPending_();
   if (q && Date.now() - q.at < 2 * 3600000) return; // il n'a pas encore répondu : on n'en rajoute pas
+  if (h >= 9 && !agentMatinDay_()) { agentMatin(); return; } // secours si le réveil de 8 h 30 n'a pas sonné
   agentAsk_(q && q.key);
+}
+// ---------- Routine du matin (8 h 30) : relances d'abord, puis stock et caisse ----------
+// Réveil : lancer installerMatin() une fois dans l'éditeur (crée le déclencheur quotidien 8 h 30, heure de Ouaga).
+function installerMatin() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "agentMatin") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("agentMatin").timeBased().everyDays(1).atHour(8).nearMinute(30).inTimezone("Africa/Ouagadougou").create();
+}
+function agentToday_() { return Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"); }
+function agentMatinDay_() { try { var o = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_MATIN") || "{}"); return o.d === agentToday_() ? o : null; } catch (e) { return null; } }
+function agentMatinOn_() { var o = agentMatinDay_(); return !!(o && o.on); }
+function agentMatin(force) {
+  if (!force && agentMatinDay_()) return; // déjà fait aujourd'hui
+  var pr = PropertiesService.getScriptProperties();
+  pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true }));
+  pr.deleteProperty("AGENT_Q");
+  var n = agentMatinList_().filter(function (q) { return q.rl; }).length, boss = "";
+  try { boss = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {}
+  boss = String(boss).split(" ")[0];
+  agentAsk_(null, "☀️ Bonjour" + (boss ? " " + boss : "") + " !\n" + (n ? "On commence par les relances : *" + n + "* à faire. Une par une 👇" : "Pas de relance ce matin 👌"));
+}
+// Toutes les questions du matin, dans l'ordre. rl = c'est une relance.
+function agentMatinList_() {
+  var now = Date.now(), all = agentRows_(), skip = agentSkip_(), out = [], seen = {};
+  var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
+  var d0 = new Date(); var today0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
+  var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
+  var lien = function (t, k, c, p) { return "https://willshop-app.vercel.app/r/?t=" + t + "&k=" + k + (p ? "&p=" + encodeURIComponent(p) : "") + (c && !/^\d/.test(c) ? "&c=" + encodeURIComponent(c) : ""); };
+  var fait = [{ l: "Envoyé ✅", a: { say: "👍" } }, { l: "Pas besoin", a: { say: "👌" } }];
+  var add = function (q) { if (skip.indexOf(q.key) < 0 && !seen[q.key]) { seen[q.key] = 1; out.push(q); } };
+  var openTel = {};
+  all.forEach(function (r) { if (!/^(livr|annul|echec|échec|prospect)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
+  // 1. Livraisons prévues avant aujourd'hui et pas faites
+  all.filter(function (r) { return /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - 86400000); })
+    .forEach(function (r) { add({ rl: 1, key: "mliv" + r.row, t: "🛵 *" + nm(r) + "* devait être livrée.\n_" + r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : "") + "_",
+      o: [{ l: "Livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } },
+          { l: "On livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
+  // 2. Commandes pas confirmées ou injoignables
+  all.filter(function (r) { return /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * 86400000; })
+    .forEach(function (r) { var inj = /^injoign/i.test(r[8]), t = last8_(r[6]);
+      add({ rl: 1, key: "mcmd" + r.row, t: "📞 *" + nm(r) + "* " + (inj ? "était injoignable" : "n'a pas encore confirmé") + ".\n_" + r[1] + " · " + fmtF_(prix_(r)) + "_\n👉 " + lien(t, inj ? "i" : "n", nm(r), r[1]),
+        o: [{ l: "Envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
+  // 3 à 6. WhatsApp des 3 derniers jours (une seule question par client)
+  var w = waData_(3), L = {}, pause = {}, iso = function (ms) { return new Date(now - ms).toISOString(); };
+  w.suivi.forEach(function (x) { if (/perso/i.test(x[1]) || (/pause/i.test(x[1]) && x[2] > new Date().toISOString())) pause[last8_(x[0])] = 1; });
+  w.msgs.forEach(function (m) { var t = last8_(m[1]); if (!t || pause[t] || openTel[t]) return;
+    var x = L[t] || (L[t] = { tel: t, nom: "", ins: [], out: 0 }); if (m[2]) x.nom = m[2]; x.at = m[0]; x.sens = m[3];
+    if (m[3] === "IN") x.ins.push(String(m[4] || "")); else x.out++; });
+  var prods = stockRows_().map(function (s) { return s.produit; });
+  var chaud = /(livr|command|je (le |la )?(veux|prends)|combien|prix|quartier|envoy|disponible|dispo\b|payer|interess)/i;
+  var promis = /(demain|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|fin du mois|semaine prochaine|plus tard|je (vais|vai) (prendre|commander|payer|revenir)|je (te|vous) (rappelle|reviens|recontacte)|quand (j'?aurai|je serai))/i;
+  var court = function (s) { s = String(s).replace(/\s+/g, " ").trim(); return s.length > 70 ? s.slice(0, 67) + "…" : s; };
+  var cats = { pub: [], oubli: [], prom: [], stop: [] };
+  Object.keys(L).forEach(function (t) {
+    var x = L[t], who = x.nom ? x.nom.split(" ")[0] : telTxt_(t), txt = x.ins.join(" "), last = x.ins[x.ins.length - 1] || "";
+    var p = prods.filter(function (pp) { return noAcc_(txt).indexOf(noAcc_(pp).split(" ").slice(-1)[0]) >= 0; })[0] || "";
+    var hot = chaud.test(txt) ? "🔥 " : "", c = { hot: !!hot, at: x.at };
+    var lastIns = x.ins.slice(-2).join(" ");
+    var merci = /^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i.test(last);
+    if (x.ins.length && promis.test(lastIns) && x.at < iso(6 * 3600000)) {
+      c.q = { rl: 1, key: "mrel" + t, t: hot + "🗓️ *" + who + "* avait dit :\n_« " + court(lastIns) + " »_\nOn le relance ?\n👉 " + lien(t, "m", who, p), o: fait }; cats.prom.push(c);
+    } else if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
+      c.q = { rl: 1, key: "mrel" + t, t: hot + "📣 *" + who + "* a écrit et n'a jamais eu de réponse.\n_« " + court(last) + " »_\n👉 " + lien(t, "r", who, p), o: fait }; cats.pub.push(c);
+    } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
+      c.q = { rl: 1, key: "mrel" + t, t: hot + "💬 Tu as oublié de répondre à *" + who + "*.\n_« " + court(last) + " »_\n👉 " + lien(t, "r", who, p), o: fait }; cats.oubli.push(c);
+    } else if (x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) {
+      c.q = { rl: 1, key: "mrel" + t, t: hot + "🔁 *" + who + "* ne t'a plus répondu." + (last ? "\n_« " + court(last) + " »_" : "") + "\n👉 " + lien(t, "s", who, p), o: fait }; cats.stop.push(c);
+    }
+  });
+  var tri = function (a, b) { return (b.hot - a.hot) || (a.at < b.at ? 1 : -1); };
+  ["pub", "oubli", "prom", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { add(c.q); }); });
+  out = out.filter(function (q) { return q.rl; }).slice(0, 15); // 15 relances max par matin
+  // 7. Stock reçu ?
+  add({ key: "mstk", t: "📦 Tu as reçu de la marchandise depuis hier ?", o: [{ l: "Oui", a: { wait: "stock", say: "👍 Écris juste ce que tu as reçu.\nEx : *10 Kit Minceur*" } }, { l: "Non", a: { say: "👌" } }] });
+  // 8. Caisse d'hier
+  var hier = Utilities.formatDate(new Date(now - 86400000), "GMT", "dd/MM/yyyy"), hp = all.filter(function (r) { return String(r[18]).indexOf(hier) >= 0 && !/^annul/i.test(r[8]); });
+  var tot = hp.reduce(function (s2, r) { return s2 + prix_(r); }, 0);
+  add({ key: "mcai", t: "💰 Hier : *" + fmtF_(tot) + "* encaissés (" + hp.length + " vente" + (hp.length > 1 ? "s" : "") + ").\nC'est juste ?", o: [{ l: "Oui, c'est juste", a: { say: "👌 Parfait." } }, { l: "Non, il manque", a: { wait: 1, say: "👍 Dis-moi qui a payé et combien." } }] });
+  return out;
+}
+function agentMatinQ_() { return agentMatinList_()[0] || null; }
+// Réponse à « 📦 Écris ce que tu as reçu » : « 10 Kit Minceur, 5 Green Mask » → entrées de stock
+function agentStockIn_(txt) {
+  var lt = noAcc_(txt), res = [];
+  stockRows_().forEach(function (s) {
+    var w = noAcc_(s.produit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split(/\s+/).join("\\s*");
+    var m = lt.match(new RegExp("(\\d{1,4})\\s*(?:x\\s*)?" + w + "|" + w + "\\s*(?:x|:)?\\s*(\\d{1,4})"));
+    if (!m) return;
+    var q = Number(m[1] || m[2]);
+    if (q > 0) { var r = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "entree", note: "Agent WhatsApp" }); res.push("➕ " + q + " " + s.produit + " → " + r.stock); }
+  });
+  return res.length ? "✅ Stock mis à jour\n" + res.join("\n") : "";
 }
 function telTxt_(t) { return String(t).replace(/(\d{2})(?=\d)/g, "$1 "); }
 function agentPending_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_Q") || "null"); } catch (e) { return null; } }
@@ -407,7 +516,13 @@ function agentSkip_(key) {
 }
 // Pose la prochaine question (ou rien). again = clé de la question déjà posée, qu'on peut reposer.
 function agentAsk_(again, prefix) {
-  var q = agentNextQ_(), pr = PropertiesService.getScriptProperties();
+  var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = matin ? agentMatinQ_() : agentNextQ_();
+  if (!q && matin) {
+    pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: false }));
+    pr.deleteProperty("AGENT_Q");
+    agentReply_((prefix ? prefix + "\n\n" : "") + "✅ *Matin bouclé !*\nMaintenant, réponds à tes nouveaux messages 💬");
+    return;
+  }
   if (!q) { pr.deleteProperty("AGENT_Q"); if (prefix) agentReply_(prefix + "\n\n👌 C'est tout pour le moment."); return; }
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
@@ -431,7 +546,7 @@ function agentAnswer_(txt) {
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
   agentSkip_(q.key);
   agentLog_("Wilfried", txt + " (" + o.l + ")", (out && out.indexOf("❌") === 0 ? "" : "✅ ") + (out || o.l));
-  if (o.a && o.a.wait) { PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); agentReply_(out); return true; } // on attend sa réponse écrite
+  if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); if (o.a.wait === "stock") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: "stock", at: Date.now() })); agentReply_(out); return true; } // on attend sa réponse écrite
   agentAsk_(null, out);
   return true;
 }

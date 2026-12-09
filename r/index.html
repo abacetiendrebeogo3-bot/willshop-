@@ -4,7 +4,7 @@
 <p id="m">Ouverture de WhatsApp…</p>
 <script>
 // Lien court de #relance : /r/?t=70123456&k=n&p=Kit+Minceur&c=Awa → WhatsApp avec le message déjà écrit.
-// k : s = relance simple (pas de réponse), n = commande pas confirmée, i = injoignable, m = promesse, p = a laissé son numéro
+// k : s = relance simple (pas de réponse), n = commande pas confirmée, i = injoignable, m = promesse, p = a laissé son numéro, r = réponse en retard
 (function () {
   var q = new URLSearchParams(location.search), t = (q.get("t") || "").replace(/\D/g, "");
   if (t.length === 8) t = "226" + t;
@@ -13,6 +13,7 @@
   var msg = k === "n" ? bj + "On a bien reçu ta commande de " + p + " 🙏\nOn te livre à quelle heure aujourd'hui ?"
     : k === "i" ? bj + "On a essayé de t'appeler pour ton " + p + ".\nTu es disponible aujourd'hui pour la livraison ? 🛵"
     : k === "s" ? "Bonjour 👋 C'est WillShop.\nTu as pu voir mon message ? 😊"
+    : k === "r" ? bj + "Désolé pour le retard 🙏 Je suis là maintenant.\n" + (q.get("p") ? "Tu veux toujours le " + p + " ? On peut te livrer aujourd'hui 🛵" : "Comment je peux t'aider ? 😊")
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
     : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
   if (t.length < 11) { document.getElementById("m").textContent = "Numéro invalide."; return; }
