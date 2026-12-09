@@ -10,6 +10,31 @@ const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1
 const MODEL = process.env.ANTHROPIC_MODEL_QUICK || process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 const TOOL = { name: "executer", description: "Exécute UNE commande de l'agent WillShop. Syntaxes : `#cmd Nom, 70123456, Produit, Lieu, Prix[, demain]` (nouvelle commande, numéro à 8 chiffres obligatoire) ; `#payé ligne N [om|moov]` (commande livrée et payée, espèces par défaut ; ajoute le montant s'il est différent) ; `#relance` (liste des clients à relancer avec liens) ; `#jour` ; `#stock`.",
   input_schema: { type: "object", properties: { commande: { type: "string", description: "La commande exacte, qui commence par #" } }, required: ["commande"] } };
+// Note vocale : Evolution donne l'audio (base64), puis Groq Whisper (gratuit dans la limite du forfait gratuit) ou OpenAI le transcrit.
+async function listen(a) {
+  let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
+  if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+  const ekey = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
+  const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
+  const groq = process.env.GROQ_API_KEY, oai = process.env.OPENAI_API_KEY;
+  if (!groq && !oai) throw Object.assign(new Error("🔑 Pour les vocaux, ajoute GROQ_API_KEY dans Vercel (clé gratuite sur console.groq.com)."), { code: 503 });
+  const m = await fetch(`${url}/chat/getBase64FromMediaMessage/${instance}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ekey },
+    body: JSON.stringify({ message: { key: { id: String(a.id || ""), remoteJid: String(a.remoteJid || ""), fromMe: !!a.fromMe } }, convertToMp4: false }) }).then(r => r.json());
+  const b64 = m && (m.base64 || (m.data && m.data.base64));
+  if (!b64) throw new Error("Je n'arrive pas à récupérer le vocal.");
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length > 20 * 1024 * 1024) throw new Error("Vocal trop long. Fais plus court (moins de 10 minutes).");
+  const fd = new FormData();
+  fd.append("file", new Blob([buf], { type: "audio/ogg" }), "vocal.ogg");
+  fd.append("model", groq ? "whisper-large-v3-turbo" : "gpt-4o-mini-transcribe");
+  fd.append("language", "fr");
+  const r = await fetch(groq ? "https://api.groq.com/openai/v1/audio/transcriptions" : "https://api.openai.com/v1/audio/transcriptions",
+    { method: "POST", headers: { Authorization: "Bearer " + (groq || oai) }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("La transcription a échoué (" + r.status + ").");
+  return String(j.text || "").trim().slice(0, 1500);
+}
+
 async function think(ask, context) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { reply: "🔑 L'IA n'est pas activée (clé Anthropic manquante dans Vercel)." };
@@ -18,7 +43,7 @@ async function think(ask, context) {
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: MODEL, max_tokens: 600, output_config: { effort: "low" },
-      system: "Tu es l'agent WhatsApp de WillShop (boutique à Ouagadougou, paiement à la livraison). Tu parles à Wilfried, le patron, dans son WhatsApp. " +
+      system: "Tu es le gestionnaire et comptable de WillShop (boutique à Ouagadougou, paiement à la livraison). Tu parles à Wilfried, le patron, dans son WhatsApp, comme un bras droit humain : chaleureux, sérieux, tu le tutoies. Ses messages viennent parfois de notes vocales transcrites (il peut y avoir des fautes ou des mots en mooré) : devine le sens. " +
         "Réponds en français très simple, comme à Ouaga : 1 à 4 lignes courtes, avec des emojis clairs (✅ 🛒 🛵 💰 📦 📞 ⚠️). Montants en F. Pas d'introduction, pas de formule de politesse. Mise en forme WhatsApp : *gras* seulement, pas de titres ni de tableaux. " +
         "Utilise seulement les données ci-dessous. Si une info manque, dis-le en une phrase. " +
         "S'il demande d'enregistrer une commande, un paiement, une relance, le point ou le stock, appelle l'outil executer avec UNE commande. Pour un paiement, désigne la commande par « ligne N » (colonne L). S'il y a un doute (deux clients possibles, numéro manquant), ne fais rien et pose une question courte. N'écris jamais de message aux clients toi-même : #relance prépare les liens.\n\nDONNÉES :\n" + context,
@@ -37,11 +62,12 @@ module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
-  if (!body.k || (!text && !ask)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 20000)));
+    if (body.audio) { try { return res.status(200).json({ text: await listen(body.audio) }); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
     let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
     const key = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();

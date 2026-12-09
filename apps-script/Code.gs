@@ -237,8 +237,18 @@ function agentRun_(kw, txt) {
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
 }
 function agentMsg_(d, gjid, owner) {
-  var x = waText_(d.message); if (!x || x.k !== "texte") return;
-  var txt = String(x.t || "").trim(), low = noAcc_(txt), self = gjid === "moi";
+  var x = waText_(d.message), self = gjid === "moi";
+  if (!x || (x.k !== "texte" && !(self && x.k === "audio"))) return;
+  var vocal = x.k === "audio", txt = vocal ? "" : String(x.t || "").trim(), low = noAcc_(txt);
+  if (vocal) { // note vocale dans « Message à moi-même » : transcrite par Vercel (api/agent.js), puis traitée comme un message écrit
+    var did = String(d.key.id || ""), c0 = CacheService.getScriptCache();
+    if (!did || c0.get("ag_" + did)) return;
+    c0.put("ag_" + did, "1", 21600);
+    try { txt = agentEcoute_(d.key); } catch (e) { agentReply_("🎤 " + String(e && e.message || e)); return; }
+    if (!txt) { agentReply_("🎤 Je n'ai rien entendu. Réessaie ?"); return; }
+    d = { key: { fromMe: d.key.fromMe, id: did + "_txt" }, message: { conversation: txt } };
+    low = noAcc_(txt);
+  }
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
   if (!m && !self) return; // dans un groupe : seulement les # ; sans # = discussion avec l'IA, seulement dans « Message à moi-même »
@@ -263,7 +273,14 @@ function agentMsg_(d, gjid, owner) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
-  if (self) agentReply_(info || res); // réponse dans « Message à moi-même » seulement (jamais aux clients)
+  if (self) agentReply_((vocal ? "🎤 _« " + txt.slice(0, 200) + (txt.length > 200 ? "…" : "") + " »_\n\n" : "") + (info || res)); // réponse dans « Message à moi-même » seulement
+}
+function agentEcoute_(key) {
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), audio: { id: key.id, remoteJid: key.remoteJid, fromMe: !!key.fromMe } }) });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() !== 200) throw new Error(j.error || "Je n'arrive pas à écouter le vocal pour le moment.");
+  return String(j.text || "").trim();
 }
 // Message sans # : l'IA (Vercel, api/agent.js, Claude Haiku) lit le point du jour et répond ; si besoin elle choisit UNE commande # que l'on exécute ici.
 function agentChat_(txt) {
