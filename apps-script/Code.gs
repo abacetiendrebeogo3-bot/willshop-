@@ -436,20 +436,27 @@ function agentMatinList_() {
   var d0 = new Date(); var today0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate());
   var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
   var lien = function (t, k, c, p) { return "https://willshop-app.vercel.app/r/?t=" + t + "&k=" + k + (p ? "&p=" + encodeURIComponent(p) : "") + (c && !/^\d/.test(c) ? "&c=" + encodeURIComponent(c) : ""); };
-  var fait = [{ l: "Envoyé ✅", a: { say: "👍" } }, { l: "Pas besoin", a: { say: "👌" } }];
+  var fait = [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Pas besoin", a: { say: "👌" } }];
+  var MSGK = { l: "on passe le livrer aujourd'hui ?", n: "confirmer la commande", i: "on a essayé d'appeler", r: "excuses pour le retard", m: "comme promis, on livre aujourd'hui ?", s: "tu es toujours intéressé ?" };
+  // Fiche claire : qui, quoi, ce qui s'est passé, puis le lien avec le message déjà écrit
+  var fiche = function (ico, who, t, info, quoi, k, p) {
+    return ico + " *" + who + "* · 📱 " + telTxt_(t) + (info ? "\n_" + info + "_" : "") + "\n" + quoi +
+      "\n\n✉️ Message prêt (" + MSGK[k] + ").\nTouche, puis envoie 👇\n" + lien(t, k, who, p) + "\n\nEnsuite, dis-moi :";
+  };
   var add = function (q) { if (skip.indexOf(q.key) < 0 && !seen[q.key]) { seen[q.key] = 1; out.push(q); } };
   var openTel = {};
   all.forEach(function (r) { if (!/^(livr|annul|echec|échec|prospect)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
   // 1. Livraisons prévues avant aujourd'hui et pas faites
   all.filter(function (r) { return /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - 86400000); })
-    .forEach(function (r) { add({ rl: 1, key: "mliv" + r.row, t: "🛵 *" + nm(r) + "* devait être livrée.\n_" + r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : "") + "_",
-      o: [{ l: "Livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } },
-          { l: "On livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
+    .forEach(function (r) { var t = last8_(r[6]);
+      add({ rl: 1, key: "mliv" + r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
+      o: [{ l: "Message envoyé, on livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } },
+          { l: "Déjà livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
   // 2. Commandes pas confirmées ou injoignables
   all.filter(function (r) { return /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * 86400000; })
     .forEach(function (r) { var inj = /^injoign/i.test(r[8]), t = last8_(r[6]);
-      add({ rl: 1, key: "mcmd" + r.row, t: "📞 *" + nm(r) + "* " + (inj ? "était injoignable" : "n'a pas encore confirmé") + ".\n_" + r[1] + " · " + fmtF_(prix_(r)) + "_\n👉 " + lien(t, inj ? "i" : "n", nm(r), r[1]),
-        o: [{ l: "Envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
+      add({ rl: 1, key: "mcmd" + r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
+        o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
   // 3 à 6. WhatsApp des 3 derniers jours (une seule question par client)
   var w = waData_(3), L = {}, pause = {}, iso = function (ms) { return new Date(now - ms).toISOString(); };
   w.suivi.forEach(function (x) { if (/perso/i.test(x[1]) || (/pause/i.test(x[1]) && x[2] > new Date().toISOString())) pause[last8_(x[0])] = 1; });
@@ -468,13 +475,13 @@ function agentMatinList_() {
     var lastIns = x.ins.slice(-2).join(" ");
     var merci = /^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i.test(last);
     if (x.ins.length && promis.test(lastIns) && x.at < iso(6 * 3600000)) {
-      c.q = { rl: 1, key: "mrel" + t, t: hot + "🗓️ *" + who + "* avait dit :\n_« " + court(lastIns) + " »_\nOn le relance ?\n👉 " + lien(t, "m", who, p), o: fait }; cats.prom.push(c);
+      c.q = { rl: 1, key: "mrel" + t, t: fiche(hot + "🗓️", who, t, p, "Avait promis : « " + court(lastIns) + " »", "m", p), o: fait }; cats.prom.push(c);
     } else if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
-      c.q = { rl: 1, key: "mrel" + t, t: hot + "📣 *" + who + "* a écrit et n'a jamais eu de réponse.\n_« " + court(last) + " »_\n👉 " + lien(t, "r", who, p), o: fait }; cats.pub.push(c);
+      c.q = { rl: 1, key: "mrel" + t, t: fiche(hot + "📣", who, t, p, "A écrit : « " + court(last) + " »\nJamais eu de réponse.", "r", p), o: fait }; cats.pub.push(c);
     } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
-      c.q = { rl: 1, key: "mrel" + t, t: hot + "💬 Tu as oublié de répondre à *" + who + "*.\n_« " + court(last) + " »_\n👉 " + lien(t, "r", who, p), o: fait }; cats.oubli.push(c);
+      c.q = { rl: 1, key: "mrel" + t, t: fiche(hot + "💬", who, t, p, "Son dernier message : « " + court(last) + " »\nTu as oublié de répondre.", "r", p), o: fait }; cats.oubli.push(c);
     } else if (x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) {
-      c.q = { rl: 1, key: "mrel" + t, t: hot + "🔁 *" + who + "* ne t'a plus répondu." + (last ? "\n_« " + court(last) + " »_" : "") + "\n👉 " + lien(t, "s", who, p), o: fait }; cats.stop.push(c);
+      c.q = { rl: 1, key: "mrel" + t, t: fiche(hot + "🔁", who, t, p, (last ? "Avait dit : « " + court(last) + " »\n" : "") + "Ne t'a plus répondu depuis ton message.", "s", p), o: fait }; cats.stop.push(c);
     }
   });
   var tri = function (a, b) { return (b.hot - a.hot) || (a.at < b.at ? 1 : -1); };
