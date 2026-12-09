@@ -35,6 +35,7 @@
 | **Mouvements** | Date · Produit · Type · Quantité · Stock après · Par · Note |
 | **Caisse** | Déclaré le · Livreur · Montant · Commandes (lignes) · Statut · Validé par · Validé le · Note |
 | **Journal** | Date · Qui · Action · Ligne · Client · Détail |
+| **Agent** | Date (ISO) · Qui · Message · Résultat · Ligne · ID — messages #cmd / #payé du groupe WhatsApp Agent |
 | **Pub** | Date (jj/mm/aaaa) · Campagne · Dépense (F) · Saisi par · Le · Note — une ligne par jour et par campagne, créé tout seul par le pont |
 
 - **Statuts** : Prospect, Nouvelle, Confirmée, En livraison, Reprogrammée, Injoignable, Échec, Livrée, Annulée.
@@ -118,6 +119,17 @@
 - **Présentation en bulles (19/10)** : `todoBubbles()` (étapes en bulles, Commandes « À faire » + accueils Direction et Commerciale), `orderCard()` = carte simple qui ouvre la feuille d'actions `sheetHtml()` / `bindSheet()` (état `sh`). Couleurs : classes `k-red`, `k-green`, etc.
 - **Fidélisation** : clients livrés relancés à J+3, J+10, J+25 et J+45 après la livraison (`FID_STEPS`, `T_FID`, `fidStep()`), jetons `F+3`… dans la colonne K. Bulle « Fidélisation ». Le tag « Ne pas relancer » les bloque.
 - **Tags clients** : enregistrés au début de la colonne J (Note) sous la forme `[Tags: VIP, Fidèle]` ; `tagsOf()` les lit, `noteText()` donne la note sans les tags.
+
+### Groupe WhatsApp « Agent WillShop » (09/12/2026, v38) — piloter la Sheet depuis WhatsApp
+- **But** : envoyer une commande ou un paiement dans un groupe WhatsApp dédié, sans ouvrir l'app.
+- **Groupe** : Wilfried + la commerciale + le numéro branché (c'est celui de la commerciale). On le branche en écrivant `#agent` dedans (membre de l'équipe ; si un groupe est déjà branché, seule la Direction peut changer). L'ID du groupe est gardé dans la propriété de script `AGENT_GROUP`.
+- **Commandes** (texte seulement, l'ordre des morceaux est libre) :
+  - `#cmd Fatim, 70 45 67 89, Kit Minceur, Tanghin, 7500` → commande « Confirmée », source « Groupe Agent ». Numéro client obligatoire (8 chiffres). Produit reconnu d'après les noms de l'onglet Stock. Sans prix = prix de vente du Stock × quantité. `demain`, `2 kits`, `x2` compris. Refus si le numéro a déjà une commande en cours.
+  - `#payé Awa 7500` / `#payé 70456789 om` / `#payé ligne 45` → statut Livrée + payé (Espèces par défaut, `om`/`orange` = Orange Money, `moov` = Moov Money) + sortie de stock. Refus s'il y a 0 ou plusieurs commandes en cours qui correspondent.
+- **Sécurité** : seuls les messages du groupe branché sont lus (tous les autres groupes sont ignorés, rien n'est enregistré). L'expéditeur doit avoir son numéro dans l'onglet Équipe (les 8 derniers chiffres comparés) ; les livreurs sont refusés. Un message envoyé par le numéro branché lui-même compte comme la commerciale.
+- **Confirmation** : **rien n'est envoyé dans le groupe** (numéro de la commerciale en lecture seule). Le résultat ✅/❌ va dans l'onglet « Agent » du Sheet et dans la tuile 🤖 « Groupe Agent » (Direction : depuis la dernière visite ; commerciale : 12 dernières heures ; un écran par erreur).
+- **Technique** : `Code.gs` → `agentMsg_`, `agentCmd_`, `agentPaye_` (appelés par le webhook Evolution, réutilisent `api("addOrder"/"update")` avec une identité interne `AGENT_CRED_`) ; `data` renvoie `agent`. `api/whatsapp.js` : `groupsIgnore: false` (sinon Evolution ne transmet pas les groupes) — à appliquer en appuyant sur « Connecter » dans l'onglet WhatsApp. App : `agentScreens()`.
+- **Pas encore** : audios, `#stock`, réponse dans le groupe (il faudrait un 2e numéro dédié à l'agent).
 
 ## 6 bis. Écran « Campagne » (Direction, 29/10)
 - **25/11/2026** : l'onglet Campagne suit maintenant le plan Green Mask (`CAMP` : départ 25/11, 3 jours de pub directe à 8 000 F pour 10 ventes/jour, puis tunnel ; achat 917 F les 2 sticks ; livraison déduite seulement si le client l'a payée ; objectif étape 1 = 50 000 F). Anciennes commandes archivées dans l'onglet « Commandes archive 25-11 », onglet Commandes vidé.

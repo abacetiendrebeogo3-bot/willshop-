@@ -51,7 +51,9 @@ function names() {
 }
 
 // Vérifie le PIN ; bloque 15 minutes après 6 erreurs sur le même nom
+var AGENT_CRED_ = null, AGENT_ME_ = null; // identité interne (groupe Agent), jamais reçue de l'extérieur
 function auth_(cred) {
+  if (AGENT_CRED_ && cred === AGENT_CRED_) return AGENT_ME_;
   if (!cred || !cred.nom || !cred.pin) throw new Error("PIN incorrect");
   var cache = CacheService.getScriptCache(), key = "fail_" + String(cred.nom).slice(0, 60);
   var fails = Number(cache.get(key) || 0);
@@ -173,6 +175,7 @@ function waWebhook_(e) {
   list.forEach(function (d) {
     if (!d || !d.key) return;
     var jid = String(d.key.remoteJid || "");
+    if (/@g\.us$/.test(jid)) { agentMsg_(d, jid); return; } // groupes : seul le groupe Agent est lu
     if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
     if (!/@s\.whatsapp\.net$/.test(jid)) return; // groupes, statuts, chaînes : ignorés
     var tel = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
@@ -190,6 +193,131 @@ function waWebhook_(e) {
   try { var sh = msgSheet_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 7).setValues(rows); }
   finally { lock.releaseLock(); }
   return { ok: true, saved: rows.length };
+}
+// ---------- Groupe WhatsApp « Agent WillShop » (09/12) ----------
+// Un groupe dédié (toi, la commerciale, le numéro branché). Seuls ses messages sont lus, et seulement
+// ceux qui commencent par #cmd, #payé ou #agent, envoyés par un membre de l'équipe (numéro dans « Équipe »).
+// Rien n'est JAMAIS envoyé dans le groupe : la confirmation s'affiche dans l'app (tuile 🤖) et l'onglet « Agent ».
+// Onglet « Agent » : Date (ISO) · Qui · Message · Résultat · Ligne · ID
+function agentSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName("Agent");
+  if (!sh) { sh = ss.insertSheet("Agent"); sh.appendRow(["Date", "Qui", "Message", "Résultat", "Ligne", "ID"]); sh.setFrozenRows(1); }
+  return sh;
+}
+function agentData_() {
+  var g = PropertiesService.getScriptProperties().getProperty("AGENT_GROUP") || "";
+  var sh = agentSheet_(), n = sh.getLastRow();
+  var rows = n < 2 ? [] : sh.getRange(Math.max(2, n - 29), 1, Math.min(30, n - 1), 5).getDisplayValues();
+  return { branche: !!g, rows: rows };
+}
+function noAcc_(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
+function agentWho_(d) {
+  var t = team_().filter(function (m) { return m.actif; });
+  if (d.key.fromMe) return t.filter(function (m) { return roleOf_(m.role) === "sales"; })[0] || null; // numéro branché = commerciale
+  var c = [d.key.participantAlt, d.key.participantPn, d.participantPn, d.key.participant, d.participant].map(String)
+    .filter(function (x) { return /@s\.whatsapp\.net$/.test(x); })[0] || "";
+  var tel = last8_(c.split("@")[0].split(":")[0]);
+  if (!tel) return null;
+  return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
+}
+function agentMsg_(d, gjid) {
+  var x = waText_(d.message); if (!x || x.k !== "texte") return;
+  var txt = String(x.t || "").trim(), low = noAcc_(txt);
+  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent)\b/); if (!m) return;
+  var pr = PropertiesService.getScriptProperties(), g = pr.getProperty("AGENT_GROUP") || "";
+  if (m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
+  var id = String(d.key.id || ""), cache = CacheService.getScriptCache();
+  if (id && cache.get("ag_" + id)) return;
+  if (id) cache.put("ag_" + id, "1", 21600);
+  var me = agentWho_(d), res = "", ligne = "";
+  try {
+    if (!me) throw new Error("Numéro pas dans l'équipe. Ajoute son téléphone dans l'onglet Équipe.");
+    if (roleOf_(me.role) === "driver") throw new Error("Réservé à la direction et à la commerciale.");
+    if (m[1] === "agent") {
+      if (g && g !== gjid && roleOf_(me.role) !== "ceo") throw new Error("Seule la direction peut changer de groupe.");
+      pr.setProperty("AGENT_GROUP", gjid); res = "✅ Groupe Agent branché";
+    } else {
+      AGENT_CRED_ = {}; AGENT_ME_ = me;
+      var body = txt.replace(/^#\s*\S+\s*/, "");
+      var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body);
+      res = r.res; ligne = r.row || "";
+    }
+  } catch (err) { res = "❌ " + String(err && err.message || err); }
+  finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
+  finally { lock.releaseLock(); }
+}
+// #cmd Awa, 70 12 34 56, Kit Minceur, Tanghin, 7500 (demain) — l'ordre des morceaux est libre
+function agentCmd_(body) {
+  body = String(body).replace(/\+?226[\s.]*(?=\d{8}\b)/g, " ");
+  var rest = " " + body + " ", tel = "", prix = 0, qte = 1, jour = "Aujourd'hui";
+  var mt = rest.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/);
+  if (mt) { tel = mt[1].replace(/\D/g, ""); rest = rest.replace(mt[0], " "); }
+  if (!tel) throw new Error("Il manque le numéro du client (8 chiffres).");
+  var mp = rest.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\s*(?:f\b|fcfa\b|francs?\b)?/i);
+  if (mp) { prix = Number(mp[1].replace(/\D/g, "")); rest = rest.replace(mp[0], " "); }
+  var mq = rest.match(/\b(?:x\s*(\d{1,2})|(\d{1,2})\s*(?:x|kits?|pots?|boites?|boîtes?|pieces?|pièces?)\b)/i);
+  if (mq) qte = Number(mq[1] || mq[2]) || 1;
+  if (/\bdemain\b/i.test(rest)) { jour = "Demain"; rest = rest.replace(/\bdemain\b/i, " "); }
+  rest = rest.replace(/\baujourd'?hui\b/i, " ");
+  // produit : le nom du Stock le plus long dont tous les mots sont dans le message
+  var lr = noAcc_(rest), best = null;
+  stockRows_().forEach(function (s) {
+    var w = noAcc_(s.produit).split(/\s+/).filter(function (x) { return x.length > 1; });
+    if (w.length && w.every(function (x) { return lr.indexOf(x) >= 0; }) && (!best || s.produit.length > best.produit.length)) best = s;
+  });
+  if (mq) rest = rest.replace(mq[0], " ");
+  if (!best) throw new Error("Produit pas reconnu. Écris le nom comme dans le Stock (ex. Kit Minceur, Green Mask).");
+  noAcc_(best.produit).split(/\s+/).forEach(function (x) { var i = noAcc_(rest).indexOf(x); if (i >= 0) rest = rest.slice(0, i) + rest.slice(i + x.length); });
+  if (!prix) prix = best.vente * qte;
+  if (!prix) throw new Error("Il manque le prix.");
+  var parts = rest.split(/[,;\n]+/).map(function (p) { return p.replace(/\s+/g, " ").trim(); }).filter(function (p) { return p && /[a-zA-ZÀ-ÿ]/.test(p); });
+  var nom = "", lieu = "";
+  if (parts.length > 1) { nom = parts[0]; lieu = parts.slice(1).join(", "); }
+  else if (parts.length === 1) { var w = parts[0].split(" "); nom = w[0]; lieu = w.slice(1).join(" "); }
+  nom = nom || "Client";
+  // anti-doublon : même numéro avec une commande en cours
+  var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow();
+  var all = n < 2 ? [] : cm.getRange(2, 1, n - 1, 9).getDisplayValues();
+  for (var i = all.length - 1; i >= Math.max(0, all.length - 400); i--) {
+    if (last8_(all[i][6]) === last8_(tel) && !/^(livr|annul|echec|échec|prospect)/i.test(all[i][8]))
+      throw new Error("Ce numéro a déjà une commande en cours (ligne " + (i + 2) + ", " + all[i][1] + ", " + all[i][8] + ").");
+  }
+  var r = api("addOrder", AGENT_CRED_, { nom: nom, tel: tel, produit: best.produit, qte: qte, prix: prix, zone: "Ouagadougou", lieu: lieu, jour: jour, source: "Groupe Agent", type: "commande", note: "Envoyée dans le groupe Agent" });
+  return { res: "✅ Commande ajoutée : " + nom + " · " + (qte > 1 ? qte + " × " : "") + best.produit + " · " + prix + " F" + (lieu ? " · " + lieu : "") + " · " + jour, row: r.row };
+}
+// #payé Awa 7500 · #payé 70123456 om · #payé ligne 45 — marque livrée et encaissée
+function agentPaye_(body) {
+  body = String(body).replace(/\+?226[\s.]*(?=\d{8}\b)/g, " ");
+  var low = noAcc_(body), mode = /\b(om|orange)\b/.test(low) ? "Orange Money" : /\bmoov\b/.test(low) ? "Moov Money" : "Espèces";
+  var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow();
+  var all = n < 2 ? [] : cm.getRange(2, 1, n - 1, 26).getDisplayValues();
+  var open = function (r) { return !/^(livr|annul|echec|échec|prospect)/i.test(r[8]); };
+  var hits = [], ml = low.match(/\bligne\s*(\d+)/), mt = body.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/);
+  var rest = body;
+  if (ml) { var k = Number(ml[1]); if (k >= 2 && all[k - 2] && open(all[k - 2])) hits = [k]; rest = rest.replace(/ligne\s*\d+/i, " "); }
+  else if (mt) { var t8 = last8_(mt[1]); all.forEach(function (r, i) { if (open(r) && last8_(r[6]) === t8) hits.push(i + 2); }); rest = rest.replace(mt[0], " "); }
+  var mp = rest.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\b/), prix = mp ? Number(mp[1].replace(/\D/g, "")) : 0;
+  if (!ml && !mt) {
+    var words = noAcc_(rest).replace(/\d+/g, " ").replace(/\b(om|orange|money|moov|especes|cash|f|fcfa|francs?)\b/g, " ").split(/\s+/).filter(function (w) { return w.length >= 3; });
+    if (!words.length) throw new Error("Écris le nom ou le numéro du client.");
+    all.forEach(function (r, i) {
+      if (!open(r)) return;
+      var who = noAcc_(r[25] + " " + ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || ""));
+      if (words.every(function (w) { return who.indexOf(w) >= 0; })) hits.push(i + 2);
+    });
+    if (hits.length > 1 && prix) { var hp = hits.filter(function (k) { return Number(String(all[k - 2][3]).replace(/\D/g, "")) === prix; }); if (hp.length) hits = hp; }
+  }
+  if (!hits.length) throw new Error("Aucune commande en cours trouvée pour « " + body.trim().slice(0, 60) + " ».");
+  if (hits.length > 1) throw new Error(hits.length + " commandes en cours correspondent (lignes " + hits.join(", ") + "). Ajoute le numéro du client ou « ligne N ».");
+  var row = hits[0], before = all[row - 2], patch = { statut: "Livrée", paye: mode };
+  if (prix && prix !== Number(String(before[3]).replace(/\D/g, ""))) patch.prix = prix;
+  api("update", AGENT_CRED_, { row: row, patch: patch });
+  if (!cm.getRange(row, 17).getDisplayValue()) cm.getRange(row, 17).setValue(stamp_());
+  var nm = before[25] || ((before[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || "Client");
+  return { res: "✅ Livrée et encaissée : " + nm + " · " + before[1] + " · " + (patch.prix || before[3]) + " F en " + mode, row: row };
 }
 function waData_(days) {
   var sh = msgSheet_(), n = sh.getLastRow(), since = new Date(Date.now() - days * 86400000).toISOString();
@@ -235,6 +363,7 @@ function api(action, cred, p) {
     if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj }; });
     var rem = remises_();
     if (role === "driver") res.remises = rem.filter(function (x) { return x.livreur === me.nom; }).slice(-10);
+    if (role !== "driver") { try { res.agent = agentData_(); } catch (e) { res.agent = null; } }
     if (role !== "driver") { var tk = tasks_(7); res.tasks = role === "ceo" ? tk : tk.filter(function (x) { return x.qui === me.nom; }); }
     if (role === "ceo") {
       res.remises = rem.slice(-40);

@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
       if (st.state === "absent") {
         const c = await E.call("/instance/create", "POST", {
           instanceName: E.instance, qrcode: true, integration: "WHATSAPP-BAILEYS",
-          rejectCall: false, groupsIgnore: true, alwaysOnline: false, readMessages: false, readStatus: false, syncFullHistory: false,
+          rejectCall: false, groupsIgnore: false, alwaysOnline: false, readMessages: false, readStatus: false, syncFullHistory: false,
           webhook: webhookConfig(hook)
         });
         if (!c.ok) throw new Error(`Evolution (création) ${c.status} : ${JSON.stringify(c.data).slice(0, 200)}`);
@@ -69,7 +69,7 @@ module.exports = async function handler(req, res) {
       const w = await E.call(`/webhook/set/${E.instance}`, "POST", { webhook: webhookConfig(hook) });
       if (!w.ok) throw new Error(`Evolution (webhook) ${w.status} : ${JSON.stringify(w.data).slice(0, 200)}`);
       // Réglages de discrétion : ne jamais marquer lu, ne pas forcer « en ligne »
-      await E.call(`/settings/set/${E.instance}`, "POST", { rejectCall: false, groupsIgnore: true, alwaysOnline: false, readMessages: false, readStatus: false, syncFullHistory: false }).catch(() => null);
+      await E.call(`/settings/set/${E.instance}`, "POST", { rejectCall: false, groupsIgnore: false, alwaysOnline: false, readMessages: false, readStatus: false, syncFullHistory: false }).catch(() => null);
       st = await state(E);
       if (st.state === "connecte") return res.status(200).json(st);
       const q = await E.call(`/instance/connect/${E.instance}`);

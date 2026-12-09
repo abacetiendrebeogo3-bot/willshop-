@@ -657,7 +657,7 @@ const I_MAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const I_SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></svg>';
 
 /* ---------- État ---------- */
-let sample = null, cred = null, myName = "", realRole = null, drivers = [], stock = [], moves = [], stockPanel = null, remises = [], journal = [];
+let sample = null, cred = null, myName = "", realRole = null, drivers = [], stock = [], moves = [], stockPanel = null, remises = [], journal = [], agentInfo = null;
 let orders = [], visits = [], team = [], tasks = [];
 let loaded = false, visitsLoaded = false, teamLoaded = false, lastSync = null;
 let role = "ceo";
@@ -846,6 +846,7 @@ function applyData(d) {
     if (d.moves) moves = d.moves;
     if (d.remises) remises = d.remises;
     if (d.journal) journal = d.journal;
+    if (d.agent !== undefined) agentInfo = d.agent;
     if (d.tasks) tasks = d.tasks;
     if (d.pub) { pubRows = d.pub.map(r => ({ date: parseDate(r[0]), montant: Number(String(r[2]).replace(/\D/g, "")) || 0 })).filter(r => r.date); pubLoaded = true; }
     loaded = true;
@@ -1507,6 +1508,17 @@ const who = o => esc(o.nom || o.lieu || "Client");
 const prodLine = o => esc(o.produit) + (o.qte > 1 ? " x" + o.qte : "") + " · " + (o.prix ? nF(o.prix) : "prix ?");
 
 /* --- Direction --- */
+/* --- Groupe WhatsApp « Agent WillShop » (09/12) : #cmd et #payé traités par le Sheet, résultat affiché ici --- */
+function agentScreens(since) {
+  if (!agentInfo) return [];
+  if (!agentInfo.branche) return realRole === "ceo" ? [{ text: "🤖 Le groupe Agent n'est pas encore branché.<br>Crée un groupe WhatsApp avec la commerciale, puis écris <b>#agent</b> dedans.", btn: "Suivant", g: "agt", tl: "pas branché" }] : [];
+  const rows = (agentInfo.rows || []).map(r => ({ at: new Date(r[0]), qui: r[1], msg: r[2], res: r[3] })).filter(r => r.at.getTime() >= since).reverse();
+  if (!rows.length) return [];
+  const ok = rows.filter(r => /^✅/.test(r.res)), ko = rows.filter(r => !/^✅/.test(r.res));
+  const S = [{ text: "🤖 Groupe Agent : " + nb(rows.length, "message") + " traité" + (rows.length > 1 ? "s" : "") + ".<br>" + ok.slice(0, 4).map(r => esc(r.res)).join("<br>") + (ok.length > 4 ? "<br>… et " + (ok.length - 4) + " autre(s)" : ""), btn: "Suivant", g: "agt", tl: "✅ " + ok.length + (ko.length ? " · ❌ " + ko.length : "") }];
+  ko.forEach(r => S.push({ key: "agt" + r.at.getTime(), text: "❌ « " + esc(r.msg.slice(0, 120)) + " »<br>" + esc(r.res.replace(/^❌\s*/, "")) + "<br><small>Envoyé par " + esc(r.qui) + ". Corrige et renvoie dans le groupe.</small>", btn: "Vu", act: "later:agt" + r.at.getTime(), g: "agt" }));
+  return S;
+}
 function ceoScreens() {
   const now = Date.now(), t0 = today(), y0 = new Date(t0.getTime() - DAY), h = new Date().getHours();
   const since = sSince && now - sSince < 14 * DAY ? sSince : t0.getTime() - DAY;
@@ -1533,6 +1545,7 @@ function ceoScreens() {
   orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).forEach(o => S.push({ key: "ia" + o.row,
     text: "🤖 L'IA a trouvé une commande dans WhatsApp :<br><b>" + who(o) + "</b><br>" + prodLine(o) + (o.lieu ? "<br>" + esc(o.lieu) : "") + "<br>C'est bon ?",
     btn: "✅ Oui, c'est bon", attr: `data-iaok="${o.row}"`, links: [`<button class="linkbtn s-link" data-iaedit="${o.row}">Corriger</button>`, `<button class="linkbtn s-link" data-iano="${o.row}">Pas une commande</button>`], g: "cmd" }));
+  S.push(...agentScreens(since));
   const liv = orders.filter(o => is(o, /^livr/i) && after(o.livreeLe)).length;
   const reste = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length;
   S.push({ text: (liv ? nb(liv, "livraison") + " faite" + (liv > 1 ? "s" : "") + " pendant ton absence." : "Aucune livraison faite pendant ton absence.") + "<br>" + (reste ? "Il reste " + nb(reste, "livraison") + " pour aujourd'hui." : "Plus rien à livrer aujourd'hui 👍"), btn: "Suivant", g: "liv", tl: reste ? "reste " + reste + " à livrer" : "tout est livré" });
@@ -1555,6 +1568,7 @@ function salesScreens() {
   const b = salesBuckets(), S = [], mins = new Date().getHours() * 60 + new Date().getMinutes();
   const items = SALES_STEPS.flatMap(s => b[s.k].map(x => ({ s, o: x.o, t: x.t })));
   S.push({ text: hello() + " " + firstName() + " 👋<br>" + (items.length ? nb(items.length, "client") + (items.length > 1 ? " t'attendent." : " t'attend.") : "Rien à faire pour le moment."), btn: items.length ? "Commencer" : "Suivant", hello: true });
+  S.push(...agentScreens(Date.now() - 12 * 3600000));
   const tk = myTasks(myName);
   CR_HOURS.filter(h => mins >= h * 60 && mins < (h + 2) * 60 && !tk.some(t => t.type === "cr" && Number(t.cle) === h))
     .forEach(h => S.push({ key: "cr" + h, text: "Il est " + h + " h passées.<br>Envoie le compte-rendu au groupe.", btn: "Envoyer au groupe", attr: `data-cr="${h}" data-sdo="cr${h}"`, later: true, g: "cr" }));
@@ -1597,7 +1611,7 @@ function simpleScreens() {
   return all.filter(x => !x.key || !sDone.has(x.key));
 }
 const GRP = { wa: ["💬", "WhatsApp", "#0B6E4F"], tun: ["🌐", "Tunnel", "#2E5B2A"], cmd: ["🛒", "Commandes", "#1F3A5F"], liv: ["🛵", "Livraisons", "#A4470B"],
-  cash: ["💰", "Argent", "#7A5A0C"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
+  cash: ["💰", "Argent", "#7A5A0C"], agt: ["🤖", "Groupe Agent", "#3B3B6B"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
   jour: ["🛵", "", "#A4470B"], call: ["📞", "", "#1F3A5F"], promesse: ["🤝", "", "#4A3B6B"], relance: ["🔁", "", "#0B6E4F"], veille: ["🌙", "", "#2D4A5A"],
   hot: ["🔥", "", "#B0301E"], problem: ["⚠️", "", "#8A1F1F"], assign: ["👤", "", "#5A4A1E"], fid: ["💝", "", "#800020"] };
 const grpOf = (k, r) => { const g = GRP[k] || ["•", k, "#800020"], st = SALES_STEPS.find(x => x.k === k); return [g[0], g[1] || (st ? st.t : k), g[2]]; };
@@ -3741,7 +3755,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 37; // même numéro que willshop-vN dans sw.js
+const APP_V = 38; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
