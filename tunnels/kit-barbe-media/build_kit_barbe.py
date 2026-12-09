@@ -268,3 +268,19 @@ for a, b in [
     rep(a, b)
 open(dst, "w", encoding="utf-8").write(s)
 print("étape 4 :", len(s), "caractères")
+
+# ===== Étape 5 (09/12, 20 h 35) : textes plus courts, bonus livraison gratuite =====
+s = open(dst, encoding="utf-8").read()
+for a, b in [
+    ('bot(["Voici ton résultat en 3 semaines 👇", { card: h }]', 'bot(["Résultat en 3 semaines 👇", { card: h }]'),
+    ('bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 2300);', 'zone(); }, 2300);'),
+    ('"Le livreur t’appelle 10 min avant d’arriver. Ton numéro 👇"', '"Écris ton numéro 👇"'),
+    ('"Super ! On va te contacter pour l’envoi. C’est quoi ton numéro WhatsApp ?"', '"Écris ton numéro WhatsApp 👇"'),
+    ('". La livraison est <b>offerte</b> à Ouaga, et tu paies à la livraison."',
+     '". 🎁 <b>Bonus : livraison gratuite aujourd’hui</b>, et tu paies à la livraison."'),
+    ('''(liv ? "+ " + fmt(liv) : "Offerte")''', '''(liv ? "+ " + fmt(liv) : "🎁 Gratuite")'''),
+    ('''? "✓ Tu paies à la livraison"''', '''? "🎁 <b>Bonus : livraison gratuite aujourd’hui</b><br>✓ Tu paies à la livraison"'''),
+]:
+    rep(a, b)
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 5 :", len(s), "caractères")

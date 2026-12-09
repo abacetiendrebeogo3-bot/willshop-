@@ -422,8 +422,8 @@ function bienfaits() {
 prog(28);
 S.pb = "";
 var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><div class="im"><img src="' + M + x[0] + '" alt="Barbe avant et après"><b class="av">Avant</b><b class="ap">Après</b></div><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.7 + i * 0.6).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
-bot(["Voici ton résultat en 3 semaines 👇", { card: h }], function () {
-setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 2300);
+bot(["Résultat en 3 semaines 👇", { card: h }], function () {
+setTimeout(function () { track("Offre vue"); prog(40); zone(); }, 2300);
 });
 }
 
@@ -442,7 +442,7 @@ send({ type: "visit", step: step, veut: (data && data.veut) || "", zone: S.zone 
 }
 function phoneStep() {
 prog(72);
-bot([S.zone === "ouaga" ? "Le livreur t’appelle 10 min avant d’arriver. Ton numéro 👇" : "Super ! On va te contacter pour l’envoi. C’est quoi ton numéro WhatsApp ?"], function () {
+bot([S.zone === "ouaga" ? "Écris ton numéro 👇" : "Écris ton numéro WhatsApp 👇"], function () {
 dock.className = "";
 dock.innerHTML = '<div class="form"><input class="fld" id="ftel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ton numéro (ex : 70 12 34 56)" aria-label="Ton numéro WhatsApp"><button class="cta" id="telok" onclick="telOk()">Continuer</button><div class="note" style="text-align:center">🔒 Seulement pour la livraison. Pas de pub.</div></div>';
 var t = document.getElementById("ftel");
@@ -519,7 +519,7 @@ function offre() {
 prog(80);
 var ouaga = S.zone === "ouaga";
 var msg = ouaga
-? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". La livraison est <b>offerte</b> à Ouaga, et tu paies à la livraison."
+? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". 🎁 <b>Bonus : livraison gratuite aujourd’hui</b>, et tu paies à la livraison."
 : "Pas de souci, on t’expédie ton kit à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". L’expédition coûte <b>1 000 F</b>, et le paiement se fait <b>avant l’envoi</b> par Mobile Money.";
 px("OffreVue", { zone: S.zone }, true);
 track("Offre vue");
@@ -528,7 +528,7 @@ dock.className = "";
 dock.innerHTML = '<div class="form">' +
 '<div class="qty"><div class="qbtn sel" onclick="setQty(1)"><b>1 Kit Barbe</b><em>6 500 F</em><small><s>9 000 F</s> · 3 produits</small></div><div class="qbtn" onclick="setQty(2)"><b>2 Kits 🎁</b><em>12 000 F</em><small>Pour toi + un ami</small></div></div>' +
 '<div class="note">' + (ouaga
-? "✓ Tu paies à la livraison"
+? "🎁 <b>Bonus : livraison gratuite aujourd’hui</b><br>✓ Tu paies à la livraison"
 : "Paiement avant l’envoi par Mobile Money<br>On t’envoie le numéro sur WhatsApp") + '</div>' +
 '<div class="recu" id="recu">' + recu() + '</div>' +
 '<button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt">Commander · ' + fmt(total()) + '</span></button>' +
@@ -542,7 +542,7 @@ function setQty(n) { S.qty = n; document.querySelectorAll('#drb .qty .qbtn').for
 function recu() {
 var liv = total() - prodPrix();
 return '<div><span>' + kits() + ' · 3 produits</span><span>' + fmt(prodPrix()) + '</span></div>' +
-'<div><span>' + (S.zone === "ouaga" ? "Livraison à " : "Expédition à ") + esc(S.lieu) + '</span><span>' + (liv ? "+ " + fmt(liv) : "Offerte") + '</span></div>' +
+'<div><span>' + (S.zone === "ouaga" ? "Livraison à " : "Expédition à ") + esc(S.lieu) + '</span><span>' + (liv ? "+ " + fmt(liv) : "🎁 Gratuite") + '</span></div>' +
 '<div class="tot"><span>Total à payer</span><span>' + fmt(total()) + '</span></div>';
 }
 function waOrder() {
