@@ -136,3 +136,89 @@ for name in ("temos(", "prix()", "probleme(", "zoomImg(", "visCard(", "CARD", "P
 open(dst, "w", encoding="utf-8").write(s)
 left = re.findall(r"Green Mask|sticks?|3 500|green-mask/(?!logo)", s)
 print("après nettoyage :", len(s), "caractères · restes :", len(left))
+
+# ===== Étape 2 (09/12 soir) : chute des 3 produits, résultat en bulles, choix du jour =====
+s = open(dst, encoding="utf-8").read()
+
+rep("#drb .qty{display:flex;gap:8px}\n",
+    "#drb .qty{display:flex;gap:8px}\n"
+    "#drb .kbh{animation:heroIn .4s cubic-bezier(.2,.8,.2,1) both,kshk .22s ease .66s,kshk .22s ease 1.21s,kshk .22s ease 1.76s}\n"
+    "#drb .kbh .drop{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:182px}\n"
+    "#drb .kbh .pd{display:flex;flex-direction:column;align-items:center;opacity:0;animation:kdrop .62s forwards}\n"
+    "#drb .kbh .pd img{display:block;width:auto;border-radius:8px;box-shadow:0 8px 16px rgba(0,0,0,.25)}\n"
+    "#drb .kbh .p1 img{height:142px}#drb .kbh .p2 img{height:122px}#drb .kbh .p3 img{height:94px}\n"
+    "#drb .kbh .pd span{margin-top:7px;font:800 13px 'DM Sans',sans-serif;color:#fff;background:#13221A;border-radius:8px;padding:3px 9px;transform:scale(0);animation:kbam .4s cubic-bezier(.2,1.9,.4,1) forwards}\n"
+    "#drb .kbh .p1{animation-delay:.15s}#drb .kbh .p1 span{animation-delay:.62s}\n"
+    "#drb .kbh .p2{animation-delay:.7s}#drb .kbh .p2 span{animation-delay:1.17s}\n"
+    "#drb .kbh .p3{animation-delay:1.25s}#drb .kbh .p3 span{animation-delay:1.72s}\n"
+    "#drb .kbh .hpr{animation-delay:2.05s}#drb .kbh .ln{animation-delay:2.5s}\n"
+    "@keyframes kdrop{0%{opacity:1;transform:translateY(-330px);animation-timing-function:cubic-bezier(.55,0,1,.45)}"
+    "72%{opacity:1;transform:translateY(0) scaleY(.92);animation-timing-function:ease-out}"
+    "86%{opacity:1;transform:translateY(-14px)}100%{opacity:1;transform:none}}\n"
+    "@media (max-height:640px){#drb .kbh .drop{height:150px}#drb .kbh .p1 img{height:116px}#drb .kbh .p2 img{height:100px}#drb .kbh .p3 img{height:78px}#drb .kbh .hpr b{font-size:40px}}\n"
+    "@keyframes kbam{0%{transform:scale(0) rotate(-8deg)}100%{transform:scale(1) rotate(0)}}\n"
+    "@keyframes kshk{0%,100%{transform:none}30%{transform:translateY(4px)}60%{transform:translateY(-2px)}}\n"
+    "#drb .bub.res{display:flex;align-items:center;gap:10px;font-size:16px;animation:resIn .45s cubic-bezier(.2,1.5,.4,1) both}\n"
+    "#drb .bub.res i{font-style:normal;font-size:26px;flex:none}\n"
+    "#drb .bub.resimg{width:78%;max-width:78%;padding:0;overflow:hidden;display:block}\n"
+    "#drb .bub.resimg img{display:block;width:100%;height:auto}#drb .bub.resimg div{padding:9px 12px;font-size:16px}\n"
+    "@keyframes resIn{0%{opacity:0;transform:translateX(-30px) scale(.9)}100%{opacity:1;transform:none}}\n")
+
+# Accueil : les 3 produits tombent un par un, puis « Le tout à 6 500 F », puis « Tu es intéressé ? »
+rep('''var q = ["Tu", "veux", "une", "barbe", "pleine", "?"].map(function (w, i) { return '<span style="animation-delay:' + (1.4 + i * 0.12)''',
+    '''var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.7 + i * 0.12)''')
+rep('''<div class="hero"><div class="aft"><div class="hst"><img class="h1 kit" src="' + ST + '" alt="Kit Barbe : huile, shampoing et baume"><div class="sh"></div></div><div class="hpr"><small>Le kit complet · 3 produits</small>''',
+    '''<div class="hero kbh"><div class="aft"><div class="drop">'''
+    '''<div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div>'''
+    '''<div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div>'''
+    '''<div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div>'''
+    '''</div><div class="hpr"><small>Le tout à</small>''')
+rep('var INTRO_ASK = null;', 'var M = "' + M + '";\nvar INTRO_ASK = null;')
+rep("setTimeout(INTRO_ASK, 250);", "setTimeout(INTRO_ASK, 3100);")
+
+# Après « Oui » : « Voici ton résultat en 3 semaines » + une bulle par résultat
+old_b = s[s.index("var BIENS = "):s.index("function bienfaits()")]
+rep(old_b, '/* Résultats : mettre le nom de l’image envoyée par Wilfried (dans media/kit-barbe/) à la place de "" */\n'
+    'var RES = [["", "🧔🏾", "Ta barbe <b>pousse</b>"], ["", "🎯", "Les <b>trous</b> se remplissent"], '
+    '["", "✨", "Barbe <b>douce et brillante</b>"], ["", "😍", "Tu es <b>beau et séduisant</b>"]];\n')
+rep('''var h = '<div class="ben kb">' + BIENS.map(function (x, i) { var d = (0.3 + i * 0.55).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><i>' + x[0] + '</i><span>' + x[1] + '</span><em style="animation-delay:' + (0.3 + i * 0.55 + 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+bot(["Super ! 💪🏾 Avec le Kit Barbe, en 3 semaines 👇", { card: h }], function () {
+setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 2600);
+});''',
+    '''var cards = RES.map(function (x) {
+return { card: x[0]
+? '<div class="bub resimg res"><img src="' + M + x[0] + '" alt=""><div>' + x[1] + " " + x[2] + '</div></div>'
+: '<div class="bub res"><i>' + x[1] + '</i><span>' + x[2] + '</span></div>' };
+});
+bot(["Voici ton résultat en 3 semaines 👇"].concat(cards), function () {
+setTimeout(function () { track("Offre vue"); prog(40); bot(["Shampoing + huile + baume : tu appliques chaque jour, c’est tout 👌"], zone); }, 700);
+});''')
+
+# Jour : le client choisit le jour (aujourd'hui, demain ou un autre jour), sans heure imposée
+old_j = s[s.index("function jour() {"):s.index("function autreJour() {")]
+rep(old_j, '''function jour() {
+prog(62);
+var ouaga = S.zone === "ouaga";
+var C = [];
+if (new Date().getUTCHours() < 18) C.push("Aujourd’hui"); /* heure de Ouaga */
+C.push("Demain", "Un autre jour");
+bot([ouaga ? "On te livre quel jour ?" : "On t’expédie ton kit quel jour ?"], function () {
+ask(C, function (a) {
+if (a === "Un autre jour") return autreJour();
+S.day = a; track("Jour"); phoneStep();
+}, "");
+});
+}
+''')
+old_a = s[s.index("function autreJour() {"):]
+old_a = old_a[:old_a.index("\n}\n") + 3]
+rep(old_a, '''function autreJour() {
+var N = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"], d = new Date(), L = [];
+for (var i = 2; i <= 7; i++) { var x = new Date(d.getTime() + i * 86400000); L.push(N[x.getUTCDay()] + " " + ("0" + x.getUTCDate()).slice(-2) + "/" + ("0" + (x.getUTCMonth() + 1)).slice(-2)); }
+bot(["Pas de souci ! Choisis ton jour 👇"], function () {
+ask(L, function (j) { S.day = j; track("Jour"); phoneStep(); }, "days");
+});
+}
+''')
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 2 :", len(s), "caractères")
