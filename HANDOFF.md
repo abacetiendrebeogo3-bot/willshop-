@@ -120,7 +120,7 @@
 - **Fidélisation** : clients livrés relancés à J+3, J+10, J+25 et J+45 après la livraison (`FID_STEPS`, `T_FID`, `fidStep()`), jetons `F+3`… dans la colonne K. Bulle « Fidélisation ». Le tag « Ne pas relancer » les bloque.
 - **Tags clients** : enregistrés au début de la colonne J (Note) sous la forme `[Tags: VIP, Fidèle]` ; `tagsOf()` les lit, `noteText()` donne la note sans les tags.
 
-### Groupe WhatsApp « Agent WillShop » (09/12/2026, v38) — piloter la Sheet depuis WhatsApp
+### Agent WhatsApp : groupe « Agent WillShop » (v38) puis « Message à moi-même » (v39) — piloter la Sheet depuis WhatsApp
 - **But** : envoyer une commande ou un paiement dans un groupe WhatsApp dédié, sans ouvrir l'app.
 - **Groupe** : Wilfried + la commerciale + le numéro branché (c'est celui de la commerciale). On le branche en écrivant `#agent` dedans (membre de l'équipe ; si un groupe est déjà branché, seule la Direction peut changer). L'ID du groupe est gardé dans la propriété de script `AGENT_GROUP`.
 - **Commandes** (texte seulement, l'ordre des morceaux est libre) :
@@ -129,7 +129,8 @@
 - **Sécurité** : seuls les messages du groupe branché sont lus (tous les autres groupes sont ignorés, rien n'est enregistré). L'expéditeur doit avoir son numéro dans l'onglet Équipe (les 8 derniers chiffres comparés) ; les livreurs sont refusés. Un message envoyé par le numéro branché lui-même compte comme la commerciale.
 - **Confirmation** : **rien n'est envoyé dans le groupe** (numéro de la commerciale en lecture seule). Le résultat ✅/❌ va dans l'onglet « Agent » du Sheet et dans la tuile 🤖 « Groupe Agent » (Direction : depuis la dernière visite ; commerciale : 12 dernières heures ; un écran par erreur).
 - **Technique** : `Code.gs` → `agentMsg_`, `agentCmd_`, `agentPaye_` (appelés par le webhook Evolution, réutilisent `api("addOrder"/"update")` avec une identité interne `AGENT_CRED_`) ; `data` renvoie `agent`. `api/whatsapp.js` : `groupsIgnore: false` (sinon Evolution ne transmet pas les groupes) — à appliquer en appuyant sur « Connecter » dans l'onglet WhatsApp. App : `agentScreens()`.
-- **Pas encore** : audios, `#stock`, réponse dans le groupe (il faudrait un 2e numéro dédié à l'agent).
+- **09/12 (v39) — « Message à moi-même » = l'agent.** Le numéro branché est celui de Wilfried (pas de commerciale pour l'instant). Tout message `#…` qu'il s'écrit à lui-même (chat « Message à moi-même ») est traité, sans groupe. Commandes en plus : `#jour` (reçues, livrées, encaissé, liste à confirmer / à livrer avec numéro), `#stock`, `#aide`. **L'agent répond dans ce chat** (accord de Wilfried le 09/12) : `agentReply_` (Code.gs, UrlFetchApp) → `api/agent.js` (Vercel) qui vérifie la clé du webhook (`agentOk`) puis envoie via Evolution `sendText` **uniquement au numéro branché lui-même** (le destinataire n'est jamais lu dans la requête). Le numéro branché est lu dans `body.sender` du webhook ; l'expéditeur = membre de l'Équipe avec ce numéro, sinon la Direction. Les messages du chat avec soi-même ne vont pas dans le superviseur.
+- **Pas encore** : audios, `#stock Green Mask +20` (ajuster), détection 24 h/24 des commandes dans les discussions clients (pour une future commerciale) avec résumé envoyé sur le numéro de Wilfried, jamais depuis celui de la commerciale (il faudra alors brancher 2 numéros).
 
 ## 6 bis. Écran « Campagne » (Direction, 29/10)
 - **25/11/2026** : l'onglet Campagne suit maintenant le plan Green Mask (`CAMP` : départ 25/11, 3 jours de pub directe à 8 000 F pour 10 ventes/jour, puis tunnel ; achat 917 F les 2 sticks ; livraison déduite seulement si le client l'a payée ; objectif étape 1 = 50 000 F). Anciennes commandes archivées dans l'onglet « Commandes archive 25-11 », onglet Commandes vidé.

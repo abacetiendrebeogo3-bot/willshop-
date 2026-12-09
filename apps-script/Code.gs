@@ -172,11 +172,13 @@ function waWebhook_(e) {
   if (ev && ev !== "messages.upsert" && ev !== "send.message") return { ok: true, ignored: ev };
   var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
   var rows = [], cache = CacheService.getScriptCache();
+  var owner = last8_(String(body.sender || "").split("@")[0].split(":")[0]); // numéro branché
   list.forEach(function (d) {
     if (!d || !d.key) return;
     var jid = String(d.key.remoteJid || "");
-    if (/@g\.us$/.test(jid)) { agentMsg_(d, jid); return; } // groupes : seul le groupe Agent est lu
+    if (/@g\.us$/.test(jid)) { agentMsg_(d, jid, owner); return; } // groupes : seul le groupe Agent est lu
     if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
+    if (owner && d.key.fromMe && last8_(jid.split("@")[0].split(":")[0]) === owner) { agentMsg_(d, "moi", owner); return; } // « Message à moi-même » = agent
     if (!/@s\.whatsapp\.net$/.test(jid)) return; // groupes, statuts, chaînes : ignorés
     var tel = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
     if (tel.length < 8) return;
@@ -212,25 +214,28 @@ function agentData_() {
 }
 function noAcc_(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
 function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
-function agentWho_(d) {
+function agentWho_(d, owner) {
   var t = team_().filter(function (m) { return m.actif; });
-  if (d.key.fromMe) return t.filter(function (m) { return roleOf_(m.role) === "sales"; })[0] || null; // numéro branché = commerciale
+  if (d.key.fromMe) { // numéro branché : le membre de l'équipe qui a ce numéro, sinon la Direction
+    return (owner && t.filter(function (m) { return last8_(m.tel) === owner; })[0]) || t.filter(function (m) { return roleOf_(m.role) === "ceo"; })[0] || null;
+  }
   var c = [d.key.participantAlt, d.key.participantPn, d.participantPn, d.key.participant, d.participant].map(String)
     .filter(function (x) { return /@s\.whatsapp\.net$/.test(x); })[0] || "";
   var tel = last8_(c.split("@")[0].split(":")[0]);
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-function agentMsg_(d, gjid) {
+function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message); if (!x || x.k !== "texte") return;
-  var txt = String(x.t || "").trim(), low = noAcc_(txt);
-  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent)\b/); if (!m) return;
+  var txt = String(x.t || "").trim(), low = noAcc_(txt), self = gjid === "moi";
+  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide)\b/); if (!m) return;
   var pr = PropertiesService.getScriptProperties(), g = pr.getProperty("AGENT_GROUP") || "";
-  if (m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
+  if (!self && m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
+  if (self && m[1] === "agent") return;
   var id = String(d.key.id || ""), cache = CacheService.getScriptCache();
   if (id && cache.get("ag_" + id)) return;
   if (id) cache.put("ag_" + id, "1", 21600);
-  var me = agentWho_(d), res = "", ligne = "";
+  var me = agentWho_(d, owner), res = "", ligne = "", info = "";
   try {
     if (!me) throw new Error("Numéro pas dans l'équipe. Ajoute son téléphone dans l'onglet Équipe.");
     if (roleOf_(me.role) === "driver") throw new Error("Réservé à la direction et à la commerciale.");
@@ -240,15 +245,57 @@ function agentMsg_(d, gjid) {
     } else {
       AGENT_CRED_ = {}; AGENT_ME_ = me;
       var body = txt.replace(/^#\s*\S+\s*/, "");
-      var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body);
-      res = r.res; ligne = r.row || "";
+      if (m[1] === "jour") { res = "✅ Point du jour envoyé"; info = agentJour_(); }
+      else if (m[1] === "stock") { res = "✅ Stock envoyé"; info = agentStock_(); }
+      else if (m[1] === "aide") { res = "✅ Aide envoyée"; info = AGENT_AIDE_; }
+      else { var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body); res = r.res; ligne = r.row || ""; }
     }
   } catch (err) { res = "❌ " + String(err && err.message || err); }
   finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
+  if (self) agentReply_(info || res); // réponse dans « Message à moi-même » seulement (jamais aux clients)
 }
+var AGENT_AIDE_ = "🤖 Agent WillShop\n\n#jour : les commandes du jour\n#stock : le stock\n#cmd Awa, 70 12 34 56, Kit Minceur, Tanghin, 7500 : nouvelle commande\n#payé Awa 7500 (ou #payé 70123456 om) : livrée et encaissée";
+// Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
+function agentReply_(text) {
+  try {
+    UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ k: waKey_(), text: String(text).slice(0, 3500) }) });
+  } catch (e) {}
+}
+function fmtF_(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
+function isToday_(v) {
+  var d = new Date(), a = Utilities.formatDate(d, "GMT", "dd/MM/yyyy"), b = Utilities.formatDate(d, "GMT", "yyyy-MM-dd");
+  v = String(v || ""); return v.indexOf(a) >= 0 || v.indexOf(b) >= 0;
+}
+function agentJour_() {
+  var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow();
+  var all = n < 2 ? [] : cm.getRange(Math.max(2, n - 1500), 1, Math.min(1501, n - 1), 26).getDisplayValues();
+  var cli = function (r) { return r[25] || ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || "Client"); };
+  var pr = function (r) { return Number(String(r[3]).replace(/\D/g, "")) || 0; };
+  var recues = all.filter(function (r) { return isToday_(r[0]) && !/^(prospect|annul)/i.test(r[8]); });
+  var nouv = all.filter(function (r) { return /^nouv/i.test(r[8]); });
+  var aLivrer = all.filter(function (r) { return /^(confirm|en livr|reprog)/i.test(r[8]); });
+  var livrees = all.filter(function (r) { return /^livr/i.test(r[8]) && isToday_(r[16]); });
+  var cash = all.filter(function (r) { return isToday_(r[18]) && !/^annul/i.test(r[8]); }).reduce(function (s, r) { return s + pr(r); }, 0);
+  var line = function (r) { return "• " + cli(r) + " · " + r[1] + (r[5] ? " · " + r[5] : "") + " · " + fmtF_(pr(r)) + (r[6] ? " · " + String(r[6]).replace(/^'/, "") : ""); };
+  var t = ["📅 Point du " + Utilities.formatDate(new Date(), "GMT", "dd/MM HH:mm"), "",
+    "🛒 Reçues aujourd'hui : " + recues.length, "✅ Livrées aujourd'hui : " + livrees.length, "💰 Encaissé aujourd'hui : " + fmtF_(cash)];
+  if (nouv.length) { t.push("", "📞 À confirmer (" + nouv.length + ") :"); nouv.slice(-10).forEach(function (r) { t.push(line(r)); }); }
+  if (aLivrer.length) { t.push("", "🛵 À livrer (" + aLivrer.length + ") :"); aLivrer.slice(-15).forEach(function (r) { t.push(line(r) + (r[14] ? " · " + r[14] : "")); }); }
+  if (!nouv.length && !aLivrer.length) t.push("", "Rien en attente 👍");
+  return t.join("\n");
+}
+function agentStock_() {
+  var st = stockRows_();
+  if (!st.length) return "📦 Le stock est vide.";
+  return ["📦 Stock"].concat(st.map(function (x) { return (x.stock <= 0 ? "❌ " : x.stock <= x.seuil ? "⚠️ " : "• ") + x.produit + " : " + x.stock; })).join("\n");
+}
+// À lancer une fois dans l'éditeur pour autoriser l'envoi vers Vercel (UrlFetchApp)
+function autoriser() { UrlFetchApp.fetch("https://willshop-app.vercel.app/manifest.webmanifest", { muteHttpExceptions: true }); }
+
 // #cmd Awa, 70 12 34 56, Kit Minceur, Tanghin, 7500 (demain) — l'ordre des morceaux est libre
 function agentCmd_(body) {
   body = String(body).replace(/\+?226[\s.]*(?=\d{8}\b)/g, " ");
@@ -344,6 +391,7 @@ function pubRows_() {
 
 function api(action, cred, p) {
   if (action === "names") return names();
+  if (action === "agentOk") return { ok: !!p && String(p.k || "") === waKey_() }; // pour api/agent.js
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
 

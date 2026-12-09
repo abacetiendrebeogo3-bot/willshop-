@@ -1511,11 +1511,10 @@ const prodLine = o => esc(o.produit) + (o.qte > 1 ? " x" + o.qte : "") + " · " 
 /* --- Groupe WhatsApp « Agent WillShop » (09/12) : #cmd et #payé traités par le Sheet, résultat affiché ici --- */
 function agentScreens(since) {
   if (!agentInfo) return [];
-  if (!agentInfo.branche) return realRole === "ceo" ? [{ text: "🤖 Le groupe Agent n'est pas encore branché.<br>Crée un groupe WhatsApp avec la commerciale, puis écris <b>#agent</b> dedans.", btn: "Suivant", g: "agt", tl: "pas branché" }] : [];
   const rows = (agentInfo.rows || []).map(r => ({ at: new Date(r[0]), qui: r[1], msg: r[2], res: r[3] })).filter(r => r.at.getTime() >= since).reverse();
   if (!rows.length) return [];
   const ok = rows.filter(r => /^✅/.test(r.res)), ko = rows.filter(r => !/^✅/.test(r.res));
-  const S = [{ text: "🤖 Groupe Agent : " + nb(rows.length, "message") + " traité" + (rows.length > 1 ? "s" : "") + ".<br>" + ok.slice(0, 4).map(r => esc(r.res)).join("<br>") + (ok.length > 4 ? "<br>… et " + (ok.length - 4) + " autre(s)" : ""), btn: "Suivant", g: "agt", tl: "✅ " + ok.length + (ko.length ? " · ❌ " + ko.length : "") }];
+  const S = [{ text: "🤖 Agent WhatsApp : " + nb(rows.length, "message") + " traité" + (rows.length > 1 ? "s" : "") + ".<br>" + ok.slice(0, 4).map(r => esc(r.res)).join("<br>") + (ok.length > 4 ? "<br>… et " + (ok.length - 4) + " autre(s)" : ""), btn: "Suivant", g: "agt", tl: "✅ " + ok.length + (ko.length ? " · ❌ " + ko.length : "") }];
   ko.forEach(r => S.push({ key: "agt" + r.at.getTime(), text: "❌ « " + esc(r.msg.slice(0, 120)) + " »<br>" + esc(r.res.replace(/^❌\s*/, "")) + "<br><small>Envoyé par " + esc(r.qui) + ". Corrige et renvoie dans le groupe.</small>", btn: "Vu", act: "later:agt" + r.at.getTime(), g: "agt" }));
   return S;
 }
@@ -1611,7 +1610,7 @@ function simpleScreens() {
   return all.filter(x => !x.key || !sDone.has(x.key));
 }
 const GRP = { wa: ["💬", "WhatsApp", "#0B6E4F"], tun: ["🌐", "Tunnel", "#2E5B2A"], cmd: ["🛒", "Commandes", "#1F3A5F"], liv: ["🛵", "Livraisons", "#A4470B"],
-  cash: ["💰", "Argent", "#7A5A0C"], agt: ["🤖", "Groupe Agent", "#3B3B6B"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
+  cash: ["💰", "Argent", "#7A5A0C"], agt: ["🤖", "Agent WhatsApp", "#3B3B6B"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
   jour: ["🛵", "", "#A4470B"], call: ["📞", "", "#1F3A5F"], promesse: ["🤝", "", "#4A3B6B"], relance: ["🔁", "", "#0B6E4F"], veille: ["🌙", "", "#2D4A5A"],
   hot: ["🔥", "", "#B0301E"], problem: ["⚠️", "", "#8A1F1F"], assign: ["👤", "", "#5A4A1E"], fid: ["💝", "", "#800020"] };
 const grpOf = (k, r) => { const g = GRP[k] || ["•", k, "#800020"], st = SALES_STEPS.find(x => x.k === k); return [g[0], g[1] || (st ? st.t : k), g[2]]; };
@@ -3755,7 +3754,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 38; // même numéro que willshop-vN dans sw.js
+const APP_V = 39; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
