@@ -225,7 +225,7 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?)\b/;
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler)\b/;
 // Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
 function agentRun_(kw, txt) {
   var body = String(txt).replace(/^#\s*\S+\s*/, "");
@@ -233,6 +233,7 @@ function agentRun_(kw, txt) {
   if (kw === "stock") return { res: "✅ Stock envoyé", info: agentStock_() };
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
   if (/^relance/.test(kw)) return { res: "✅ Relances envoyées", info: agentRelance_() };
+  if (kw === "modif" || /^annul/.test(kw)) { var mo = agentModif_(/^annul/.test(kw) ? body + " annulée" : body); return { res: mo.res, info: mo.msg, row: mo.row }; }
   var r = kw === "cmd" || kw === "commande" ? agentCmd_(body) : agentPaye_(body);
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
 }
@@ -334,7 +335,7 @@ function agentChat_(txt) {
   if (!out.info) out.info = "🤔 Je n'ai pas compris. Écris #aide pour voir les raccourcis.";
   return out;
 }
-var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)";
+var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)\n✏️ #modif ligne 30 annulée / reportée demain / prix 6500 / lieu Tanghin";
 // Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
 function agentReply_(text) {
   try {
@@ -653,6 +654,32 @@ function agentCmd_(body) {
     msg: "✅ Commande ajoutée\n👤 " + nom + "\n📦 " + (qte > 1 ? qte + " × " : "") + best.produit + " · " + fmtF_(prix) + "\n🛵 " + (lieu ? lieu + " · " : "") + jour.toLowerCase() };
 }
 // #payé Awa 7500 · #payé 70123456 om · #payé ligne 45 — marque livrée et encaissée
+// #modif ligne 30 annulée | reportée demain | prix 6500 | lieu Tanghin | livrée om | payée | confirmée | injoignable | en livraison | note …
+function agentModif_(body) {
+  var low = noAcc_(body), ml = low.match(/\bl(?:igne)?\s*(\d+)\b/);
+  if (!ml) throw new Error("🔢 Dis-moi la ligne de la commande (ex : ligne 30).");
+  var row = Number(ml[1]), cm = ss_().getSheetByName("Commandes");
+  if (!(row >= 2 && row <= cm.getLastRow())) throw new Error("🔍 Ligne " + row + " introuvable.");
+  var b = cm.getRange(row, 1, 1, 26).getDisplayValues()[0], nm = cli_(b) || "Client", rest = String(body).replace(/\bl(?:igne)?\s*\d+\b/i, " ");
+  var lr = noAcc_(rest), mode = /\b(om|orange)\b/.test(lr) ? "Orange Money" : /\bmoov\b/.test(lr) ? "Moov Money" : "Espèces";
+  var patch = {}, dit = [], m;
+  if (/\bannul/.test(lr)) { patch.statut = "Annulée"; dit.push("❌ Annulée"); }
+  else if (/\blivr[ee]e?s?\b|\blivre\b/.test(lr) && !/en livraison/.test(lr)) { patch.statut = "Livrée"; if (!b[18]) patch.paye = mode; dit.push("✅ Livrée" + (patch.paye ? " et payée (" + mode + ")" : "")); }
+  else if (/\bpaye/.test(lr)) { patch.paye = mode; dit.push("💰 Payée (" + mode + ")"); }
+  else if (/en livraison/.test(lr)) { patch.statut = "En livraison"; dit.push("🛵 En livraison"); }
+  else if (/\bconfirm/.test(lr)) { patch.statut = "Confirmée"; dit.push("✅ Confirmée"); }
+  else if (/injoign/.test(lr)) { patch.statut = "Injoignable"; dit.push("📵 Injoignable"); }
+  if ((m = rest.match(/\b(?:report[ée]e?s?|reprogramm[ée]e?s?|jour)\s*(?:a|à|au|pour)?\s*(.{0,30})/i))) {
+    var j = m[1].replace(/[,;.].*$/, "").replace(/\s*\b(prix|lieu|adresse|quartier|note|livr|pay).*$/i, "").trim() || "Demain"; patch.jour = /^demain/i.test(j) ? "Demain" : j.slice(0, 30); patch.statut = patch.statut || "Reprogrammée"; dit.push("📅 Reportée : " + patch.jour);
+  }
+  if ((m = rest.match(/\bprix\s*(?:a|à|de)?\s*(\d[\d .]{2,})/i))) { patch.prix = Number(m[1].replace(/\D/g, "")); dit.push("💰 Prix : " + fmtF_(patch.prix)); }
+  if ((m = rest.match(/\b(?:lieu|adresse|quartier)\s*:?\s*([^,;\n]{2,60})/i))) { patch.lieu = m[1].trim(); dit.push("📍 Lieu : " + patch.lieu); }
+  if ((m = rest.match(/\bnote\s*:?\s*(.{2,200})/i))) { patch.note = (b[9] ? b[9] + " · " : "") + m[1].trim(); dit.push("📝 Note ajoutée"); }
+  if (!dit.length) throw new Error("🤔 Je n'ai pas compris quoi changer. Ex : ligne 30 annulée / reportée demain / prix 6500.");
+  api("update", AGENT_CRED_, { row: row, patch: patch });
+  if (patch.statut === "Livrée" && !cm.getRange(row, 17).getDisplayValue()) cm.getRange(row, 17).setValue(stamp_());
+  return { row: row, res: dit.join(" · ") + " : " + nm + " (ligne " + row + ")", msg: dit.join("\n") + "\n👤 " + nm + " · " + b[1] + " · " + fmtF_(prix_(b)) };
+}
 function agentPaye_(body) {
   body = String(body).replace(/\+?226[\s.]*(?=\d{8}\b)/g, " ");
   var low = noAcc_(body), mode = /\b(om|orange)\b/.test(low) ? "Orange Money" : /\bmoov\b/.test(low) ? "Moov Money" : "Espèces";
