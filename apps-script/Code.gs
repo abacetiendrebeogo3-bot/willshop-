@@ -273,7 +273,7 @@ function agentMsg_(d, gjid, owner) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
-  if (self) agentReply_((vocal ? "🎤 _« " + txt.slice(0, 200) + (txt.length > 200 ? "…" : "") + " »_\n\n" : "") + (info || res)); // réponse dans « Message à moi-même » seulement
+  if (self) agentReply_(info || res); // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 function agentEcoute_(key) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
