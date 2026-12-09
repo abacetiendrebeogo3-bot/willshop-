@@ -1511,7 +1511,7 @@ const prodLine = o => esc(o.produit) + (o.qte > 1 ? " x" + o.qte : "") + " · " 
 /* --- Groupe WhatsApp « Agent WillShop » (09/12) : #cmd et #payé traités par le Sheet, résultat affiché ici --- */
 function agentScreens(since) {
   if (!agentInfo) return [];
-  const rows = (agentInfo.rows || []).map(r => ({ at: new Date(r[0]), qui: r[1], msg: r[2], res: r[3] })).filter(r => r.at.getTime() >= since).reverse();
+  const rows = (agentInfo.rows || []).map(r => ({ at: new Date(r[0]), qui: r[1], msg: r[2], res: r[3] })).filter(r => r.at.getTime() >= since && !/^💬/.test(r.res)).reverse(); // 💬 = simple discussion avec l'IA
   if (!rows.length) return [];
   const ok = rows.filter(r => /^✅/.test(r.res)), ko = rows.filter(r => !/^✅/.test(r.res));
   const S = [{ text: "🤖 Agent WhatsApp : " + nb(rows.length, "message") + " traité" + (rows.length > 1 ? "s" : "") + ".<br>" + ok.slice(0, 4).map(r => esc(r.res)).join("<br>") + (ok.length > 4 ? "<br>… et " + (ok.length - 4) + " autre(s)" : ""), btn: "Suivant", g: "agt", tl: "✅ " + ok.length + (ko.length ? " · ❌ " + ko.length : "") }];
@@ -3754,7 +3754,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 39; // même numéro que willshop-vN dans sw.js
+const APP_V = 40; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

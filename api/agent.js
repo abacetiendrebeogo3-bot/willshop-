@@ -5,14 +5,43 @@
 // Clés dans Vercel : EVOLUTION_API_URL, EVOLUTION_API_KEY (et WA_INSTANCE, facultatif).
 const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec";
 
+// Mode discussion : l'IA lit le contexte (envoyé par le Sheet) et répond court. Elle peut choisir UNE commande #,
+// que le Sheet exécute ensuite avec ses propres vérifications. Elle ne peut rien envoyer aux clients.
+const MODEL = process.env.ANTHROPIC_MODEL_QUICK || process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
+const TOOL = { name: "executer", description: "Exécute UNE commande de l'agent WillShop. Syntaxes : `#cmd Nom, 70123456, Produit, Lieu, Prix[, demain]` (nouvelle commande, numéro à 8 chiffres obligatoire) ; `#payé ligne N [om|moov]` (commande livrée et payée, espèces par défaut ; ajoute le montant s'il est différent) ; `#relance` (liste des clients à relancer avec liens) ; `#jour` ; `#stock`.",
+  input_schema: { type: "object", properties: { commande: { type: "string", description: "La commande exacte, qui commence par #" } }, required: ["commande"] } };
+async function think(ask, context) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { reply: "🔑 L'IA n'est pas activée (clé Anthropic manquante dans Vercel)." };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 600, output_config: { effort: "low" },
+      system: "Tu es l'agent WhatsApp de WillShop (boutique à Ouagadougou, paiement à la livraison). Tu parles à Wilfried, le patron, dans son WhatsApp. " +
+        "Réponds en français très simple, comme à Ouaga : 1 à 4 lignes courtes, avec des emojis clairs (✅ 🛒 🛵 💰 📦 📞 ⚠️). Montants en F. Pas d'introduction, pas de formule de politesse. Mise en forme WhatsApp : *gras* seulement, pas de titres ni de tableaux. " +
+        "Utilise seulement les données ci-dessous. Si une info manque, dis-le en une phrase. " +
+        "S'il demande d'enregistrer une commande, un paiement, une relance, le point ou le stock, appelle l'outil executer avec UNE commande. Pour un paiement, désigne la commande par « ligne N » (colonne L). S'il y a un doute (deux clients possibles, numéro manquant), ne fais rien et pose une question courte. N'écris jamais de message aux clients toi-même : #relance prépare les liens.\n\nDONNÉES :\n" + context,
+      tools: [TOOL],
+      messages: [{ role: "user", content: ask }]
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) { const m = (j && j.error && j.error.message) || ""; return { reply: /credit|balance/i.test(m) ? "💳 Crédit Anthropic épuisé : recharge ton compte." : "⚠️ L'IA ne répond pas pour le moment." }; }
+  const reply = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
+  const t = (j.content || []).find(c => c.type === "tool_use" && c.name === "executer");
+  return { reply, cmd: t && t.input && typeof t.input.commande === "string" ? t.input.commande.slice(0, 300) : "" };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-  const text = String(body.text || "").trim().slice(0, 3500);
-  if (!body.k || !text) return res.status(400).json({ error: "Requête incomplète" });
+  const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
+  if (!body.k || (!text && !ask)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
+    if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 20000)));
     let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
     const key = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();

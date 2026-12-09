@@ -225,13 +225,26 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?)\b/;
+// Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
+function agentRun_(kw, txt) {
+  var body = String(txt).replace(/^#\s*\S+\s*/, "");
+  if (kw === "jour") return { res: "✅ Point du jour envoyé", info: agentJour_() };
+  if (kw === "stock") return { res: "✅ Stock envoyé", info: agentStock_() };
+  if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
+  if (/^relance/.test(kw)) return { res: "✅ Relances envoyées", info: agentRelance_() };
+  var r = kw === "cmd" || kw === "commande" ? agentCmd_(body) : agentPaye_(body);
+  return { res: r.res, info: r.msg || r.res, row: r.row || "" };
+}
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message); if (!x || x.k !== "texte") return;
   var txt = String(x.t || "").trim(), low = noAcc_(txt), self = gjid === "moi";
-  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?)\b/); if (!m) return;
+  if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
+  var m = low.match(AGENT_KW_);
+  if (!m && !self) return; // dans un groupe : seulement les # ; sans # = discussion avec l'IA, seulement dans « Message à moi-même »
   var pr = PropertiesService.getScriptProperties(), g = pr.getProperty("AGENT_GROUP") || "";
-  if (!self && m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
-  if (self && m[1] === "agent") return;
+  if (m && !self && m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
+  if (self && m && m[1] === "agent") return;
   var id = String(d.key.id || ""), cache = CacheService.getScriptCache();
   if (id && cache.get("ag_" + id)) return;
   if (id) cache.put("ag_" + id, "1", 21600);
@@ -239,31 +252,46 @@ function agentMsg_(d, gjid, owner) {
   try {
     if (!me) throw new Error("Numéro pas dans l'équipe. Ajoute son téléphone dans l'onglet Équipe.");
     if (roleOf_(me.role) === "driver") throw new Error("Réservé à la direction et à la commerciale.");
-    if (m[1] === "agent") {
+    AGENT_CRED_ = {}; AGENT_ME_ = me;
+    if (!m) { var c = agentChat_(txt); res = c.res; info = c.info; ligne = c.row || ""; }
+    else if (m[1] === "agent") {
       if (g && g !== gjid && roleOf_(me.role) !== "ceo") throw new Error("Seule la direction peut changer de groupe.");
       pr.setProperty("AGENT_GROUP", gjid); res = "✅ Groupe Agent branché";
-    } else {
-      AGENT_CRED_ = {}; AGENT_ME_ = me;
-      var body = txt.replace(/^#\s*\S+\s*/, "");
-      if (m[1] === "jour") { res = "✅ Point du jour envoyé"; info = agentJour_(); }
-      else if (m[1] === "stock") { res = "✅ Stock envoyé"; info = agentStock_(); }
-      else if (m[1] === "aide") { res = "✅ Aide envoyée"; info = AGENT_AIDE_; }
-      else if (/^relance/.test(m[1])) { res = "✅ Relances envoyées"; info = agentRelance_(); }
-      else { var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body); res = r.res; ligne = r.row || ""; info = r.msg || ""; }
-    }
-  } catch (err) { res = "❌ " + String(err && err.message || err); }
+    } else { var r = agentRun_(m[1], txt); res = r.res; info = r.info; ligne = r.row || ""; }
+  } catch (err) { res = "❌ " + String(err && err.message || err); info = ""; }
   finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
   if (self) agentReply_(info || res); // réponse dans « Message à moi-même » seulement (jamais aux clients)
 }
-var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)";
+// Message sans # : l'IA (Vercel, api/agent.js, Claude Haiku) lit le point du jour et répond ; si besoin elle choisit UNE commande # que l'on exécute ici.
+function agentChat_(txt) {
+  var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
+  var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + r[8] + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
+  var hist = [], sh = agentSheet_(), n = sh.getLastRow();
+  if (n >= 2) sh.getRange(Math.max(2, n - 5), 1, Math.min(6, n - 1), 4).getDisplayValues().forEach(function (h) { hist.push("Wilfried : " + h[2] + "\nAgent : " + h[3]); });
+  var ctx = "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() +
+    "\n\nCOMMANDES EN COURS (et livrées aujourd'hui) :\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 20000) }) });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  if (r.getResponseCode() !== 200) throw new Error(j.error || "L'IA ne répond pas pour le moment.");
+  var reply = String(j.reply || "").trim(), cmd = String(j.cmd || "").trim(), out = { res: "💬 " + reply, info: reply, row: "" };
+  var km = noAcc_(cmd).match(AGENT_KW_);
+  if (km && km[1] !== "agent" && km[1] !== "aide") {
+    var x = agentRun_(km[1], cmd);
+    out = { res: x.res + " (via l'IA : " + cmd + ")", info: (reply ? reply + "\n\n" : "") + x.info, row: x.row || "" };
+  }
+  if (!out.info) out.info = "🤔 Je n'ai pas compris. Écris #aide pour voir les raccourcis.";
+  return out;
+}
+var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)";
 // Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
 function agentReply_(text) {
   try {
     UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-      payload: JSON.stringify({ k: waKey_(), text: String(text).slice(0, 3500) }) });
+      payload: JSON.stringify({ k: waKey_(), text: (/^🤖/.test(String(text)) ? "" : "🤖 ") + String(text).slice(0, 3500) }) });
   } catch (e) {}
 }
 function fmtF_(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
