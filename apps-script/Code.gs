@@ -372,6 +372,60 @@ function agentRelance_() {
   });
   return t.join("\n");
 }
+// ---------- Tour de l'agent (09/12) : toutes les 2 h de 8 h à 21 h, il écrit à Wilfried s'il y a quelque chose à vérifier ----------
+// Règles simples, sans IA (gratuit). Wilfried répond en langage normal : l'IA (agentChat_) met à jour le Sheet.
+// Déclencheur : agentTour, basé sur le temps, toutes les 2 heures (créé dans l'éditeur Apps Script → Déclencheurs).
+function agentTour() {
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
+  if (h < 8 || h > 21) return;
+  var txt = agentTourText_();
+  if (!txt) return;
+  var pr = PropertiesService.getScriptProperties(), sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, txt.replace(/^.*\n/, "")));
+  if (pr.getProperty("TOUR_SIG") === sig) return; // rien de nouveau depuis le dernier tour
+  pr.setProperty("TOUR_SIG", sig);
+  agentReply_(txt);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { agentSheet_().appendRow([new Date().toISOString(), "🤖 Tour", "(tour de " + h + " h)", "💬 " + txt.slice(0, 1800), "", ""]); }
+  finally { lock.releaseLock(); }
+}
+function telTxt_(t) { return String(t).replace(/(\d{2})(?=\d)/g, "$1 "); }
+function agentTourText_() {
+  var now = Date.now(), all = agentRows_(), out = [];
+  var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
+  var nm = function (r) { return cli_(r) || telTxt_(last8_(r[6])); };
+  var openTel = {};
+  all.forEach(function (r) { if (!/^(livr|annul|echec|échec)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
+  // 1. Livraisons : en livraison depuis 3 h, ou confirmées pour un jour déjà passé
+  var liv = all.filter(function (r) { return (/^en livr/i.test(r[8]) && now - when(r[17] || r[0]) > 3 * 3600000) || (/^confirm/i.test(r[8]) && now - when(r[0]) > 20 * 3600000); });
+  if (liv.length) out.push("🛵 *Livré ?*\n" + liv.slice(-4).map(function (r) { return "• " + nm(r) + " · " + r[1]; }).join("\n"));
+  // 2. Livrées mais pas encore payées
+  var pay = all.filter(function (r) { return /^livr/i.test(r[8]) && !r[18] && now - when(r[16]) < 3 * 86400000; });
+  if (pay.length) out.push("💰 *Payé ?*\n" + pay.slice(-4).map(function (r) { return "• " + nm(r) + " · " + fmtF_(prix_(r)); }).join("\n"));
+  // 3. Commandes pas encore confirmées depuis plus d'1 h
+  var nouv = all.filter(function (r) { return /^nouv/i.test(r[8]) && now - when(r[0]) > 3600000; });
+  if (nouv.length) out.push("📞 *Pas encore appelés : " + nouv.length + "*\n" + nouv.slice(-3).map(function (r) { return "• " + nm(r) + " · " + r[1]; }).join("\n"));
+  // 4. WhatsApp : clients qui attendent ta réponse, commandes probables, clients sans réponse après ton message
+  var w = waData_(3), last = {}, pause = {};
+  w.suivi.forEach(function (x) { if (/perso/i.test(x[1]) || (/pause/i.test(x[1]) && x[2] > new Date().toISOString())) pause[last8_(x[0])] = 1; });
+  w.msgs.forEach(function (m) { var t = last8_(m[1]); if (!t || pause[t]) return; var L = last[t] || (last[t] = { tel: t, nom: "", inTxt: "" }); if (m[2]) L.nom = m[2]; L.at = m[0]; L.sens = m[3]; if (m[3] === "IN") { L.inTxt = (L.inTxt + " " + m[4]).slice(-300); L.inAt = m[0]; L.lastIn = String(m[4]); } else L.outAt = m[0]; });
+  var attend = [], proba = [], silence = [], iso = function (ms) { return new Date(now - ms).toISOString(); };
+  Object.keys(last).forEach(function (t) {
+    var L = last[t], who = L.nom ? L.nom.split(" ")[0] : telTxt_(t);
+    if (L.sens === "IN" && L.at < iso(30 * 60000) && !/^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i.test(L.lastIn || "")) attend.push(who);
+    if (L.inAt && L.inAt > iso(86400000) && !openTel[t] && /(livr|command|je (le |la )?(veux|prends)|combien|prix|quartier|envoy|disponible|dispo\b|payer)/i.test(L.inTxt)) proba.push({ who: who, t: t, x: L.inTxt.trim().slice(-70) });
+    if (L.sens === "OUT" && L.at < iso(4 * 3600000) && L.at > iso(3 * 86400000)) silence.push({ who: who, t: t });
+  });
+  if (proba.length) out.push("🛒 *Commande ?* Pas encore notée :\n" + proba.slice(0, 3).map(function (p) { return "• " + p.who + " (" + telTxt_(p.t) + ") : « " + p.x + " »"; }).join("\n") + "\n👉 Dis-moi « oui » avec le produit et le prix, je l'enregistre.");
+  if (attend.length) out.push("💬 *Attendent ta réponse : " + attend.length + "*\n" + attend.slice(0, 5).join(", "));
+  if (silence.length) out.push("🔁 *Pas de réponse à ton message : " + silence.length + "*\n" + silence.slice(0, 4).map(function (x) { return "• " + x.who + "\nhttps://willshop-app.vercel.app/r/?t=" + x.t + "&k=s"; }).join("\n"));
+  // 5. Stock bas (une fois par jour) et question du soir
+  var pr = PropertiesService.getScriptProperties(), today = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
+  var low = stockRows_().filter(function (x) { return x.stock <= x.seuil; });
+  if (low.length && pr.getProperty("TOUR_STOCK") !== today) { pr.setProperty("TOUR_STOCK", today); out.push("📦 *Stock bas*\n" + low.map(function (x) { return (x.stock <= 0 ? "🔴 " : "🟠 ") + x.produit + " : " + x.stock; }).join("\n")); }
+  if (h >= 18 && pr.getProperty("TOUR_SOIR") !== today) { pr.setProperty("TOUR_SOIR", today); out.push("🌙 Tu as pris ou acheté du stock aujourd'hui ? Tu as encaissé de l'argent pas encore noté ?"); }
+  if (!out.length) return "";
+  return "🔔 *Petit point de " + h + " h*\n\n" + out.join("\n\n");
+}
 // À lancer une fois dans l'éditeur pour autoriser l'envoi vers Vercel (UrlFetchApp)
 function autoriser() { UrlFetchApp.fetch("https://willshop-app.vercel.app/manifest.webmanifest", { muteHttpExceptions: true }); }
 
