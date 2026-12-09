@@ -257,6 +257,13 @@ function agentMsg_(d, gjid, owner) {
     var me0 = agentWho_(d, owner);
     if (me0) { AGENT_CRED_ = {}; AGENT_ME_ = me0; try { if (agentAnswer_(txt)) { if (did0) c1.put("ag_" + did0, "1", 21600); return; } } finally { AGENT_CRED_ = null; AGENT_ME_ = null; } }
   }
+  if (self && !m && /^\s*(on\s+)?(fais|faire|fait)?\s*(le\s+)?point\s*[!.?]*\s*$/.test(low)) { // « point » : le tour de questions démarre tout de suite, à toute heure
+    var did1 = String(d.key.id || ""), c2 = CacheService.getScriptCache();
+    if (did1 && c2.get("ag_" + did1)) return;
+    if (did1) c2.put("ag_" + did1, "1", 21600);
+    if (agentWho_(d, owner)) agentAsk_(null, "📋 On fait le point.");
+    return;
+  }
   if (!m && !self) return; // dans un groupe : seulement les # ; sans # = discussion avec l'IA, seulement dans « Message à moi-même »
   var pr = PropertiesService.getScriptProperties(), g = pr.getProperty("AGENT_GROUP") || "";
   if (m && !self && m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
