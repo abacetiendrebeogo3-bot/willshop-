@@ -228,7 +228,7 @@ function agentWho_(d, owner) {
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message); if (!x || x.k !== "texte") return;
   var txt = String(x.t || "").trim(), low = noAcc_(txt), self = gjid === "moi";
-  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide)\b/); if (!m) return;
+  var m = low.match(/^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?)\b/); if (!m) return;
   var pr = PropertiesService.getScriptProperties(), g = pr.getProperty("AGENT_GROUP") || "";
   if (!self && m[1] !== "agent" && gjid !== g) return; // autre groupe : ignoré, rien n'est enregistré
   if (self && m[1] === "agent") return;
@@ -248,7 +248,8 @@ function agentMsg_(d, gjid, owner) {
       if (m[1] === "jour") { res = "✅ Point du jour envoyé"; info = agentJour_(); }
       else if (m[1] === "stock") { res = "✅ Stock envoyé"; info = agentStock_(); }
       else if (m[1] === "aide") { res = "✅ Aide envoyée"; info = AGENT_AIDE_; }
-      else { var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body); res = r.res; ligne = r.row || ""; }
+      else if (/^relance/.test(m[1])) { res = "✅ Relances envoyées"; info = agentRelance_(); }
+      else { var r = m[1] === "cmd" || m[1] === "commande" ? agentCmd_(body) : agentPaye_(body); res = r.res; ligne = r.row || ""; info = r.msg || ""; }
     }
   } catch (err) { res = "❌ " + String(err && err.message || err); }
   finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
@@ -257,7 +258,7 @@ function agentMsg_(d, gjid, owner) {
   finally { lock.releaseLock(); }
   if (self) agentReply_(info || res); // réponse dans « Message à moi-même » seulement (jamais aux clients)
 }
-var AGENT_AIDE_ = "🤖 Agent WillShop\n\n#jour : les commandes du jour\n#stock : le stock\n#cmd Awa, 70 12 34 56, Kit Minceur, Tanghin, 7500 : nouvelle commande\n#payé Awa 7500 (ou #payé 70123456 om) : livrée et encaissée";
+var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)";
 // Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
 function agentReply_(text) {
   try {
@@ -270,28 +271,63 @@ function isToday_(v) {
   var d = new Date(), a = Utilities.formatDate(d, "GMT", "dd/MM/yyyy"), b = Utilities.formatDate(d, "GMT", "yyyy-MM-dd");
   v = String(v || ""); return v.indexOf(a) >= 0 || v.indexOf(b) >= 0;
 }
-function agentJour_() {
+function agentRows_() {
   var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow();
-  var all = n < 2 ? [] : cm.getRange(Math.max(2, n - 1500), 1, Math.min(1501, n - 1), 26).getDisplayValues();
-  var cli = function (r) { return r[25] || ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || "Client"); };
-  var pr = function (r) { return Number(String(r[3]).replace(/\D/g, "")) || 0; };
+  var from = Math.max(2, n - 1500);
+  return n < 2 ? [] : cm.getRange(from, 1, n - from + 1, 26).getDisplayValues().map(function (r, i) { r.row = from + i; return r; });
+}
+function cli_(r) { return r[25] || ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || ""); }
+function prix_(r) { return Number(String(r[3]).replace(/\D/g, "")) || 0; }
+function agentJour_() {
+  var all = agentRows_();
   var recues = all.filter(function (r) { return isToday_(r[0]) && !/^(prospect|annul)/i.test(r[8]); });
   var nouv = all.filter(function (r) { return /^nouv/i.test(r[8]); });
   var aLivrer = all.filter(function (r) { return /^(confirm|en livr|reprog)/i.test(r[8]); });
   var livrees = all.filter(function (r) { return /^livr/i.test(r[8]) && isToday_(r[16]); });
-  var cash = all.filter(function (r) { return isToday_(r[18]) && !/^annul/i.test(r[8]); }).reduce(function (s, r) { return s + pr(r); }, 0);
-  var line = function (r) { return "• " + cli(r) + " · " + r[1] + (r[5] ? " · " + r[5] : "") + " · " + fmtF_(pr(r)) + (r[6] ? " · " + String(r[6]).replace(/^'/, "") : ""); };
-  var t = ["📅 Point du " + Utilities.formatDate(new Date(), "GMT", "dd/MM HH:mm"), "",
-    "🛒 Reçues aujourd'hui : " + recues.length, "✅ Livrées aujourd'hui : " + livrees.length, "💰 Encaissé aujourd'hui : " + fmtF_(cash)];
-  if (nouv.length) { t.push("", "📞 À confirmer (" + nouv.length + ") :"); nouv.slice(-10).forEach(function (r) { t.push(line(r)); }); }
-  if (aLivrer.length) { t.push("", "🛵 À livrer (" + aLivrer.length + ") :"); aLivrer.slice(-15).forEach(function (r) { t.push(line(r) + (r[14] ? " · " + r[14] : "")); }); }
-  if (!nouv.length && !aLivrer.length) t.push("", "Rien en attente 👍");
+  var cash = all.filter(function (r) { return isToday_(r[18]) && !/^annul/i.test(r[8]); }).reduce(function (s, r) { return s + prix_(r); }, 0);
+  var line = function (r) { return "👉 " + (cli_(r) || "Client") + " · " + r[1] + (r[5] ? " · " + r[5] : ""); };
+  var t = ["📅 *Point de " + Utilities.formatDate(new Date(), "GMT", "HH'h'mm") + "*",
+    "🛒 " + recues.length + " reçue" + (recues.length > 1 ? "s" : "") + " · ✅ " + livrees.length + " livrée" + (livrees.length > 1 ? "s" : "") + " · 💰 " + fmtF_(cash)];
+  if (nouv.length) { t.push("", "📞 *À appeler : " + nouv.length + "*"); nouv.slice(-5).forEach(function (r) { t.push(line(r)); }); if (nouv.length > 5) t.push("… +" + (nouv.length - 5)); }
+  if (aLivrer.length) { t.push("", "🛵 *À livrer : " + aLivrer.length + "*"); aLivrer.slice(-5).forEach(function (r) { t.push(line(r)); }); if (aLivrer.length > 5) t.push("… +" + (aLivrer.length - 5)); }
+  if (!nouv.length && !aLivrer.length) t.push("", "😎 Rien en attente");
   return t.join("\n");
 }
 function agentStock_() {
   var st = stockRows_();
-  if (!st.length) return "📦 Le stock est vide.";
-  return ["📦 Stock"].concat(st.map(function (x) { return (x.stock <= 0 ? "❌ " : x.stock <= x.seuil ? "⚠️ " : "• ") + x.produit + " : " + x.stock; })).join("\n");
+  if (!st.length) return "📦 Stock vide";
+  return ["📦 *Stock*"].concat(st.map(function (x) { return (x.stock <= 0 ? "🔴 " : x.stock <= x.seuil ? "🟠 " : "🟢 ") + x.produit + " : " + x.stock; })).join("\n");
+}
+// #relance : clients à relancer, chacun avec un lien WhatsApp et un message déjà écrit. Wilfried clique et envoie lui-même.
+function agentRelance_() {
+  var all = agentRows_(), now = Date.now(), seen = {}, list = [];
+  var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
+  for (var i = all.length - 1; i >= 0 && list.length < 8; i--) {
+    var r = all[i], st = String(r[8]), tel = last8_(r[6]);
+    if (!tel || seen[tel]) continue;
+    if (isToday_(r[11])) { seen[tel] = 1; continue; } // déjà relancé aujourd'hui
+    var age = now - when(r[0]), k = "";
+    if (/^nouv/i.test(st) && age > 3600000) k = "nouv";
+    else if (/^(injoign|reprog)/i.test(st)) k = "injoi";
+    else if (/^promesse/i.test(st)) { var dr = when(r[23]); if (!dr || dr <= now) k = "prom"; }
+    else if (/^prospect/i.test(st) && age < 3 * 86400000) k = "prosp";
+    seen[tel] = 1;
+    if (k) list.push({ r: r, k: k, tel: tel });
+  }
+  if (!list.length) return "🔁 Personne à relancer pour le moment 👍";
+  var ic = { nouv: "📞", injoi: "📵", prom: "🤝", prosp: "👀" };
+  var lb = { nouv: "pas encore confirmée", injoi: "injoignable", prom: "a promis d'acheter", prosp: "a laissé son numéro" };
+  var t = ["🔁 *" + list.length + " client" + (list.length > 1 ? "s" : "") + " à relancer*", "Touche le lien, vérifie, puis envoie 👇"];
+  list.forEach(function (x, n) {
+    var nom = cli_(x.r), p = String(x.r[1] || "notre produit").replace(/\s*\(.*\)\s*$/, "");
+    var bj = "Bonjour" + (nom && !/^client/i.test(nom) ? " " + nom.split(" ")[0] : "") + " 👋 C'est WillShop.\n";
+    var msg = x.k === "nouv" ? bj + "On a bien reçu ta commande de " + p + " 🙏\nOn te livre à quelle heure aujourd'hui ?"
+      : x.k === "injoi" ? bj + "On a essayé de t'appeler pour ton " + p + ".\nTu es disponible aujourd'hui pour la livraison ? 🛵"
+      : x.k === "prom" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
+      : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
+    t.push("", (n + 1) + ". " + ic[x.k] + " *" + (nom || "Client") + "* · " + p + " (" + lb[x.k] + ")", "https://wa.me/226" + x.tel + "?text=" + encodeURIComponent(msg));
+  });
+  return t.join("\n");
 }
 // À lancer une fois dans l'éditeur pour autoriser l'envoi vers Vercel (UrlFetchApp)
 function autoriser() { UrlFetchApp.fetch("https://willshop-app.vercel.app/manifest.webmanifest", { muteHttpExceptions: true }); }
@@ -302,7 +338,7 @@ function agentCmd_(body) {
   var rest = " " + body + " ", tel = "", prix = 0, qte = 1, jour = "Aujourd'hui";
   var mt = rest.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/);
   if (mt) { tel = mt[1].replace(/\D/g, ""); rest = rest.replace(mt[0], " "); }
-  if (!tel) throw new Error("Il manque le numéro du client (8 chiffres).");
+  if (!tel) throw new Error("📵 Il manque le numéro du client.");
   var mp = rest.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\s*(?:f\b|fcfa\b|francs?\b)?/i);
   if (mp) { prix = Number(mp[1].replace(/\D/g, "")); rest = rest.replace(mp[0], " "); }
   var mq = rest.match(/\b(?:x\s*(\d{1,2})|(\d{1,2})\s*(?:x|kits?|pots?|boites?|boîtes?|pieces?|pièces?)\b)/i);
@@ -316,10 +352,10 @@ function agentCmd_(body) {
     if (w.length && w.every(function (x) { return lr.indexOf(x) >= 0; }) && (!best || s.produit.length > best.produit.length)) best = s;
   });
   if (mq) rest = rest.replace(mq[0], " ");
-  if (!best) throw new Error("Produit pas reconnu. Écris le nom comme dans le Stock (ex. Kit Minceur, Green Mask).");
+  if (!best) throw new Error("🤔 Produit pas reconnu. Ex : Kit Minceur, Green Mask.");
   noAcc_(best.produit).split(/\s+/).forEach(function (x) { var i = noAcc_(rest).indexOf(x); if (i >= 0) rest = rest.slice(0, i) + rest.slice(i + x.length); });
   if (!prix) prix = best.vente * qte;
-  if (!prix) throw new Error("Il manque le prix.");
+  if (!prix) throw new Error("💰 Il manque le prix.");
   var parts = rest.split(/[,;\n]+/).map(function (p) { return p.replace(/\s+/g, " ").trim(); }).filter(function (p) { return p && /[a-zA-ZÀ-ÿ]/.test(p); });
   var nom = "", lieu = "";
   if (parts.length > 1) { nom = parts[0]; lieu = parts.slice(1).join(", "); }
@@ -330,10 +366,11 @@ function agentCmd_(body) {
   var all = n < 2 ? [] : cm.getRange(2, 1, n - 1, 9).getDisplayValues();
   for (var i = all.length - 1; i >= Math.max(0, all.length - 400); i--) {
     if (last8_(all[i][6]) === last8_(tel) && !/^(livr|annul|echec|échec|prospect)/i.test(all[i][8]))
-      throw new Error("Ce numéro a déjà une commande en cours (ligne " + (i + 2) + ", " + all[i][1] + ", " + all[i][8] + ").");
+      throw new Error("⚠️ Déjà une commande en cours : " + all[i][1] + " (" + all[i][8] + ").");
   }
   var r = api("addOrder", AGENT_CRED_, { nom: nom, tel: tel, produit: best.produit, qte: qte, prix: prix, zone: "Ouagadougou", lieu: lieu, jour: jour, source: "Groupe Agent", type: "commande", note: "Envoyée dans le groupe Agent" });
-  return { res: "✅ Commande ajoutée : " + nom + " · " + (qte > 1 ? qte + " × " : "") + best.produit + " · " + prix + " F" + (lieu ? " · " + lieu : "") + " · " + jour, row: r.row };
+  return { res: "✅ Commande ajoutée : " + nom + " · " + (qte > 1 ? qte + " × " : "") + best.produit + " · " + prix + " F" + (lieu ? " · " + lieu : "") + " · " + jour, row: r.row,
+    msg: "✅ Commande ajoutée\n👤 " + nom + "\n📦 " + (qte > 1 ? qte + " × " : "") + best.produit + " · " + fmtF_(prix) + "\n🛵 " + (lieu ? lieu + " · " : "") + jour.toLowerCase() };
 }
 // #payé Awa 7500 · #payé 70123456 om · #payé ligne 45 — marque livrée et encaissée
 function agentPaye_(body) {
@@ -349,7 +386,7 @@ function agentPaye_(body) {
   var mp = rest.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\b/), prix = mp ? Number(mp[1].replace(/\D/g, "")) : 0;
   if (!ml && !mt) {
     var words = noAcc_(rest).replace(/\d+/g, " ").replace(/\b(om|orange|money|moov|especes|cash|f|fcfa|francs?)\b/g, " ").split(/\s+/).filter(function (w) { return w.length >= 3; });
-    if (!words.length) throw new Error("Écris le nom ou le numéro du client.");
+    if (!words.length) throw new Error("👤 Écris le nom ou le numéro du client.");
     all.forEach(function (r, i) {
       if (!open(r)) return;
       var who = noAcc_(r[25] + " " + ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || ""));
@@ -357,14 +394,15 @@ function agentPaye_(body) {
     });
     if (hits.length > 1 && prix) { var hp = hits.filter(function (k) { return Number(String(all[k - 2][3]).replace(/\D/g, "")) === prix; }); if (hp.length) hits = hp; }
   }
-  if (!hits.length) throw new Error("Aucune commande en cours trouvée pour « " + body.trim().slice(0, 60) + " ».");
-  if (hits.length > 1) throw new Error(hits.length + " commandes en cours correspondent (lignes " + hits.join(", ") + "). Ajoute le numéro du client ou « ligne N ».");
+  if (!hits.length) throw new Error("🔍 Aucune commande en cours pour « " + body.trim().slice(0, 40) + " ».");
+  if (hits.length > 1) throw new Error("👥 " + hits.length + " commandes trouvées. Ajoute le numéro du client.");
   var row = hits[0], before = all[row - 2], patch = { statut: "Livrée", paye: mode };
   if (prix && prix !== Number(String(before[3]).replace(/\D/g, ""))) patch.prix = prix;
   api("update", AGENT_CRED_, { row: row, patch: patch });
   if (!cm.getRange(row, 17).getDisplayValue()) cm.getRange(row, 17).setValue(stamp_());
   var nm = before[25] || ((before[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || "Client");
-  return { res: "✅ Livrée et encaissée : " + nm + " · " + before[1] + " · " + (patch.prix || before[3]) + " F en " + mode, row: row };
+  return { res: "✅ Livrée et encaissée : " + nm + " · " + before[1] + " · " + (patch.prix || before[3]) + " F en " + mode, row: row,
+    msg: "✅ Livrée et payée\n👤 " + nm + " · " + before[1] + "\n💰 " + fmtF_(Number(String(patch.prix || before[3]).replace(/\D/g, ""))) + " · " + mode };
 }
 function waData_(days) {
   var sh = msgSheet_(), n = sh.getLastRow(), since = new Date(Date.now() - days * 86400000).toISOString();
