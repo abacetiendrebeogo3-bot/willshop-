@@ -330,7 +330,7 @@ function agentMsg_(d, gjid, owner) {
     if (wt && wt.w === "caisse" && Date.now() - wt.at < 2 * 3600000 && !/[a-z]{4,}/i.test(noAcc_(txt).replace(/fcfa|francs?|caisse/g, ""))) { // texte avec des produits : agentMaj_ s'en charge
       var mm = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{2,9})/);
       if (mm) { var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now() }));
+        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
         pw0.deleteProperty("AGENT_WAIT");
         var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : "");
         agentLog_("Wilfried", "Caisse : " + txt, sc);
@@ -998,7 +998,7 @@ function agentMaj_(txt, pq) {
   if (!cai && !depense && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
   if (!cai && !pub && !motPub && !depense && (m = lt.match(/(?:en main|j'?\s?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/))) cai = m[1];
   var pubAuj = pubW === "pubj" || /^tpub/.test(pubQ) || /aujourd/.test(lt);
-  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now() })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
+  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
   if (pub) { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (pubAuj ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: Number(pub), campagne: "Total (agent)" }); out.push("📣 Pub " + (pubAuj ? "d'aujourd'hui" : "d'hier") + " : *" + fmtF_(Number(pub)) + "*"); agentSkip_(pubAuj ? "tpub" : "mpub"); if (pubQ) skip = pubQ; if (pubW) PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); }
   if (cai || pub) montant = montant || (!prodIn ? [unMontant, unMontant] : null);
   if (!montant) String(txt).split(/[\n,;]+|\bet\b/).forEach(function (seg) {
@@ -1100,7 +1100,7 @@ function agentSkip_(key) {
 }
 // Pose la prochaine question (ou rien). again = clé de la question déjà posée, qu'on peut reposer.
 function agentAsk_(again, prefix) {
-  var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = matin ? agentMatinQ_() : agentNextQ_();
+  var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = null; try { q = agentDejaQ_(); } catch (e) {} if (!q) q = matin ? agentMatinQ_() : agentNextQ_();
   if (!q && matin) {
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: false }));
     pr.deleteProperty("AGENT_Q");
@@ -1210,6 +1210,10 @@ function agentLate_(txt, vocal, d, owner) {
 function agentDo_(a, q) {
   if (!a) return "👍";
   if (a.lbl) LBL_TODO_.push(a.lbl);
+  if (a.deja) { var pd = PropertiesService.getScriptProperties(), dd = [], cd = {}; try { dd = JSON.parse(pd.getProperty("AGENT_DEJA") || "[]"); cd = JSON.parse(pd.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+    pd.setProperty("AGENT_DEJA", JSON.stringify(dd.filter(function (e) { return e.row !== a.deja; })));
+    if (a.ok && cd.m !== undefined) { cd.x = (cd.x || []).concat([a.deja]); pd.setProperty("AGENT_CAISSE", JSON.stringify(cd)); }
+    var nd = agentCaisseNow_(); return (a.ok ? "👌 OK, déjà compté." : "👍 Ajouté.") + (nd && !nd.old ? "\n💵 En main : *" + fmtF_(nd.now) + "*" : ""); }
   if (a.stop) { suiviSheet_().appendRow([a.stop, "stop", "", "Cédric", stamp_()]); LBL_TODO_.push([a.stop, [], ["À relancer", "Demain", "RDV"]]); return "🛑 OK, je ne le relance plus."; }
   if (a.go) { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_();
     if (a.neuf || !o) { pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 0 })); pr.deleteProperty("AGENT_RELMSG"); }
@@ -1500,6 +1504,24 @@ function agentArgent_(body) {
 }
 // Argent en main MAINTENANT = dernier compte donné (« caisse X ») + ventes encaissées depuis − dépenses notées depuis (+ revenus perso notés depuis).
 // Un seul porte-monnaie (AGENT_WALLET ≠ "2") : toute dépense perso sort de cet argent.
+// Les comptes donnés avant cette heure n'avaient pas la liste x : les paiements notés avant elle étaient déjà dans le compte (Wilfried, 10/12)
+var CAISSE_FIX_ = Date.UTC(2026, 11, 10, 18, 50);
+// Un paiement noté APRÈS le dernier compte de caisse : était-il déjà dedans (livré avant le compte, confirmé après) ?
+function agentDejaAdd_(row, before, prix) {
+  var pr = PropertiesService.getScriptProperties(), c = {}; try { c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+  if (c.m === undefined || !c.at || Date.now() - c.at > 86400000) return;
+  var v = Math.round(Number(prix) || 0) || prix_(before); if (!v) return;
+  var d = []; try { d = JSON.parse(pr.getProperty("AGENT_DEJA") || "[]"); } catch (e) {}
+  if (d.some(function (e) { return e.row === row; })) return;
+  d.push({ row: row, v: v, nom: cli_(before) || before[1] || "", at: Date.now() }); pr.setProperty("AGENT_DEJA", JSON.stringify(d.slice(-20)));
+}
+function agentDejaQ_() {
+  var pr = PropertiesService.getScriptProperties(), d = [], c = {}; try { d = JSON.parse(pr.getProperty("AGENT_DEJA") || "[]"); c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+  d = d.filter(function (e) { return c.at && e.at > c.at && (c.x || []).indexOf(e.row) < 0; });
+  if (!d.length) { pr.deleteProperty("AGENT_DEJA"); return null; }
+  var e = d[0], cn = agentCaisseNow_(), base = cn ? cn.now : c.m;
+  return { key: "deja" + e.row, t: "💰 Caisse : *" + fmtF_(base) + "*\nJ'ajoute les " + fmtF_(e.v) + (e.nom ? " de " + e.nom : "") + " → *" + fmtF_(base + e.v) + "* ?", o: [{ l: "Oui, ajoute", a: { deja: e.row } }, { l: "Non, déjà dans les " + fmtF_(base), a: { deja: e.row, ok: 1 } }] };
+}
 function agentCaisseNow_() {
   var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   if (c.m === undefined) return null;
@@ -1508,7 +1530,8 @@ function agentCaisseNow_() {
   if (!at) return { now: c.m, base: c.m, j: c.j, enc: 0, sort: 0, ent: 0, old: 1 };
   var un = PropertiesService.getScriptProperties().getProperty("AGENT_WALLET") !== "2", enc = 0, sort = 0, ent = 0, nS = 0;
   var fr = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
-  try { agentRows_().forEach(function (r) { if (r[18] && fr(r[18]) > at && !/^(annul|echec|échec)/i.test(r[8])) enc += prix_(r); }); } catch (e) {}
+  var x = (c.x || []).slice(), fix = c.x === undefined ? CAISSE_FIX_ : 0; try { JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_DEJA") || "[]").forEach(function (e) { x.push(e.row); }); } catch (e) {} // en attente de sa réponse : pas encore ajouté // c.x : ventes déjà dans le compte (Wilfried a dit « oui, déjà comptées »)
+  try { agentRows_().forEach(function (r) { var tp = fr(r[18]); if (r[18] && tp > at && tp > fix && x.indexOf(r.row) < 0 && !/^(annul|echec|échec)/i.test(r[8])) enc += prix_(r); }); } catch (e) {}
   try { var sh = finSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 1, n - 1, 7).getDisplayValues().forEach(function (r) {
     var t = new Date(r[6]).getTime(); if (!(t > at)) return; var v = Number(String(r[2]).replace(/\D/g, "")) || 0;
     if (r[1] === "Sortie" && (un || /caisse/i.test(r[5]) || r[3] === "WillShop")) { sort += v; nS++; } else if (r[1] === "Entrée" && un && r[3] !== "WillShop") ent += v; }); } catch (e) {}
@@ -1658,22 +1681,23 @@ function api(action, cred, p) {
       if (role === "driver" && sh2.getRange(row, 15).getDisplayValue() !== me.nom) throw new Error("Cette livraison n'est pas à toi");
       var allowed = FIELDS[role], patch = (p && p.patch) || {};
       var before = sh2.getRange(row, 1, 1, 26).getDisplayValues()[0], wasDelivered = /^livr/i.test(before[8]);
-      var client = before[6], notes = [];
+      var client = before[6], notes = [], paidNow = false;
       // « paye » : le client a payé (mode = Espèces / Orange Money / Moov Money)
       if (patch.paye !== undefined) {
         var mode = String(patch.paye).slice(0, 30);
-        if (mode) { sh2.getRange(row, 16).setValue(mode); sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); notes.push("Payé " + (patch.prix || before[3]) + " F en " + mode); }
+        if (mode) { sh2.getRange(row, 16).setValue(mode); sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); if (!before[18]) paidNow = true; notes.push("Payé " + (patch.prix || before[3]) + " F en " + mode); }
         else if (role === "ceo") { sh2.getRange(row, 19, 1, 3).setValues([["", "", ""]]); notes.push("Paiement annulé"); }
         delete patch.paye;
       }
       // une livraison payée sur place enregistre aussi le paiement (sauf s'il était déjà payé d'avance)
-      if (patch.paiement && /^livr/i.test(patch.statut || "") && !before[18]) { sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); }
+      if (patch.paiement && /^livr/i.test(patch.statut || "") && !before[18]) { sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); paidNow = true; }
       Object.keys(patch).forEach(function (k) {
         if (!(k in allowed)) throw new Error("Modification non autorisée");
         var v = patch[k] === "now" ? stamp_() : k === "prix" ? Math.max(0, Math.round(Number(patch[k]) || 0)) : String(patch[k]).slice(0, 400);
         sh2.getRange(row, allowed[k]).setValue(v);
       });
       sh2.getRange(row, 18).setValue(me.nom + " · " + stamp_());
+      if (paidNow) try { agentDejaAdd_(row, before, patch.prix); } catch (e) {}
       if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + (patch.prix || before[3]) + " F en " + patch.paiement : ""));
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
