@@ -233,7 +233,7 @@ function waLink_(t, k, c, p) {
 }
 // Lien court : https://<alias>/r/?i=ab12cd → la page /r/ demande au Sheet le numéro + le message, puis ouvre WhatsApp.
 // L'alias (autre adresse du même site Vercel) n'est pas capturé par l'app installée, contrairement à willshop-app.vercel.app.
-var SHORT_BASE_ = "https://willshop-app.vercel.app"; // domaine public (l'autre adresse Vercel demande une connexion)
+var SHORT_BASE_ = "https://wshop-r.vercel.app"; // adresse à part : l'app installée ne la capture pas (lien = base + "/" + ID → api/r.js)
 function lienSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Liens");
   if (!sh) { sh = ss.insertSheet("Liens"); sh.appendRow(["ID", "Tél", "Message", "Créé le"]); sh.setFrozenRows(1); sh.getRange("A:B").setNumberFormat("@"); }
@@ -248,7 +248,7 @@ function lienCourt_(tel, msg) {
     c.put("lk_" + h, id, 21600);
   }
   var base = PropertiesService.getScriptProperties().getProperty("SHORT_BASE") || SHORT_BASE_;
-  return base + "/r/?i=" + id;
+  return base + "/" + id;
 }
 function lienOuvrir_(id) {
   id = String(id || "").replace(/[^a-z0-9]/g, "").slice(0, 8); if (id.length !== 6) throw new Error("Lien invalide");

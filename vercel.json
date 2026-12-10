@@ -35,5 +35,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/:id([a-z0-9]{6})",
+      "destination": "/api/r?i=:id"
+    }
   ]
 }
