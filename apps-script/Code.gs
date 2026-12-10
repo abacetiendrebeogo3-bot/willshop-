@@ -370,7 +370,9 @@ function agentMsg_(d, gjid, owner) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
-  if (self) agentReply_(info || res); // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
+  var pq1 = self ? agentPending_() : null, rep1 = ""; // en pleine routine : on traite, puis on reprend là où on était
+  if (pq1) rep1 = "\n\n↩️ *On reprend :* " + (pq1.key === "mrelall" ? "tes relances. Écris *1* quand c'est fait ✅" : "\n" + pq1.t + "\n\n" + pq1.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n"));
+  if (self) agentReply_((info || res) + rep1); // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 function agentEcoute_(key) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -757,8 +759,8 @@ function agentAnswer_(txt) {
   var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1];
   if (!k && /^(oui|ok|yes|ouais)\b/.test(low)) k = "1";
   if (!k && /^(non|no|pas encore)\b/.test(low)) k = String(q.o.length);
-  if (!k && q.fix) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
-  if (!k && q.row) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
+  if (!k && q.fix && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
+  if (!k && q.row && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
     if (mo) { agentSkip_(q.key); agentLog_("Wilfried", txt, mo.res); agentAsk_(null, mo.msg); return true; } }
   if (!k || !q.o[k - 1]) return false;
   var o = q.o[k - 1], out = "";
