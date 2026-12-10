@@ -213,6 +213,24 @@ function agentData_() {
   return { branche: !!g, rows: rows };
 }
 function noAcc_(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+// Lien WhatsApp direct (wa.me) avec le message déjà écrit : il s'ouvre dans WhatsApp, pas dans l'app WillShop.
+// t = numéro (8 chiffres = Burkina, sinon numéro complet avec indicatif). k : s, n, i, m, p, r, l, d (voir r/index.html)
+var WA_FULL_ = {};
+function waLink_(t, k, c, p) {
+  var d = String(t || "").replace(/\D/g, ""); d = WA_FULL_[d] || d; if (d.length === 8) d = "226" + d;
+  c = String(c || "").replace(/[^A-Za-zÀ-ÿ' -]/g, "").trim(); if (c.length < 3 || c.length > 20) c = ""; else c = c.charAt(0).toUpperCase() + c.slice(1).toLowerCase();
+  var hasP = !!p; p = p || "notre produit";
+  var bj = "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\n";
+  var msg = k === "n" ? bj + "On a bien reçu ta commande de " + p + " 🙏\nOn te livre à quelle heure aujourd'hui ?"
+    : k === "i" ? bj + "On a essayé de t'appeler pour ton " + p + ".\nTu es disponible aujourd'hui pour la livraison ? 🛵"
+    : k === "s" ? (hasP ? bj + "Je reviens vers toi pour le " + p + " 😊\nTu es toujours intéressé(e) ? On peut te livrer aujourd'hui 🛵" : bj + "Tu as pu voir mon message ? 😊")
+    : k === "l" ? bj + "On devait te livrer ton " + p + " 🙏\nOn passe aujourd'hui ? Dis-moi l'heure qui t'arrange 🛵"
+    : k === "d" ? bj + "Comme convenu, petit rappel pour aujourd'hui 😊\nTu as pu faire le dépôt ? Dis-moi quand c'est fait 🙏"
+    : k === "r" ? bj + "Désolé pour le retard 🙏 Je suis là maintenant.\n" + (hasP ? "Tu veux toujours le " + p + " ? On peut te livrer aujourd'hui 🛵" : "Comment je peux t'aider ? 😊")
+    : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
+    : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
+  return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
+}
 function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
 function agentWho_(d, owner) {
   var t = team_().filter(function (m) { return m.actif; });
@@ -441,7 +459,7 @@ function agentRelance_() {
     var nom = cli_(x.r), p = String(x.r[1] || "").replace(/\s*\(.*\)\s*$/, ""), pre = nom && !/^client/i.test(nom) ? nom.split(" ")[0] : "";
     var who = pre || x.tel.replace(/(\d{2})(?=\d)/g, "$1 ");
     t.push("", ic[x.k] + " *" + who + "* · " + p + " · _" + lb[x.k] + "_",
-      "https://willshop-app.vercel.app/r/?t=" + x.tel + "&k=" + code[x.k] + "&p=" + enc(p) + (pre ? "&c=" + enc(pre) : ""));
+      waLink_(x.tel, code[x.k], pre, p));
   });
   return t.join("\n");
 }
@@ -490,7 +508,7 @@ function agentMatinList_() {
   var d0 = new Date(); var today0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate()), J = 86400000;
   var jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], jourAuj = jours[d0.getUTCDay()];
   var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
-  var lien = function (t, k, c, p) { return "https://willshop-app.vercel.app/r/?t=" + t + "&k=" + k + (p ? "&p=" + encodeURIComponent(p) : "") + (c && !/\d/.test(c) ? "&c=" + encodeURIComponent(c) : ""); };
+  var lien = waLink_;
   var fait = [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Pas besoin", a: { say: "👌" } }];
   var MSGK = { l: "on passe le livrer aujourd'hui ?", n: "confirmer la commande", i: "on a essayé d'appeler", r: "excuses pour le retard", m: "comme promis, on livre aujourd'hui ?", s: "tu es toujours intéressé ?", d: "rappel du jour convenu" };
   // Fiche claire : qui, quoi, ce qui s'est passé, puis le lien avec le message déjà écrit
@@ -511,6 +529,7 @@ function agentMatinList_() {
   var w = waData_(3), L = {}, pause = {}, iso = function (ms) { return new Date(now - ms).toISOString(); };
   w.suivi.forEach(function (x) { if (/perso/i.test(x[1]) || (/pause/i.test(x[1]) && x[2] > new Date().toISOString())) pause[last8_(x[0])] = 1; });
   w.msgs.forEach(function (m) { var t = last8_(m[1]); if (!t || pause[t]) return;
+    var fd = String(m[1]).replace(/\D/g, ""); if (fd.length > 8) WA_FULL_[t] = fd;
     var x = L[t] || (L[t] = { tel: t, nom: "", ins: [], insAt: [], out: 0 }); if (m[2] && m[3] === "IN") x.nom = m[2]; x.at = m[0]; x.sens = m[3];
     if (m[3] === "IN") { x.ins.push(String(m[4] || "")); x.insAt.push(m[0]); } else x.out++; });
   var prods = stockRows_().map(function (s) { return s.produit; });
@@ -533,7 +552,7 @@ function agentMatinList_() {
       }
     }
     if (openTel[t]) return; // déjà une commande en cours : on la traite à l'étape 2
-    var merci = merciRe.test(last);
+    var merci = merciRe.test(last) || (/\b(merci|bien re[cç]u|j'?ai re[cç]u)\b/i.test(last) && !/\?/.test(last));
     if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
       c.i = { t: t, who: who, l: hot + "📣 *" + who + "* : « " + court(last) + " »\n👉 " + lien(t, "r", who, p) }; cats.pub.push(c);
     } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
@@ -688,7 +707,7 @@ function agentNextQ_() {
     if (L.sens === "IN" && L.at < iso(30 * 60000) && !/^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i.test(L.lastIn || "")) attend.push(who);
     if (L.sens === "OUT" && L.at < iso(4 * 3600000) && L.at > iso(3 * 86400000))
       add({ key: "sil" + t, t: "🔁 *" + who + "* n'a pas répondu à ton message. Je te prépare une relance ?",
-        o: [{ l: "Oui", a: { say: "👉 Touche ici, puis envoie :\nhttps://willshop-app.vercel.app/r/?t=" + t + "&k=s" } }, { l: "Non", a: { say: "👌 OK." } }] });
+        o: [{ l: "Oui", a: { say: "👉 Touche ici, puis envoie :\n" + waLink_(t, "s") } }, { l: "Non", a: { say: "👌 OK." } }] });
   });
   if (attend.length) add({ key: "att" + attend.length + "_" + attend.slice(0, 3).join(""), t: "💬 " + attend.slice(0, 3).join(", ") + (attend.length > 3 ? " et " + (attend.length - 3) + " autre(s)" : "") + (attend.length > 1 ? " attendent" : " attend") + " ta réponse.", o: [{ l: "OK, j'y vais", a: { say: "👍" } }] });
   // 5. Stock bas
