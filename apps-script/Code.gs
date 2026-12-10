@@ -466,12 +466,12 @@ function agentMatin(force) {
   var pr = PropertiesService.getScriptProperties();
   pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 1 }));
   pr.deleteProperty("AGENT_Q");
-  var L = agentMatinList_(), n1 = L.filter(function (q) { return q.ph === 1; }).length, n3 = L.filter(function (q) { return q.ph === 3; }).length, boss = "";
+  var boss = "";
   try { boss = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {}
   boss = String(boss).split(" ")[0];
-  agentAsk_(null, "☀️ Bonjour" + (boss ? " " + boss : "") + " ! 3 étapes ce matin :\n1️⃣ Relances 💬 (" + n1 + ")\n2️⃣ On met de l'ordre 🧹 (livraisons, stock, caisse)\n3️⃣ Rendez-vous du jour 📅 (" + n3 + ")\n\n" + AGENT_PH_[1]);
+  agentAsk_(null, force ? "" : "☀️ Bonjour" + (boss ? " " + boss : "") + " !");
 }
-var AGENT_PH_ = { 1: "*Étape 1/3 : les relances* 💬\nUne par une 👇", 2: "*Étape 2/3 : on met de l'ordre* 🧹", 3: "*Étape 3/3 : les rendez-vous du jour* 📅" };
+var AGENT_PH_ = { 1: "", 2: "*Étape 2 : on met de l'ordre* 🧹", 3: "*Étape 3 : rendez-vous du jour* 📅" };
 // Date visée par un message client (« demain », « jeudi », « ce soir »…) ; 0 si rien
 function agentRdvDate_(txt, atIso) {
   var t = noAcc_(txt), d = new Date(String(atIso).slice(0, 10) + "T00:00:00Z").getTime(), J = 86400000;
@@ -490,13 +490,12 @@ function agentMatinList_() {
   var d0 = new Date(); var today0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate()), J = 86400000;
   var jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], jourAuj = jours[d0.getUTCDay()];
   var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
-  var lien = function (t, k, c, p) { return "https://willshop-app.vercel.app/r/?t=" + t + "&k=" + k + (p ? "&p=" + encodeURIComponent(p) : "") + (c && !/^\d/.test(c) ? "&c=" + encodeURIComponent(c) : ""); };
+  var lien = function (t, k, c, p) { return "https://willshop-app.vercel.app/r/?t=" + t + "&k=" + k + (p ? "&p=" + encodeURIComponent(p) : "") + (c && !/\d/.test(c) ? "&c=" + encodeURIComponent(c) : ""); };
   var fait = [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Pas besoin", a: { say: "👌" } }];
   var MSGK = { l: "on passe le livrer aujourd'hui ?", n: "confirmer la commande", i: "on a essayé d'appeler", r: "excuses pour le retard", m: "comme promis, on livre aujourd'hui ?", s: "tu es toujours intéressé ?", d: "rappel du jour convenu" };
   // Fiche claire : qui, quoi, ce qui s'est passé, puis le lien avec le message déjà écrit
   var fiche = function (ico, who, t, info, quoi, k, p) {
-    return ico + " *" + who + "* · 📱 " + telTxt_(t) + (info ? "\n_" + info + "_" : "") + "\n" + quoi +
-      "\n\n✉️ Message prêt (" + MSGK[k] + ").\nTouche, puis envoie 👇\n" + lien(t, k, who, p) + "\n\nEnsuite, dis-moi :";
+    return ico + " *" + who + "*" + (info ? " · " + info : "") + "\n" + quoi + "\n👉 " + lien(t, k, who, p);
   };
   var add = function (q) { if (skip.indexOf(q.key) < 0 && !seen[q.key]) { seen[q.key] = 1; out.push(q); } };
   var openTel = {}, rdvRow = {};
@@ -536,16 +535,21 @@ function agentMatinList_() {
     if (openTel[t]) return; // déjà une commande en cours : on la traite à l'étape 2
     var merci = merciRe.test(last);
     if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
-      c.q = { ph: 1, key: "mrel" + t, t: fiche(hot + "📣", who, t, p, "A écrit : « " + court(last) + " »\nJamais eu de réponse.", "r", p), o: fait }; cats.pub.push(c);
+      c.i = { t: t, who: who, l: hot + "📣 *" + who + "* : « " + court(last) + " »\n👉 " + lien(t, "r", who, p) }; cats.pub.push(c);
     } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
-      c.q = { ph: 1, key: "mrel" + t, t: fiche(hot + "💬", who, t, p, "Son dernier message : « " + court(last) + " »\nTu n'as pas répondu.", "r", p), o: fait }; cats.oubli.push(c);
+      c.i = { t: t, who: who, l: hot + "💬 *" + who + "* : « " + court(last) + " »\n👉 " + lien(t, "r", who, p) }; cats.oubli.push(c);
     } else if (x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) {
       var h = Math.round((now - new Date(x.at).getTime()) / 3600000);
-      c.q = { ph: 1, key: "mrel" + t, t: fiche(hot + "🔁", who, t, p, (last ? "Avait dit : « " + court(last) + " »\n" : "") + "Ne t'a plus répondu depuis " + (h >= 24 ? Math.round(h / 24) + " jour(s)" : h + " h") + ".", "s", p), o: fait }; cats.stop.push(c);
+      c.i = { t: t, who: who, l: hot + "🔁 *" + who + "* (silence " + (h >= 24 ? Math.round(h / 24) + " j" : h + " h") + ")" + (last ? " : « " + court(last) + " »" : "") + "\n👉 " + lien(t, "s", who, p) }; cats.stop.push(c);
     }
   });
   var tri = function (a, b) { return (b.hot - a.hot) || (a.at < b.at ? 1 : -1); }, n1 = 0;
-  ["pub", "oubli", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { if (n1 < 15) { n1++; add(c.q); } }); });
+  var its = [];
+  ["pub", "oubli", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { if (its.length < 15) its.push(c.i); }); });
+  if (its.length) add({ ph: 1, key: "mrelall", n: its.length,
+    t: "*Étape 1 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
+       "\n\nTouche chaque lien et envoie. Quand c'est fini :",
+    o: [{ l: "C'est fait ✅", a: { chk: its.map(function (x) { return { t: x.t, who: x.who }; }) } }, { l: "Plus tard", a: { say: "👌 OK, on passe à la suite." } }] });
   // ===== Étape 2 : mettre de l'ordre =====
   all.filter(function (r) { return !rdvRow[r.row] && /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - J); })
     .forEach(function (r) { var t = last8_(r[6]);
@@ -606,7 +610,7 @@ function agentAsk_(again, prefix) {
   }
   if (!q) { pr.deleteProperty("AGENT_Q"); if (prefix) agentReply_(prefix + "\n\n👌 C'est tout pour le moment."); return; }
   if (matin && q.ph) { var mo = agentMatinDay_() || {}; if (q.ph !== mo.ph) {
-    prefix = (prefix ? prefix + "\n\n" : "") + (mo.ph ? "✅ Étape " + mo.ph + " finie !\n\n" : "") + AGENT_PH_[q.ph];
+    if (AGENT_PH_[q.ph]) prefix = (prefix ? prefix + "\n\n" : "") + AGENT_PH_[q.ph];
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: q.ph })); } }
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
@@ -636,6 +640,12 @@ function agentAnswer_(txt) {
 }
 function agentDo_(a, q) {
   if (!a) return "👍";
+  if (a.chk) { // relances : on vérifie dans WhatsApp qui a vraiment reçu un message depuis la liste
+    var since = new Date(q.at || 0).toISOString(), sent = {};
+    waData_(1).msgs.forEach(function (m) { if (m[3] === "OUT" && m[0] >= since) sent[last8_(m[1])] = 1; });
+    var ok = a.chk.filter(function (x) { return sent[x.t]; }), ko = a.chk.filter(function (x) { return !sent[x.t]; });
+    return "✅ " + ok.length + "/" + a.chk.length + " relances envoyées." + (ko.length ? "\n⏳ Pas encore : " + ko.map(function (x) { return x.who; }).slice(0, 8).join(", ") + (ko.length > 8 ? "…" : "") : " Bravo 👏");
+  }
   if (a.say) return a.say;
   if (a.row) {
     var patch = a.livre ? { statut: "Livrée", paye: a.mode } : a.mode ? { paye: a.mode } : { statut: a.statut };
