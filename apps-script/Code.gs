@@ -297,7 +297,7 @@ function agentMsg_(d, gjid, owner) {
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
   var pq0 = self && !m ? agentPending_() : null;
-  if (pq0 && (pq0.fix || /^\s*([1-4](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt))) { // pq0.fix : il peut écrire la correction (produit, prix)
+  if (pq0 && (pq0.fix || pq0.row || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt))) { // pq0.fix : il peut écrire la correction (produit, prix)
     var did0 = String(d.key.id || ""), c1 = CacheService.getScriptCache();
     if (did0 && c1.get("ag_" + did0)) return;
     var me0 = agentWho_(d, owner);
@@ -605,13 +605,14 @@ function agentMatinList_() {
   agentVerQs_(all, add, 2);
   all.filter(function (r) { return !rdvRow[r.row] && /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - J); })
     .forEach(function (r) { var t = last8_(r[6]);
-      add({ ph: 2, key: "mliv" + r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
+      var parIA = agentNoProd_(r[1]) || /IA à vérifier/i.test(r[9]);
+      add({ ph: 2, key: "mliv" + r.row, row: r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), parIA ? "🤖 Notée par l'IA le " + String(r[0]).slice(0, 5) + " : vraie commande ou juste intéressé ?" : "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
       o: [{ l: "Message envoyé, on livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } },
-          { l: "Déjà livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
+          { l: "Déjà livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }] }); });
   all.filter(function (r) { return !rdvRow[r.row] && /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * J; })
     .forEach(function (r) { var inj = /^injoign/i.test(r[8]), t = last8_(r[6]);
-      add({ ph: 2, key: "mcmd" + r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
-        o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
+      add({ ph: 2, key: "mcmd" + r.row, row: r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
+        o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
   add({ ph: 2, key: "mstk", t: "📦 Tu as reçu de la marchandise depuis hier ?", o: [{ l: "Oui", a: { wait: "stock", say: "👍 Écris juste ce que tu as reçu.\nEx : *10 Kit Minceur*" } }, { l: "Non", a: { say: "👌" } }] });
   var st = stockRows_().filter(function (x) { return x.stock > 0 || x.stock <= x.seuil; });
   if (st.length) add({ ph: 2, key: "minv", t: "📦 L'app dit que tu as :\n" + st.map(function (x) { return (x.stock <= 0 ? "🔴 " : x.stock <= x.seuil ? "🟠 " : "🟢 ") + x.produit + " : *" + x.stock + "*"; }).join("\n") + "\n\nC'est ce que tu as vraiment ?",
@@ -623,7 +624,7 @@ function agentMatinList_() {
   add({ ph: 2, key: "mcash", t: "💵 Combien tu as en main ce matin (cash + Orange Money) ?" + (cprev.m !== undefined ? "\n_Dernier compte (" + cprev.j + ") : " + fmtF_(cprev.m) + "_" : ""), o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant.\nEx : *85000*" } }, { l: "Plus tard", a: { say: "👌" } }] });
   // ===== Étape 3 : rendez-vous du jour =====
   all.filter(function (r) { return rdvRow[r.row]; }).forEach(function (r) { var t = last8_(r[6]);
-    add({ ph: 3, key: "mrdl" + r.row, t: fiche("📅", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Livraison prévue *aujourd'hui*" + (/demain/i.test(r[7]) ? " (commandée hier pour demain)." : " (" + r[7] + ")."), "l", r[1]),
+    add({ ph: 3, key: "mrdl" + r.row, row: r.row, t: fiche("📅", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Livraison prévue *aujourd'hui*" + (/demain/i.test(r[7]) ? " (commandée hier pour demain)." : " (" + r[7] + ")."), "l", r[1]),
       o: [{ l: "Message envoyé, on livre", a: { row: r.row, statut: "En livraison" } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Reportée", a: { wait: 1, say: "👍 Reportée à quand ? Ex : *ligne " + r.row + " reportée samedi*" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
   rdv.forEach(add);
   var need = Object.keys(pend).filter(function (t) { return out.some(function (q) { return q.t.indexOf("{{L" + t + "}}") >= 0; }); });
@@ -723,7 +724,7 @@ function agentAsk_(again, prefix) {
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: q.ph })); } }
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
-  var txt = (prefix ? prefix + "\n\n" : "") + q.t + "\n\n" + q.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣"][i] + " " + o.l; }).join("\n");
+  var txt = (prefix ? prefix + "\n\n" : "") + q.t + "\n\n" + q.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n");
   agentReply_(txt);
   agentLog_("🤖 Question", q.t.replace(/\n/g, " "), "💬 " + txt);
 }
@@ -735,10 +736,12 @@ function agentLog_(qui, msg, res) {
 // Réponse « 1 », « 2 »… (ou oui / non) à la question en attente. Renvoie true si c'était une réponse.
 function agentAnswer_(txt) {
   var q = agentPending_(); if (!q) return false;
-  var low = noAcc_(txt).trim(), k = (low.match(/^([1-4])(️?⃣)?[\s.,;:!)]*$/) || [])[1];
+  var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1];
   if (!k && /^(oui|ok|yes|ouais)\b/.test(low)) k = "1";
   if (!k && /^(non|no|pas encore)\b/.test(low)) k = String(q.o.length);
   if (!k && q.fix) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
+  if (!k && q.row) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
+    if (mo) { agentSkip_(q.key); agentLog_("Wilfried", txt, mo.res); agentAsk_(null, mo.msg); return true; } }
   if (!k || !q.o[k - 1]) return false;
   var o = q.o[k - 1], out = "";
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
@@ -762,7 +765,7 @@ function agentDo_(a, q) {
     api("update", AGENT_CRED_, { row: a.row, patch: patch });
     if (a.livre) agentVerAdd_(a.row);
     if (a.livre) { var cm = ss_().getSheetByName("Commandes"); if (!cm.getRange(a.row, 17).getDisplayValue()) cm.getRange(a.row, 17).setValue(stamp_()); }
-    return a.livre ? "✅ Livrée et payée (" + a.mode + ")." : a.mode ? "✅ Paiement noté (" + a.mode + ")." : "✅ Noté : " + a.statut + ".";
+    return a.livre ? "✅ Livrée et payée (" + a.mode + ")." : a.mode ? "✅ Paiement noté (" + a.mode + ")." : a.statut === "Prospect" ? "🙋 OK, pas une commande. Je le garde comme prospect à relancer." : "✅ Noté : " + a.statut + ".";
   }
   return "👍";
 }
@@ -865,7 +868,8 @@ function agentModif_(body) {
   var b = cm.getRange(row, 1, 1, 26).getDisplayValues()[0], nm = cli_(b) || "Client", rest = String(body).replace(/\bl(?:igne)?\s*\d+\b/i, " ");
   var lr = noAcc_(rest), mode = /\b(om|orange)\b/.test(lr) ? "Orange Money" : /\bmoov\b/.test(lr) ? "Moov Money" : "Espèces";
   var patch = {}, dit = [], m;
-  if (/\bannul/.test(lr)) { patch.statut = "Annulée"; dit.push("❌ Annulée"); }
+  if (/pas (une |de )?(vraie |vrai )?commande|pas (encore )?confirm|juste (interess|besoin|demand|renseign)|prospect|simple interet|il a juste/.test(lr)) { patch.statut = "Prospect"; dit.push("🙋 Pas une commande : gardé comme prospect à relancer"); }
+  else if (/\bannul/.test(lr)) { patch.statut = "Annulée"; dit.push("❌ Annulée"); }
   else if (/\blivr[ee]e?s?\b|\blivre\b/.test(lr) && !/en livraison/.test(lr)) { patch.statut = "Livrée"; if (!b[18]) patch.paye = mode; dit.push("✅ Livrée" + (patch.paye ? " et payée (" + mode + ")" : "")); }
   else if (/\bpaye/.test(lr)) { patch.paye = mode; dit.push("💰 Payée (" + mode + ")"); }
   else if (/en livraison/.test(lr)) { patch.statut = "En livraison"; dit.push("🛵 En livraison"); }
