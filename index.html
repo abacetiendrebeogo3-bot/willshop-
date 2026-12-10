@@ -1671,6 +1671,7 @@ function renderDash() {
   const low = st.filter(x => x.dispo <= (x.seuil || 0)).length;
   const d = new Date();
   return `<p class="tg-h">${hello()} ${firstName()} 👋</p><p class="tg-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</p>
+  ${(() => { const L = svData && svData.last ? new Date(svData.last).getTime() : 0, m = L ? Math.round((Date.now() - L) / 60000) : 0, h = new Date().getUTCHours(); return L && m >= 90 && h >= 9 && h <= 21 ? `<button class="db-alert" data-tabgo="wa" style="background:#FDECEA;color:#B3261E">🚨 WhatsApp : aucun message depuis <b>${m >= 120 ? Math.round(m / 60) + " h" : m + " min"}</b> · reconnecter ›</button>` : ""; })()}
   ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
   <section class="db-card"><h2>💰 Argent du jour</h2>
     <div class="db-money"><div class="m main"><b>${nF(enc)}</b><span>encaissé</span></div><div class="m"><b>${pubT === null ? "?" : nF(pub)}</b><span>pub</span></div><div class="m"><b style="color:${reste < 0 ? "var(--bad)" : "var(--ok)"}">${nF(reste)}</b><span>il reste*</span></div></div>
@@ -3810,7 +3811,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 71; // même numéro que willshop-vN dans sw.js
+const APP_V = 72; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
