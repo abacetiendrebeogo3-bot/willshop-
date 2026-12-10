@@ -450,12 +450,12 @@ function agentCoach() {
 }
 function agentChat_(txt) {
   var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
-  var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + r[8] + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
+  var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + (iaWait_(r) ? "À CONFIRMER (vue par l'IA, PAS validée par Wilfried, ne pas compter)" : r[8]) + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
   var hist = [], sh = agentSheet_(), n = sh.getLastRow();
   if (n >= 2) sh.getRange(Math.max(2, n - 5), 1, Math.min(6, n - 1), 4).getDisplayValues().forEach(function (h) { hist.push("Wilfried : " + h[2] + "\nAgent : " + h[3]); });
   var pq = agentPending_();
   var ctx = (pq ? "QUESTION EN ATTENTE posée à Wilfried : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() +
-    "\n\nCOMMANDES EN COURS (et livrées aujourd'hui) :\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
+    "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 20000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
@@ -487,10 +487,11 @@ function agentRows_() {
   var from = Math.max(2, n - 1500);
   return n < 2 ? [] : cm.getRange(from, 1, n - from + 1, 26).getDisplayValues().map(function (r, i) { r.row = from + i; return r; });
 }
+function iaWait_(r) { return /IA à vérifier/i.test(r[9]) && !/^(livr|annul|echec|échec|prosp)/i.test(r[8]); } // commande vue par l'IA, pas encore validée par Wilfried
 function cli_(r) { return r[25] || ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || ""); }
 function prix_(r) { return Number(String(r[3]).replace(/\D/g, "")) || 0; }
 function agentJour_() {
-  var all = agentRows_();
+  var all = agentRows_(), ia = all.filter(iaWait_); all = all.filter(function (r) { return !iaWait_(r); });
   var recues = all.filter(function (r) { return isToday_(r[0]) && !/^(prospect|annul)/i.test(r[8]); });
   var nouv = all.filter(function (r) { return /^nouv/i.test(r[8]); });
   var aLivrer = all.filter(function (r) { return /^(confirm|en livr|reprog)/i.test(r[8]); });
@@ -501,6 +502,7 @@ function agentJour_() {
     "🛒 " + recues.length + " reçue" + (recues.length > 1 ? "s" : "") + " · ✅ " + livrees.length + " livrée" + (livrees.length > 1 ? "s" : "") + " · 💰 " + fmtF_(cash)];
   if (nouv.length) { t.push("", "📞 *À appeler : " + nouv.length + "*"); nouv.slice(-5).forEach(function (r) { t.push(line(r)); }); if (nouv.length > 5) t.push("… +" + (nouv.length - 5)); }
   if (aLivrer.length) { t.push("", "🛵 *À livrer : " + aLivrer.length + "*"); aLivrer.slice(-5).forEach(function (r) { t.push(line(r)); }); if (aLivrer.length > 5) t.push("… +" + (aLivrer.length - 5)); }
+  if (ia.length) t.push("", "🤖 *Vues par l'IA, à valider : " + ia.length + "* (pas comptées)");
   if (!nouv.length && !aLivrer.length) t.push("", "😎 Rien en attente");
   return t.join("\n");
 }
@@ -580,7 +582,7 @@ function agentRdvDate_(txt, atIso) {
 }
 // Toutes les questions du matin, dans l'ordre. ph = étape (1 relances, 2 mise en ordre, 3 rendez-vous)
 function agentMatinList_() {
-  var now = Date.now(), all = agentRows_(), skip = agentSkip_(), out = [], seen = {};
+  var now = Date.now(), all = agentRows_(), skip = agentSkip_(), out = [], seen = {}, allIa = all; all = all.filter(function (r) { return !iaWait_(r); });
   var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
   var d0 = new Date(); var today0 = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate()), J = 86400000;
   var jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], jourAuj = jours[d0.getUTCDay()];
@@ -652,6 +654,7 @@ function agentMatinList_() {
       o: [{ l: "C'est fait ✅", a: { chk: [{ t: x.t, who: x.who }] } }, { l: "Pas besoin", a: { say: "👌" } }, { l: "Pause ⏸️", a: { pause: 1 } }] }); });
   // ===== Étape 2 : mettre de l'ordre =====
   agentVeilleQs_(add, 0);
+  agentIaQs_(allIa, add, 3);
   agentVerQs_(all, add, 3);
   var expe = function (r) { return (r[4] && !/ouaga/i.test(r[4])) || /\b(bobo|koudougou|ouahigouya|kaya|banfora|fada|tenkodogo|dedougou|dori|gaoua|ziniare|pouytenga|koupela|lome|abidjan|niamey|bamako|accra|cotonou|togo|ghana|mali|niger|benin|cote d.?ivoire)\b/.test(noAcc_(r[5])); };
   // ----- Expéditions (hors Ouaga) : dépôt d'avance → expédiée (compagnie) → colis récupéré -----
@@ -844,6 +847,19 @@ function agentVeilleQs_(add, ph) {
       o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\nEx : *Green Mask 3500 Saaba demain*" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille." } }, { l: "Déjà notée", a: { say: "👌" } }] };
     if (ph !== undefined) q.ph = ph; add(q); });
 }
+// Commandes créées par l'IA : Wilfried valide une par une. Puis, si besoin, produit + prix.
+function agentIaQs_(all, add, ph) {
+  var now = Date.now();
+  all.forEach(function (r) {
+    var age = now - (function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; })(r[0]);
+    if (age > 5 * 86400000) return;
+    var c = cli_(r) || telTxt_(last8_(r[6])), pv = (String(r[9]).match(/«\s*([\s\S]{0,160})/) || [])[1] || "", info = (agentNoProd_(r[1]) ? "produit ?" : r[1]) + " · " + (prix_(r) ? fmtF_(prix_(r)) : "prix ?") + (r[5] ? " · " + r[5] : ""), q;
+    if (iaWait_(r)) q = { key: "mia" + r.row, row: r.row, fix: r.row, t: "🤖 L'IA pense que *" + c + "* a commandé (" + String(r[0]).slice(0, 5) + ")\n📱 " + telTxt_(last8_(r[6])) + "\n" + info + (pv ? "\n💬 « " + pv.replace(/»\s*$/, "").trim() + " »" : "") + "\n\nC'est une vraie commande ?",
+      o: [{ l: "Oui, il a confirmé", a: { row: r.row, iaok: 1, n0: r[9] } }, { l: "Pas encore, juste intéressé", a: { row: r.row, statut: "Prospect" } }, { l: "Non, annule", a: { row: r.row, statut: "Annulée" } }] };
+    else if (/^(confirm|nouv)/i.test(r[8]) && /Créée par l'IA/i.test(r[9]) && (agentNoProd_(r[1]) || !prix_(r))) q = { key: "mpp" + r.row, row: r.row, fix: r.row, t: "📦 *" + c + "* : quel produit et quel prix ?\nEx : *Green Mask 3500*", o: [{ l: "Je ne sais pas encore", a: { say: "👌 Je te redemande plus tard." } }] };
+    if (!q) return; if (ph !== undefined) q.ph = ph; add(q);
+  });
+}
 function agentMatinQ_() { return agentMatinList_()[0] || null; }
 // Réponse à « 📦 Écris ce que tu as reçu » : « 10 Kit Minceur, 5 Green Mask » → entrées de stock
 function agentStockIn_(txt, inv) {
@@ -933,6 +949,7 @@ function agentDo_(a, q) {
     return "✅ Colis récupéré : commande terminée.";
   }
   if (a.row) {
+    if (a.iaok) { api("update", AGENT_CRED_, { row: a.row, patch: { statut: "Confirmée", note: String(a.n0 || "").replace(/\s*\[Tags:\s*IA à vérifier\]\s*/i, " ").replace(/\s+/g, " ").trim() } }); return "✅ Commande confirmée."; }
     var patch = a.livre ? { statut: "Livrée", paye: a.mode } : a.mode ? { paye: a.mode } : { statut: a.statut };
     api("update", AGENT_CRED_, { row: a.row, patch: patch });
     if (a.livre) agentVerAdd_(a.row);
@@ -943,13 +960,14 @@ function agentDo_(a, q) {
 }
 // La prochaine question à poser, dans l'ordre d'importance. Une question = { key, t (texte), o: [{ l (libellé), a (action) }] }
 function agentNextQ_() {
-  var now = Date.now(), all = agentRows_(), skip = agentSkip_(), cands = [];
+  var now = Date.now(), all = agentRows_(), skip = agentSkip_(), cands = [], allIa = all; all = all.filter(function (r) { return !iaWait_(r); });
   var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
   var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
   var add = function (q) { if (skip.indexOf(q.key) < 0) cands.push(q); };
   var openTel = {};
   all.forEach(function (r) { if (!/^(livr|annul|echec|échec)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
   agentVeilleQs_(add);
+  agentIaQs_(allIa, add);
   agentVerQs_(all, add);
   // 1. Livré ?
   all.filter(function (r) { return String(r[9]).indexOf("[Expédiée") < 0 && (/^en livr/i.test(r[8]) && now - when(r[17] || r[0]) > 3 * 3600000) || (/^confirm/i.test(r[8]) && (now - when(r[0]) > 20 * 3600000 || (/aujourd|ce soir/i.test(r[7]) && now - when(r[0]) > 4 * 3600000))); })
@@ -1189,9 +1207,9 @@ function api(action, cred, p) {
     var type = String(p.type || "commande").toLowerCase();
     var isProm = type === "promesse";
     var dateRelance = isProm ? String(p.dateRelance || "").trim().slice(0, 30) : "";
-    var statut = isProm ? "Promesse" : "Confirmée";
     var jour = isProm ? "À convenir" : String(p.jour || "Aujourd'hui").trim().slice(0, 50);
     var note = String(p.note || "").trim().slice(0, 400);
+    var statut = isProm ? "Promesse" : /IA à vérifier/i.test(note) ? "Nouvelle" : "Confirmée"; // vue par l'IA : jamais confirmée toute seule
     if (nom) note = ("[Client: " + nom + "] " + note).trim();
 
     var lkAdd = LockService.getScriptLock();
