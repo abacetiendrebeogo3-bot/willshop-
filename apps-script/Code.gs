@@ -330,7 +330,7 @@ function agentMsg_(d, gjid, owner) {
     if (wt && wt.w === "caisse" && Date.now() - wt.at < 2 * 3600000 && !/[a-z]{4,}/i.test(noAcc_(txt).replace(/fcfa|francs?|caisse/g, ""))) { // texte avec des produits : agentMaj_ s'en charge
       var mm = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{2,9})/);
       if (mm) { var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") }));
+        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now() }));
         pw0.deleteProperty("AGENT_WAIT");
         var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : "");
         agentLog_("Wilfried", "Caisse : " + txt, sc);
@@ -499,7 +499,8 @@ function agentChat_(txt) {
   if (n >= 2) sh.getRange(Math.max(2, n - 5), 1, Math.min(6, n - 1), 4).getDisplayValues().forEach(function (h) { hist.push("Wilfried : " + h[2] + "\nAgent : " + h[3]); });
   var pq = agentPending_();
   var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-  var caisseTxt = "EN CAISSE (tout l'argent qu'il a en main, cash + Orange Money ; c'est lui qui le donne avec « caisse X ») : " + (cai0.m !== undefined ? fmtF_(cai0.m) + " (dernier compte " + cai0.j + ")" : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
+  var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
+  var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné (demande-lui « caisse X »)") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -997,7 +998,7 @@ function agentMaj_(txt, pq) {
   if (!cai && !depense && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
   if (!cai && !pub && !motPub && !depense && (m = lt.match(/(?:en main|j'?\s?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/))) cai = m[1];
   var pubAuj = pubW === "pubj" || /^tpub/.test(pubQ) || /aujourd/.test(lt);
-  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
+  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now() })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
   if (pub) { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (pubAuj ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: Number(pub), campagne: "Total (agent)" }); out.push("📣 Pub " + (pubAuj ? "d'aujourd'hui" : "d'hier") + " : *" + fmtF_(Number(pub)) + "*"); agentSkip_(pubAuj ? "tpub" : "mpub"); if (pubQ) skip = pubQ; if (pubW) PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); }
   if (cai || pub) montant = montant || (!prodIn ? [unMontant, unMontant] : null);
   if (!montant) String(txt).split(/[\n,;]+|\bet\b/).forEach(function (seg) {
@@ -1395,8 +1396,7 @@ function agentModif_(body) {
     var retour = /^livr/i.test(b[8]), mot = (rest.match(/(?:car|parce que|motif|raison|pcq|pck)\s*:?\s*([^\n]{2,120})/i) || [])[1] || rest.replace(/\b(refus[ée]*e?s?|retour(n[ée]*e?s?)?|a refus[ée]|il a|elle a|le client|la cliente|produit)\b/gi, " ").replace(/\s+/g, " ").trim();
     patch.statut = "Échec"; if (b[18] && /rembours|retour|rend/.test(lr)) patch.paye = ""; patch.note = (b[9] ? b[9] + " · " : "") + "[" + (retour ? "Retour" : "Refus") + (mot ? " : " + mot.slice(0, 120) : "") + "]";
     dit.push((retour ? "↩️ Retour" : "🚫 Refusée à la livraison") + (mot ? " : " + mot.slice(0, 60) : "") + (retour ? " · stock remis" : ""));
-    if (patch.paye === "") { var rb = prix_(b), cp = {}; try { cp = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-      if (cp.m !== undefined) { PropertiesService.getScriptProperties().setProperty("AGENT_CAISSE", JSON.stringify({ m: cp.m - rb, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); dit.push("💵 Caisse −" + fmtF_(rb) + " (remboursé)"); } } }
+    if (patch.paye === "") { var rb = prix_(b); finSheet_().appendRow(["'" + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy"), "Sortie", rb, "WillShop", "remboursement " + nm, "Retour ligne " + row, new Date().toISOString()]); dit.push("💵 −" + fmtF_(rb) + " (remboursé)"); } }
   else if (/\bannul/.test(lr)) { patch.statut = "Annulée"; dit.push("❌ Annulée"); }
   else if (/\blivr[ee]e?s?\b|\blivre\b/.test(lr) && !/en livraison/.test(lr)) { patch.statut = "Livrée"; if (!b[18] || modeDit) patch.paye = mode; dit.push("✅ Livrée" + (patch.paye ? " et payée (" + mode + ")" : "")); }
   else if (/\b(paye|paie|regle|encaiss)/.test(lr)) { patch.paye = mode; dit.push("💰 Payée (" + mode + ")"); }
@@ -1468,28 +1468,58 @@ function finSheet_() {
 var FIN_ACT_ = [["Willy Tiendre", /willy|tiendre|formation|starter|coaching|media ?buy|client pub/], ["Wilty", /wilty|musique|concert|maquis|orchestre|show|cachet|chant/], ["WillShop", /willshop|boutique/], ["Perso", /perso|maison|famille|manger|nourriture|repas|transport|essence|carburant|credit|loyer|sante/]];
 // #argent sortie 1500 manger [caisse] · #argent entree 20000 willy formation · #argent point [semaine|mois]
 function agentArgent_(body) {
-  var lt = noAcc_(body).replace(/(\d)[\s.](?=\d{3}\b)/g, "$1"), mm = lt.match(/(\d{2,9})/), now = new Date();
-  if (!mm || /^\s*(point|bilan|resume)/.test(lt)) return agentFin_(/mois/.test(lt) ? "mois" : /semaine/.test(lt) ? "semaine" : "jour");
-  var mt = Number(mm[1]), entree = /entree|recu|gagne|encaiss|paye par|m'?a paye|a paye|rentre|vendu/.test(lt) && !/sortie|depense|pris|retire|achete|donne/.test(lt);
-  var act = "Perso"; for (var i = 0; i < FIN_ACT_.length; i++) if (FIN_ACT_[i][1].test(lt)) { act = FIN_ACT_[i][0]; break; }
-  if (!entree && act !== "Perso" && !/pour (willy|wilty|willshop|la formation|le concert)/.test(lt)) act = "Perso";
-  var caisse = !entree && /caisse/.test(lt);
-  var cat = lt.replace(/#?argent|sortie|entree|depense|caisse|willshop|dans la|de la|pour|j'?ai|pris|retire|f\b|fcfa|francs?|\d+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || (entree ? "revenu" : "divers");
+  var lt = noAcc_(body).replace(/(?:\+?226[\s.]*)?\b\d{2}[\s.]\d{2}[\s.]\d{2}[\s.]\d{2}\b/g, " ").replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1"), now = new Date();
+  if (!/\d{2,9}/.test(lt) || /^\s*(point|bilan|resume)/.test(lt)) return agentFin_(/mois/.test(lt) ? "mois" : /semaine/.test(lt) ? "semaine" : "jour");
+  // Plusieurs montants dans un message = plusieurs lignes (« wifi 750, café 150 et arachide 100 »)
+  var re = /(\d{2,9})\s*(?:f\b|fcfa\b|francs?\b|frs?\b)?/g, ms = [], m;
+  while ((m = re.exec(lt))) ms.push({ v: Number(m[1]), a: m.index, b: m.index + m[0].length });
+  var glob = /\bentree|\brecu\b|\bgagne|encaiss|paye par|m'?a paye|\ba paye|rentre|vendu/.test(lt) && !/\bsortie|depense|\bpris\b|retire|achete|donne/.test(lt);
+  var caisse = !glob && /caisse/.test(lt);
+  var STOP = /#?argent|\bsortie\b|\bentree\b|depense[sr]?|\bcaisse\b|\bwillshop\b|dans la|de la|\bpour\b|j'?ai|\bje\b|\bpris\b|\bprendre\b|retire|achete|\bun\b|\bune\b|\bdu\b|\bde\b|\bdes\b|\ble\b|\bla\b|\bl'|\bles\b|\bet\b|\ba\b|\bà\b|toute ?suite|maintenant|aujourd'?hui|\bf\b|fcfa|francs?|\bfrs?\b|[,;:.+!?]/g;
+  var clean = function (t) { return t.replace(STOP, " ").replace(/\s+/g, " ").trim(); };
+  var apres = ms.length && !clean(lt.slice(0, ms[0].a)); // « 2000 taxi, 1500 repas » : l'objet vient APRÈS le montant
+  var items = ms.map(function (x, k) {
+    var before = lt.slice(k ? ms[k - 1].b : 0, x.a), after = lt.slice(x.b, k + 1 < ms.length ? ms[k + 1].a : lt.length);
+    var lab = apres ? clean(after.split(/\bet\b|,|;/)[0]) : clean(before); if (!lab) lab = apres ? clean(before) : clean(after.split(/\bet\b|,|;/)[0]);
+    var ctx = before + " " + after, entree = glob || (/\brecu\b|\bgagne|m'?a paye|\ba paye|rentre/.test(ctx) && !/\bpris\b|achete|depense/.test(ctx));
+    var act = "Perso"; for (var i = 0; i < FIN_ACT_.length; i++) if (FIN_ACT_[i][1].test(ctx + " " + lt)) { act = FIN_ACT_[i][0]; break; }
+    if (!entree && act !== "Perso" && !/pour (willy|wilty|willshop|la formation|le concert)/.test(ctx)) act = "Perso";
+    return { v: x.v, lab: (lab || (entree ? "revenu" : "divers")).slice(0, 40), entree: entree, act: act };
+  }).filter(function (x) { return x.v >= 10 && x.v <= 5000000; });
+  if (!items.length) return agentFin_("jour");
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { finSheet_().appendRow(["'" + Utilities.formatDate(now, "GMT", "dd/MM/yyyy"), entree ? "Entrée" : "Sortie", mt, act, cat, caisse ? "Pris dans la caisse WillShop (sortie boss)" : "", now.toISOString()]); }
+  try { var sh = finSheet_(), d = "'" + Utilities.formatDate(now, "GMT", "dd/MM/yyyy");
+    sh.getRange(sh.getLastRow() + 1, 1, items.length, 7).setValues(items.map(function (x) { return [d, x.entree ? "Entrée" : "Sortie", x.v, x.act, x.lab, caisse ? "Pris dans la caisse WillShop (sortie boss)" : "", now.toISOString()]; })); }
   finally { lock.releaseLock(); }
-  var plus = "";
-  if (caisse) { var pr = PropertiesService.getScriptProperties(), c = {}; try { c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-    if (c.m !== undefined) { c.m = Math.max(0, c.m - mt); c.j = Utilities.formatDate(now, "GMT", "dd/MM HH'h'mm"); pr.setProperty("AGENT_CAISSE", JSON.stringify(c)); plus = "\n💵 Caisse WillShop : " + fmtF_(c.m) + " (sortie boss)"; } }
+  var sum = items.reduce(function (t, x) { return t + (x.entree ? x.v : -x.v); }, 0), lignes;
+  if (items.length === 1) lignes = items[0].entree ? "✅ +" + fmtF_(items[0].v) + " · " + items[0].act : "✅ -" + fmtF_(items[0].v) + " · " + items[0].lab;
+  else lignes = "✅ Noté (" + items.length + ") :\n" + items.map(function (x) { return (x.entree ? "➕ " : "➖ ") + x.lab + " " + fmtF_(x.v); }).join("\n") + "\n= *" + (sum < 0 ? "−" : "+") + fmtF_(Math.abs(sum)) + "*";
+  var cn = agentCaisseNow_(), plus = cn && !cn.old ? "\n💵 En main maintenant : *" + fmtF_(cn.now) + "*" : "";
   var f = agentFinCalc_("mois"), alerte = f.sortPerso > f.entTot && (f.entTot > 0 || f.sortPerso >= 20000) ? "\n⚠️ Ce mois tu dépenses plus (" + fmtF_(f.sortPerso) + ") que tu ne gagnes (" + fmtF_(f.entTot) + ")." : "";
-  return (entree ? "✅ +" + fmtF_(mt) + " · " + act : "✅ -" + fmtF_(mt) + " · " + cat) + plus + alerte;
+  return lignes + plus + alerte;
+}
+// Argent en main MAINTENANT = dernier compte donné (« caisse X ») + ventes encaissées depuis − dépenses notées depuis (+ revenus perso notés depuis).
+// Un seul porte-monnaie (AGENT_WALLET ≠ "2") : toute dépense perso sort de cet argent.
+function agentCaisseNow_() {
+  var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+  if (c.m === undefined) return null;
+  var at = Number(c.at) || 0;
+  if (!at) { var mj = String(c.j || "").match(/(\d{2})\/(\d{2})(?:\/(\d{4}))?\s+(\d{2})\s*[h:]\s*(\d{2})/); if (mj) at = Date.UTC(mj[3] ? +mj[3] : new Date().getUTCFullYear(), +mj[2] - 1, +mj[1], +mj[4], +mj[5]); }
+  if (!at) return { now: c.m, base: c.m, j: c.j, enc: 0, sort: 0, ent: 0, old: 1 };
+  var un = PropertiesService.getScriptProperties().getProperty("AGENT_WALLET") !== "2", enc = 0, sort = 0, ent = 0, nS = 0;
+  var fr = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
+  try { agentRows_().forEach(function (r) { if (r[18] && fr(r[18]) > at && !/^(annul|echec|échec)/i.test(r[8])) enc += prix_(r); }); } catch (e) {}
+  try { var sh = finSheet_(), n = sh.getLastRow(); if (n > 1) sh.getRange(2, 1, n - 1, 7).getDisplayValues().forEach(function (r) {
+    var t = new Date(r[6]).getTime(); if (!(t > at)) return; var v = Number(String(r[2]).replace(/\D/g, "")) || 0;
+    if (r[1] === "Sortie" && (un || /caisse/i.test(r[5]) || r[3] === "WillShop")) { sort += v; nS++; } else if (r[1] === "Entrée" && un && r[3] !== "WillShop") ent += v; }); } catch (e) {}
+  return { now: c.m + enc - sort + ent, base: c.m, j: c.j, enc: enc, sort: sort, nS: nS, ent: ent };
 }
 function agentFinCalc_(per) {
   var J = 86400000, now = new Date(), d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()), a = per === "mois" ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) : per === "semaine" ? d0 - ((now.getUTCDay() + 6) % 7) * J : d0;
   var sh = finSheet_(), n = sh.getLastRow(), rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 6).getDisplayValues(), o = { ent: {}, sort: {}, entTot: 0, sortPerso: 0, caisse: 0 };
   rows.forEach(function (r) { var m = String(r[0]).replace(/^'/, "").match(/(\d{2})\/(\d{2})\/(\d{4})/); if (!m || Date.UTC(+m[3], +m[2] - 1, +m[1]) < a) return;
     var v = Number(String(r[2]).replace(/\D/g, "")) || 0;
-    if (r[1] === "Entrée") { o.ent[r[3]] = (o.ent[r[3]] || 0) + v; o.entTot += v; } else { o.sort[r[4]] = (o.sort[r[4]] || 0) + v; o.sortPerso += v; if (/caisse/i.test(r[5])) o.caisse += v; } });
+    if (r[1] === "Entrée") { o.ent[r[3]] = (o.ent[r[3]] || 0) + v; o.entTot += v; } else if (r[3] !== "WillShop") { o.sort[r[4]] = (o.sort[r[4]] || 0) + v; o.sortPerso += v; if (/caisse/i.test(r[5])) o.caisse += v; } });
   return o;
 }
 function agentFin_(per) {
