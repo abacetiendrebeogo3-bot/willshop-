@@ -320,6 +320,14 @@ function agentMsg_(d, gjid, owner) {
         agentLog_("Wilfried", "Caisse : " + txt, sc);
         if (agentMatinOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
+    if (wt && wt.w === "pub" && Date.now() - wt.at < 2 * 3600000) {
+      var mpb = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{1,9})/), me3 = agentWho_(d, owner);
+      if (mpb && me3) { var mt3 = Number(mpb[1].replace(/\D/g, "")), sp = "";
+        AGENT_CRED_ = {}; AGENT_ME_ = me3;
+        try { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - 86400000), "GMT", "dd/MM/yyyy"), montant: mt3, campagne: "Total (agent)" }); sp = "✅ Pub d'hier notée : *" + fmtF_(mt3) + "*"; }
+        catch (e) { sp = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+        pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Pub : " + txt, sp); if (agentMatinOn_()) agentAsk_(null, sp); else agentReply_(sp); return; }
+    }
     if (wt && (wt.w === "stock" || wt.w === "inv") && Date.now() - wt.at < 2 * 3600000) {
       var me2 = agentWho_(d, owner);
       if (me2) { AGENT_CRED_ = {}; AGENT_ME_ = me2; var so = "";
@@ -524,7 +532,7 @@ function agentMatin(force) {
   boss = String(boss).split(" ")[0];
   agentAsk_(null, force ? "" : "☀️ Bonjour" + (boss ? " " + boss : "") + " !");
 }
-var AGENT_PH_ = { 1: "", 2: "*Étape 2 : on met de l'ordre* 🧹", 3: "*Étape 3 : rendez-vous du jour* 📅" };
+var AGENT_PH_ = { 1: "", 2: "", 3: "*Étape 3 : on met de l'ordre* 🧹", 4: "*Étape 4 : rendez-vous du jour* 📅" }; // 1 le point (argent, pub, stock) · 2 relances · 3 ordre · 4 rendez-vous
 // Date visée par un message client (« demain », « jeudi », « ce soir »…) ; 0 si rien
 function agentRdvDate_(txt, atIso) {
   var t = noAcc_(txt), d = new Date(String(atIso).slice(0, 10) + "T00:00:00Z").getTime(), J = 86400000;
@@ -584,7 +592,7 @@ function agentMatinList_() {
       var dv = agentRdvDate_(x.ins[i], x.insAt[i]);
       if (dv === today0 && String(x.insAt[i]).slice(0, 10) < new Date(today0).toISOString().slice(0, 10)) {
         var dep = /(depot|payer|paye|envoy|transf|orange|moov|argent|l'?argent)/i.test(noAcc_(x.ins[i]));
-        rdv.push({ ph: 3, key: "mrdv" + t, t: fiche(dep ? "💰" : "📅", who, t, p, "Avait dit le " + String(x.insAt[i]).slice(8, 10) + "/" + String(x.insAt[i]).slice(5, 7) + " : « " + court(x.ins[i]) + " »\nC'est aujourd'hui !", dep ? "d" : "m", p),
+        rdv.push({ ph: 4, key: "mrdv" + t, t: fiche(dep ? "💰" : "📅", who, t, p, "Avait dit le " + String(x.insAt[i]).slice(8, 10) + "/" + String(x.insAt[i]).slice(5, 7) + " : « " + court(x.ins[i]) + " »\nC'est aujourd'hui !", dep ? "d" : "m", p),
           o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Déjà fait", a: { say: "👌" } }, { l: "Pas besoin", a: { say: "👌" } }] });
         return;
       }
@@ -606,51 +614,57 @@ function agentMatinList_() {
   ["pub", "oubli", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { if (its.length < 15) its.push(c.i); }); });
   if (skip.indexOf("mrelall") >= 0) its = []; // étape 1 déjà faite : pas besoin de refaire les liens
   its.forEach(function (x) { if (!pend[x.t]) pend[x.t] = x; x.l += "\n👉 {{L" + x.t + "}}"; });
-  if (its.length) add({ ph: 1, key: "mrelall", n: its.length,
-    t: "*Étape 1 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus · 🧴 déjà cliente_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
+  if (its.length) add({ ph: 2, key: "mrelall", n: its.length,
+    t: "*Étape 2 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus · 🧴 déjà cliente_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
        "\n\nTouche chaque lien et envoie. Quand c'est fini :",
     o: [{ l: "C'est fait ✅", a: { chk: its.map(function (x) { return { t: x.t, who: x.who }; }) } }, { l: "Plus tard", a: { say: "👌 OK, on passe à la suite." } }] });
   // ===== Étape 2 : mettre de l'ordre =====
-  agentVerQs_(all, add, 2);
+  agentVerQs_(all, add, 3);
   var expe = function (r) { return (r[4] && !/ouaga/i.test(r[4])) || /\b(bobo|koudougou|ouahigouya|kaya|banfora|fada|tenkodogo|dedougou|dori|gaoua|ziniare|pouytenga|koupela|lome|abidjan|niamey|bamako|accra|cotonou|togo|ghana|mali|niger|benin|cote d.?ivoire)\b/.test(noAcc_(r[5])); };
   // ----- Expéditions (hors Ouaga) : dépôt d'avance → expédiée (compagnie) → colis récupéré -----
   all.filter(function (r) { return expe(r) && !/^(livr|annul|echec|échec|prosp)/i.test(r[8]) && when(r[0]) < today0 && now - when(r[0]) < 10 * J; })
     .forEach(function (r) { var t = last8_(r[6]), ville = r[5] || r[4], info = r[1] + " · " + fmtF_(prix_(r)) + " · 🚌 " + ville, ship = (String(r[9]).match(/\[Expédiée ([^\]]+)\]/) || [])[1];
-      if (ship) add({ ph: 2, key: "mexr" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédiée (" + ship + ") : il a récupéré son colis ?", "e", r[1]),
+      if (ship) add({ ph: 3, key: "mexr" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédiée (" + ship + ") : il a récupéré son colis ?", "e", r[1]),
         o: [{ l: "Oui, colis récupéré ✅", a: { row: r.row, recu: 1 } }, { l: "Message envoyé", a: { say: "👍" } }, { l: "Pas encore", a: { say: "👌" } }] });
-      else if (r[18]) add({ ph: 2, key: "mexs" + r.row, row: r.row, t: "🚌 *" + nm(r) + "* · " + info + "\n✅ Payé d'avance : à expédier. Par quelle compagnie ?",
+      else if (r[18]) add({ ph: 3, key: "mexs" + r.row, row: r.row, t: "🚌 *" + nm(r) + "* · " + info + "\n✅ Payé d'avance : à expédier. Par quelle compagnie ?",
         o: [{ l: "STAF", a: { row: r.row, ship: "STAF", n0: r[9] } }, { l: "TSR", a: { row: r.row, ship: "TSR", n0: r[9] } }, { l: "Rahimo", a: { row: r.row, ship: "Rahimo", n0: r[9] } }, { l: "Autre compagnie", a: { row: r.row, ship: "autre", n0: r[9] } }, { l: "Pas encore expédiée", a: { say: "👌 Je te redemande demain." } }] });
-      else add({ ph: 2, key: "mexp" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédition : attend son dépôt (" + fmtF_(prix_(r)) + " + 1 000 F).", "x", r[1]),
+      else add({ ph: 3, key: "mexp" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédition : attend son dépôt (" + fmtF_(prix_(r)) + " + 1 000 F).", "x", r[1]),
         o: [{ l: "Dépôt reçu (Orange Money)", a: { row: r.row, mode: "Orange Money" } }, { l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] });
     });
   all.filter(function (r) { return !rdvRow[r.row] && !expe(r) && /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - J); })
     .forEach(function (r) { var t = last8_(r[6]);
       var parIA = agentNoProd_(r[1]) || /IA à vérifier/i.test(r[9]);
-      add({ ph: 2, key: "mliv" + r.row, row: r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), parIA ? "🤖 Notée par l'IA le " + String(r[0]).slice(0, 5) + " : vraie commande ou juste intéressé ?" : "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
+      add({ ph: 3, key: "mliv" + r.row, row: r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), parIA ? "🤖 Notée par l'IA le " + String(r[0]).slice(0, 5) + " : vraie commande ou juste intéressé ?" : "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
       o: [{ l: "Message envoyé, on livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } },
           { l: "Déjà livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }] }); });
   all.filter(function (r) { return !rdvRow[r.row] && !expe(r) && /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * J; })
     .forEach(function (r) { var inj = /^injoign/i.test(r[8]), t = last8_(r[6]);
-      add({ ph: 2, key: "mcmd" + r.row, row: r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
+      add({ ph: 3, key: "mcmd" + r.row, row: r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
         o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
-  add({ ph: 2, key: "mstk", t: "📦 Tu as reçu de la marchandise depuis hier ?", o: [{ l: "Oui", a: { wait: "stock", say: "👍 Écris juste ce que tu as reçu.\nEx : *10 Kit Minceur*" } }, { l: "Non", a: { say: "👌" } }] });
+  add({ ph: 1, key: "mstk", t: "📦 Tu as reçu de la marchandise depuis hier ?", o: [{ l: "Oui", a: { wait: "stock", say: "👍 Écris juste ce que tu as reçu.\nEx : *10 Kit Minceur*" } }, { l: "Non", a: { say: "👌" } }] });
   var st = stockRows_().filter(function (x) { return x.stock > 0 || x.stock <= x.seuil; });
-  if (st.length) add({ ph: 2, key: "minv", t: "📦 L'app dit que tu as :\n" + st.map(function (x) { return (x.stock <= 0 ? "🔴 " : x.stock <= x.seuil ? "🟠 " : "🟢 ") + x.produit + " : *" + x.stock + "*"; }).join("\n") + "\n\nC'est ce que tu as vraiment ?",
+  if (st.length) add({ ph: 1, key: "minv", t: "📦 L'app dit que tu as :\n" + st.map(function (x) { return (x.stock <= 0 ? "🔴 " : x.stock <= x.seuil ? "🟠 " : "🟢 ") + x.produit + " : *" + x.stock + "*"; }).join("\n") + "\n\nC'est ce que tu as vraiment ?",
     o: [{ l: "Oui, c'est juste", a: { say: "👌 Stock OK." } }, { l: "Non, je corrige", a: { wait: "inv", say: "👍 Écris le bon chiffre.\nEx : *Green Mask 4, Kit Maca 7*" } }] });
   var hier = Utilities.formatDate(new Date(now - J), "GMT", "dd/MM/yyyy"), hp = all.filter(function (r) { return String(r[18]).indexOf(hier) >= 0 && !/^annul/i.test(r[8]); });
   var tot = hp.reduce(function (s2, r) { return s2 + prix_(r); }, 0);
-  add({ ph: 2, key: "mcai", t: "💰 Hier : *" + fmtF_(tot) + "* encaissés (" + hp.length + " vente" + (hp.length > 1 ? "s" : "") + ").\nC'est juste ?", o: [{ l: "Oui, c'est juste", a: { say: "👌" } }, { l: "Non, il manque", a: { wait: 1, say: "👍 Dis-moi qui a payé et combien." } }] });
+  var recu = all.filter(function (r) { return String(r[0]).indexOf(hier) === 0 && !/^prosp/i.test(r[8]); }).length;
+  var pubH = 0, pubOk = false; try { pubRows_().forEach(function (x) { if (String(x[0]).replace(/^'/, "") === hier) { pubOk = true; pubH += Number(String(x[2]).replace(/\D/g, "")) || 0; } }); } catch (e) {}
+  var bas = stockRows_().filter(function (x) { return x.stock <= x.seuil; }).map(function (x) { return (x.stock <= 0 ? "🔴 " : "🟠 ") + x.produit + " " + x.stock; });
+  add({ ph: 1, key: "mcai", t: "📊 *Le point d'hier*\n💰 Encaissé : *" + fmtF_(tot) + "* (" + hp.length + " vente" + (hp.length > 1 ? "s" : "") + ")\n🛒 Commandes reçues : *" + recu + "*\n📣 Pub : " + (pubOk ? "*" + fmtF_(pubH) + "*" + (hp.length ? " → " + fmtF_(Math.round(pubH / hp.length)) + " par vente" + (pubH / hp.length > 2000 ? " ⚠️" : " ✅") : " → 0 vente ⚠️") : "pas notée") + (bas.length ? "\n📦 Stock bas : " + bas.join(" · ") : "\n📦 Stock : OK") + "\n\nL'encaissé est juste ?", o: [{ l: "Oui, c'est juste", a: { say: "👌" } }, { l: "Non, il manque", a: { wait: 1, say: "👍 Dis-moi qui a payé et combien." } }] });
+  if (!pubOk) add({ ph: 1, key: "mpub", t: "📣 Combien tu as dépensé en pub hier (en F) ?", o: [{ l: "Je te dis", a: { wait: "pub", say: "👍 Écris juste le montant en F.\nEx : *3600*" } }, { l: "Pas de pub hier", a: { say: "👌" } }] });
   var cprev = {}; try { cprev = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-  add({ ph: 2, key: "mcash", t: "💵 Combien tu as en main ce matin (cash + Orange Money) ?" + (cprev.m !== undefined ? "\n_Dernier compte (" + cprev.j + ") : " + fmtF_(cprev.m) + "_" : ""), o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant.\nEx : *85000*" } }, { l: "Plus tard", a: { say: "👌" } }] });
+  add({ ph: 1, key: "mcash", t: "💵 Combien tu as en main ce matin (cash + Orange Money) ?" + (cprev.m !== undefined ? "\n_Dernier compte (" + cprev.j + ") : " + fmtF_(cprev.m) + "_" : ""), o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant.\nEx : *85000*" } }, { l: "Plus tard", a: { say: "👌" } }] });
   // ===== Étape 3 : rendez-vous du jour =====
   all.filter(function (r) { return rdvRow[r.row]; }).forEach(function (r) { var t = last8_(r[6]);
-    add({ ph: 3, key: "mrdl" + r.row, row: r.row, t: fiche("📅", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Livraison prévue *aujourd'hui*" + (/demain/i.test(r[7]) ? " (commandée hier pour demain)." : " (" + r[7] + ")."), "l", r[1]),
+    add({ ph: 4, key: "mrdl" + r.row, row: r.row, t: fiche("📅", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), "Livraison prévue *aujourd'hui*" + (/demain/i.test(r[7]) ? " (commandée hier pour demain)." : " (" + r[7] + ")."), "l", r[1]),
       o: [{ l: "Message envoyé, on livre", a: { row: r.row, statut: "En livraison" } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Reportée", a: { wait: 1, say: "👍 Reportée à quand ? Ex : *ligne " + r.row + " reportée samedi*" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
   rdv.forEach(add);
   var need = Object.keys(pend).filter(function (t) { return out.some(function (q) { return q.t.indexOf("{{L" + t + "}}") >= 0; }); });
   var ia = need.length ? agentRelMsgs_(need.map(function (t) { return pend[t]; })) : {}, done = {};
   out.forEach(function (q) { q.t = q.t.replace(/\{\{L(\d+)\}\}/g, function (_, t) { var x = pend[t] || { t: t };
     return done[t] || (done[t] = ia[t] ? lienCourt_(WA_FULL_[t] || t, ia[t]) : lien(t, x.k, x.who, x.p)); }); });
+  var rang = { mcai: 0, mpub: 1, mcash: 2, mstk: 3, minv: 4 };
+  out = out.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return (a.q.ph - b.q.ph) || ((a.q.ph === 1 ? (rang[a.q.key] || 0) - (rang[b.q.key] || 0) : 0)) || (a.i - b.i); }).map(function (x) { return x.q; });
   return out;
 }
 // Messages de relance adaptés à ce que chaque client a dit (IA, 1 appel pour toute la liste, gardés pour la journée)
