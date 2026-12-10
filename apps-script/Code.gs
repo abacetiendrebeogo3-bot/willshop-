@@ -324,7 +324,7 @@ function agentMsg_(d, gjid, owner) {
         agentLog_("Wilfried", "Caisse : " + txt, sc);
         if (agentMatinOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
-    if (wt && wt.w === "cmd" && wt.x && Date.now() - wt.at < 3 * 3600000) {
+    if (wt && wt.w === "cmd" && wt.x && Date.now() - wt.at < 3 * 3600000 && agentProd_(txt)) {
       var me4 = agentWho_(d, owner);
       if (me4) { var sc4 = "";
         AGENT_CRED_ = {}; AGENT_ME_ = me4;
@@ -461,7 +461,9 @@ function agentChat_(txt) {
   var hist = [], sh = agentSheet_(), n = sh.getLastRow();
   if (n >= 2) sh.getRange(Math.max(2, n - 5), 1, Math.min(6, n - 1), 4).getDisplayValues().forEach(function (h) { hist.push("Wilfried : " + h[2] + "\nAgent : " + h[3]); });
   var pq = agentPending_();
-  var ctx = (pq ? "QUESTION EN ATTENTE posée à Wilfried : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() +
+  var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+  var caisseTxt = "EN CAISSE (tout l'argent qu'il a en main, cash + Orange Money ; c'est lui qui le donne avec « caisse X ») : " + (cai0.m !== undefined ? fmtF_(cai0.m) + " (dernier compte " + cai0.j + ")" : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
+  var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 20000) }) });
@@ -473,7 +475,8 @@ function agentChat_(txt) {
     var x = agentRun_(km[1], cmd);
     out = { res: x.res + " (via l'IA : " + cmd + ")", info: (reply ? reply + "\n\n" : "") + x.info, row: x.row || "" };
   }
-  if (!out.info) out.info = "🤔 Je n'ai pas compris. Écris #aide pour voir les raccourcis.";
+  if (!out.info && !agentChat_.again) { agentChat_.again = true; try { return agentChat_(txt + "\n(Réponds en texte, en 1 ou 2 lignes.)"); } finally { agentChat_.again = false; } }
+  if (!out.info) out.info = "🤔 Je n'ai pas bien saisi. Tu peux reformuler ?";
   return out;
 }
 var AGENT_AIDE_ = "🤖 *Cédric, ton agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)\n✏️ #modif ligne 30 annulée / reportée demain / prix 6500 / lieu Tanghin\n🔄 Mise à jour : « caisse 25500, 4 green mask, 3 barbe, pub hier 5000 »\n💪 « on travaille 2 h » → je te guide tâche par tâche";
@@ -539,7 +542,7 @@ function agentJour_() {
   var cash = all.filter(function (r) { return isToday_(r[18]) && !/^annul/i.test(r[8]); }).reduce(function (s, r) { return s + prix_(r); }, 0);
   var line = function (r) { return "👉 " + (cli_(r) || "Client") + " · " + r[1] + (r[5] ? " · " + r[5] : ""); };
   var t = ["📅 *Point de " + Utilities.formatDate(new Date(), "GMT", "HH'h'mm") + "*",
-    "🛒 " + recues.length + " reçue" + (recues.length > 1 ? "s" : "") + " · ✅ " + livrees.length + " livrée" + (livrees.length > 1 ? "s" : "") + " · 💰 " + fmtF_(cash)];
+    "🛒 " + recues.length + " reçue" + (recues.length > 1 ? "s" : "") + " · ✅ " + livrees.length + " livrée" + (livrees.length > 1 ? "s" : "") + " · 💰 encaissé aujourd'hui " + fmtF_(cash)];
   if (nouv.length) { t.push("", "📞 *À appeler : " + nouv.length + "*"); nouv.slice(-5).forEach(function (r) { t.push(line(r)); }); if (nouv.length > 5) t.push("… +" + (nouv.length - 5)); }
   if (aLivrer.length) { t.push("", "🛵 *À livrer : " + aLivrer.length + "*"); aLivrer.slice(-5).forEach(function (r) { t.push(line(r)); }); if (aLivrer.length > 5) t.push("… +" + (aLivrer.length - 5)); }
   if (ia.length) t.push("", "🤖 *Vues par l'IA, à valider : " + ia.length + "* (pas comptées)");
@@ -793,7 +796,9 @@ function agentNoProd_(p) { return !String(p || "").trim() || /^\?|a compl[eé]te
 function agentFix_(row, txt) {
   var lt = noAcc_(txt), best = "", patch = {}, dit = [];
   stockRows_().forEach(function (x) { var n = noAcc_(x.produit); if (n && lt.indexOf(n) >= 0 && n.length > best.length) best = x.produit; });
+  if (!best) { var pp0 = agentProd_(txt); if (pp0) best = pp0.produit; }
   var mp = String(txt).match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\b/), prix = mp ? Number(mp[1].replace(/\D/g, "")) : 0;
+  if (!best && !/^\s*(le )?(prix|c'?est|a)?\s*:?\s*\d{1,3}(?:[ .]?\d{3})*\s*(f|fcfa|francs?)?\s*[.!]*\s*$/.test(lt)) return ""; // « caisse 16000 », « pub 5000 »… : pas une correction de commande
   if (best) { patch.produit = best; dit.push("📦 " + best); }
   if (prix >= 100) { patch.prix = prix; dit.push("💰 " + fmtF_(prix)); }
   if (!dit.length) return "";
@@ -813,12 +818,13 @@ function agentMaj_(txt, pq) {
   var wt = null; try { wt = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {}
   var pubQ = pq && /^(mpub|tpub)/.test(pq.key) ? pq.key : "", pubW = wt && /^pubj?$/.test(wt.w) && Date.now() - wt.at < 2 * 3600000 ? wt.w : "";
   var cashQ = pq && /^(mcash|tenc|clocash)/.test(pq.key);
-  var motPub = /\bpubs?\b|publicite|facebook|\bfb\b|meta|campagne/.test(lt), depense = /\b(mis|mise?|depense|paye|payer|envoye|recharge|pris|prendre|retire|enleve|sorti|achete|donne|manger|gagne|recu)\b/.test(lt), motCai = /caisse|en main/.test(lt);
+  var motPub = /\bpubs?\b|publicite|facebook|\bfb\b|meta|campagne/.test(lt), depense = /\b(mis|mise?|depense|paye|payer|envoye|recharge|pris|prendre|retire|enleve|sorti|achete|donne|manger|gagne|recu|encaisse|encaisser)\b/.test(lt), motCai = /caisse|en main/.test(lt);
   var unMontant = (m = lt.match(/(\d{2,9})/)) ? m[1] : "", prodIn = !!agentProd_(txt);
   var cai = "", pub = "";
   // 1) la question en cours décide : pub en cours → le montant est la pub ; caisse en cours → la caisse (sauf si « pub » est écrit)
-  if ((pubQ || pubW) && unMontant && !motCai && !prodIn) pub = unMontant;
-  else if (cashQ && unMontant && !motPub && !depense && !prodIn) cai = unMontant;
+  var autreSujet = /manger|nourriture|pris|retire|enleve|encaiss|perso|achete|transport|loyer|famille|willy|wilty|client|stock|combien|\?/.test(lt);
+  if ((pubQ || pubW) && unMontant && !motCai && !prodIn && !autreSujet) pub = unMontant;
+  else if (cashQ && unMontant && !motPub && !depense && !prodIn && !autreSujet) cai = unMontant;
   // 2) sinon, les mots décident
   if (!pub && (m = lt.match(/\bpubs?\D{0,25}?(\d{2,9})|(\d{2,9})\s*(?:f|fcfa|francs?)?\s*(?:en|de|pour la|pour|dans la|sur la) (?:pubs?|publicite|facebook|fb)/))) pub = m[1] || m[2];
   if (!cai && !depense && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
@@ -829,7 +835,7 @@ function agentMaj_(txt, pq) {
   if (cai || pub) montant = montant || (!prodIn ? [unMontant, unMontant] : null);
   if (!montant) String(txt).split(/[\n,;]+|\bet\b/).forEach(function (seg) {
     if (/caisse|\bpub\b|f\b|fcfa/i.test(noAcc_(seg)) && !agentProd_(seg)) return;
-    var p = agentProd_(seg), mq = noAcc_(seg).match(/(?:^|\D)(\d{1,4})(?!\d)/); if (!p || !mq) return;
+    var p = agentProd_(seg), mq = noAcc_(seg).match(/(?:^|\D)(\d{1,4})(?!\d)/); if (!p || !mq || Number(mq[1]) > 300 || /demain|aujourd|livr|ce soir|quartier|client/.test(noAcc_(seg))) return; // « Green Mask 3500 Saaba » = une commande, pas du stock
     var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Number(mq[1]), type: "inventaire", note: "Agent WhatsApp (compté)" });
     out.push("📦 " + p.produit + " : *" + r.stock + "*");
   });
@@ -908,7 +914,7 @@ function agentStockIn_(txt, inv) {
     var w = noAcc_(s.produit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split(/\s+/).join("\\s*");
     var m = lt.match(new RegExp("(\\d{1,4})\\s*(?:x\\s*)?" + w + "|" + w + "\\s*(?:x|:)?\\s*(\\d{1,4})"));
     if (!m) return;
-    var q = Number(m[1] || m[2]);
+    var q = Number(m[1] || m[2]); if (q > 500) return;
     if (inv && q >= 0) { var r0 = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "inventaire", note: "Agent WhatsApp (compté)" }); res.push("✏️ " + s.produit + " → " + r0.stock); }
     else if (q > 0) { var r = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "entree", note: "Agent WhatsApp" }); res.push("➕ " + q + " " + s.produit + " → " + r.stock); }
   });
