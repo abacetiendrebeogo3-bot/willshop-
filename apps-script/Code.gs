@@ -411,9 +411,13 @@ function agentMsg_(d, gjid, owner) {
   finally { lock.releaseLock(); }
   if (self && mj) { try { PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); } catch (e) {} }
   if (self && mj && (mj.skip || (agentMatinOn_() && !agentPending_()))) { agentAsk_(null, info); return; }
-  var pq1 = self ? agentPending_() : null, rep1 = ""; // en pleine routine : on traite, puis on reprend là où on était
-  if (pq1) rep1 = "\n\n↩️ *On reprend :* " + ("\n" + pq1.t + "\n\n" + pq1.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n"));
-  if (self) agentReply_((info || res) + rep1); // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
+  var pq1 = self ? agentPending_() : null; // en pleine routine : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
+  if (self) agentReply_(info || res);
+  if (pq1) { if (/^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
+    var gate = { key: "back" + Date.now(), t: "↩️ On reprend " + (/^mrel/.test(pq1.key) ? "les relances" : /^(mia|mliv|mcmd|mexp|mexs|mexr|mver|mpp)/.test(pq1.key) ? "les commandes" : "") + " ?", o: [{ l: "Oui", a: { back: pq1 } }, { l: "Plus tard", a: { pause: 1 } }], at: Date.now() };
+    gate.t = gate.t.replace("  ?", " ?");
+    PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(gate));
+    agentReply_(gate.t + "\n1️⃣ Oui  2️⃣ Plus tard"); } // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 function agentEcoute_(key) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -921,7 +925,8 @@ function agentAsk_(again, prefix) {
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: q.ph })); } }
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
-  var txt = (prefix ? prefix + "\n\n" : "") + q.t + "\n\n" + q.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n");
+  if (prefix) agentReply_(prefix); // la réponse d'abord, seule ; la question suivante dans un 2e message
+  var txt = q.t + "\n\n" + q.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n");
   agentReply_(txt);
   agentLog_("🤖 Question", q.t.replace(/\n/g, " "), "💬 " + txt);
 }
@@ -944,6 +949,7 @@ function agentAnswer_(txt) {
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
   agentSkip_(q.key);
   agentLog_("Wilfried", txt + " (" + o.l + ")", (out && out.indexOf("❌") === 0 ? "" : "✅ ") + (out || o.l));
+  if (o.a && o.a.back) { var bq = o.a.back; bq.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(bq)); agentReply_(bq.t + "\n\n" + bq.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + x.l; }).join("\n")); return true; }
   if (o.a && o.a.pause) { agentPause_(); agentReply_("⏸️ OK, pause. Va gérer tes livraisons tranquille 🛵\nQuand tu reviens, écris *on reprend* : on continue au même endroit."); return true; }
   if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); if (typeof o.a.wait === "string") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: o.a.wait, at: Date.now(), x: o.a.x || null })); agentReply_(out); return true; } // on attend sa réponse écrite
   agentAsk_(null, out);
