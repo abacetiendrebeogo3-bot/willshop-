@@ -523,7 +523,8 @@ function agentStats_() {
   var tx = {}, adOf = {};
   msgs.forEach(function (r) { var t = last8_(r[1]); tx[t] = (tx[t] || "") + " " + noAcc_(r[4]); if (r[5] && !adOf[t]) adOf[t] = noAcc_(r[5]); });
   var prodOf = function (t) { var best = "?", sc = 0, src = adOf[t] || ""; PRODK.forEach(function (p) { if (src && p[1].test(src)) { best = p[0]; sc = 99; } });
-    if (sc < 99) PRODK.forEach(function (p) { var m = (tx[t] || "").match(new RegExp(p[1].source, "g")), v = m ? m.length * p[2] : 0; if (v > sc) { sc = v; best = p[0]; } }); return best; };
+    var NOMS = { "Kit Barbe": /kit barbe|produit barbe|la barbe/g, "Green Mask": /green mask|masque vert/g, "Kit Minceur": /kit minceur/g, "Kit Maca": /kit maca|maca/g }; // nom écrit dans la légende de la photo → sûr
+    if (sc < 99) PRODK.forEach(function (p) { var m = (tx[t] || "").match(new RegExp(p[1].source, "g")), n = NOMS[p[0]] ? ((tx[t] || "").match(NOMS[p[0]]) || []).length : 0, v = (m ? m.length * p[2] : 0) + n * 10; if (v > sc) { sc = v; best = p[0]; } }); return best; };
   var prodCmd = function (pr) { var n0 = noAcc_(pr); for (var i = 0; i < PRODK.length; i++) if (PRODK[i][1].test(n0) || n0.indexOf(noAcc_(PRODK[i][0]).split(" ").pop()) >= 0) return PRODK[i][0]; return "?"; };
   msgs = msgs.map(function (r) { return { at: new Date(r[0]).getTime(), t: last8_(r[1]), inn: r[3] === "IN", pub: r[3] === "IN" && PUBRE.test(noAcc_(r[4])) }; }).filter(function (m) { return m.at && m.t && !perso[m.t]; });
   msgs.forEach(function (m) { if (!(m.t in first) || m.at < first[m.t]) first[m.t] = m.at; });
