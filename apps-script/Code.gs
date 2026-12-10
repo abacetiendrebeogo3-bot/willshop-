@@ -187,12 +187,14 @@ function waWebhook_(e) {
     if (id && cache.get("wa_" + id)) return;
     if (id) cache.put("wa_" + id, "1", 21600);
     var ts = Number(d.messageTimestamp) ? new Date(Number(d.messageTimestamp) * 1000) : new Date();
-    var out = !!d.key.fromMe;
-    rows.push([ts.toISOString(), tel, out ? "" : String(d.pushName || "").slice(0, 60), out ? "OUT" : "IN", String(x.t).slice(0, 1000), x.k, id]);
+    var out = !!d.key.fromMe, ci = d.contextInfo || {}, mm0 = d.message || {};
+    Object.keys(mm0).forEach(function (k) { if (mm0[k] && mm0[k].contextInfo && !ci.externalAdReply) ci = mm0[k].contextInfo; });
+    var adr = ci.externalAdReply || null, ad = adr ? String(adr.title || adr.body || adr.sourceUrl || "pub").replace(/\s+/g, " ").slice(0, 120) : "";
+    rows.push([ts.toISOString(), tel, out ? "" : String(d.pushName || "").slice(0, 60), out ? "OUT" : "IN", String(x.t).slice(0, 1000), x.k, id, ad]);
   });
   if (!rows.length) return { ok: true, saved: 0 };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try { var sh = msgSheet_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 7).setValues(rows); }
+  try { var sh = msgSheet_(); if (sh.getRange(1, 8).getValue() !== "Pub") sh.getRange(1, 8).setValue("Pub"); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows); }
   finally { lock.releaseLock(); }
   try { agentVeille_(rows); } catch (e) {}
   return { ok: true, saved: rows.length };
@@ -503,6 +505,12 @@ function agentStats_() {
   var msgs = [], first = {}; try { msgs = waData_(45).msgs; } catch (e) {}
   var perso = {}; try { suiviSheet_().getRange(2, 1, Math.max(1, suiviSheet_().getLastRow() - 1), 2).getDisplayValues().forEach(function (x) { if (x[1] === "perso") perso[last8_(x[0])] = 1; }); } catch (e) {}
   var PUBRE = /puis-je (en savoir plus|avoir le prix)|can i get more info|more info on this|interesse par (ce|votre) (produit|article)/;
+  var PRODK = [["Kit Barbe", /barbe|shampo|pomm?ade|baume|6 ?500|les 3 a|kit 3 produit/, 3], ["Kit Minceur", /minceur|maigrir|ventre|kilo|grossir|gelule|the minceur/, 3], ["Kit Maca", /maca|fesse|hanche|forme/, 3], ["Green Mask", /green|mask|masque|stick|point noir|bouton|tache|pores|3 ?500|2 ?500|flacon|visage/, 1]];
+  var tx = {}, adOf = {};
+  msgs.forEach(function (r) { var t = last8_(r[1]); tx[t] = (tx[t] || "") + " " + noAcc_(r[4]); if (r[5] && !adOf[t]) adOf[t] = noAcc_(r[5]); });
+  var prodOf = function (t) { var best = "?", sc = 0, src = adOf[t] || ""; PRODK.forEach(function (p) { if (src && p[1].test(src)) { best = p[0]; sc = 99; } });
+    if (sc < 99) PRODK.forEach(function (p) { var m = (tx[t] || "").match(new RegExp(p[1].source, "g")), v = m ? m.length * p[2] : 0; if (v > sc) { sc = v; best = p[0]; } }); return best; };
+  var prodCmd = function (pr) { var n0 = noAcc_(pr); for (var i = 0; i < PRODK.length; i++) if (PRODK[i][1].test(n0) || n0.indexOf(noAcc_(PRODK[i][0]).split(" ").pop()) >= 0) return PRODK[i][0]; return "?"; };
   msgs = msgs.map(function (r) { return { at: new Date(r[0]).getTime(), t: last8_(r[1]), inn: r[3] === "IN", pub: r[3] === "IN" && PUBRE.test(noAcc_(r[4])) }; }).filter(function (m) { return m.at && m.t && !perso[m.t]; });
   msgs.forEach(function (m) { if (!(m.t in first) || m.at < first[m.t]) first[m.t] = m.at; });
   var rows = agentRows_().filter(function (r) { return !iaWait_(r); }), pubs = []; try { pubs = pubRows_(); } catch (e) {}
@@ -514,10 +522,13 @@ function agentStats_() {
     var liv = rows.filter(function (r) { return /^livr/i.test(r[8]) && inP(fr(r[16] || r[18])); }), enc = rows.filter(function (r) { return inP(fr(r[18])) && !/^annul/i.test(r[8]); }).reduce(function (x, r) { return x + prix_(r); }, 0);
     var pub = pubs.filter(function (x) { return inP(fr(String(x[0]).replace(/^'/, ""))); }).reduce(function (x, r) { return x + (Number(String(r[2]).replace(/\D/g, "")) || 0); }, 0);
     var pc = function (x, y) { return y ? Math.round(x * 1000 / y) / 10 + " %" : "—"; };
+    var bp = {}; Object.keys(pb).forEach(function (t) { var k = prodOf(t); bp[k] = bp[k] || { d: 0, c: 0, v: 0 }; bp[k].d++; });
+    rows.forEach(function (r) { var k = prodCmd(r[1]); if (inP(fr(r[0])) && !/^(prosp|annul|promesse)/i.test(r[8])) { bp[k] = bp[k] || { d: 0, c: 0, v: 0 }; bp[k].c++; } if (/^livr/i.test(r[8]) && inP(fr(r[16] || r[18]))) { bp[k] = bp[k] || { d: 0, c: 0, v: 0 }; bp[k].v++; } });
+    var parP = Object.keys(bp).sort(function (x, y) { return bp[y].d - bp[x].d; }).map(function (k) { return k + " " + bp[k].d + " discussions, " + bp[k].c + " cmd, " + bp[k].v + " ventes" + (bp[k].d ? " (" + pc(bp[k].v, bp[k].d) + ")" : ""); }).join(" ; ");
     return "• " + p[0] + " : " + nPb + " nouvelles discussions venues de la pub (message automatique « Puis-je en savoir plus »), " + nNv + " nouveaux contacts en tout, " + nCl + " personnes ont écrit, " + mi.length + " messages reçus au total (une personne envoie souvent plusieurs messages), " + cmd + " commandes, " + liv.length + " ventes livrées, encaissé " + fmtF_(enc) + ", pub " + (pub ? fmtF_(pub) : "non notée") +
-      " | conversion nouveaux contacts → commandes " + pc(cmd, nNv) + ", nouveaux contacts → ventes " + pc(liv.length, nNv) + ", coût par nouvelle discussion pub " + (pub && nPb ? fmtF_(Math.round(pub / nPb)) : "—") + ", commandes → livrées " + pc(liv.length, cmd) + (pub && liv.length ? ", pub par vente " + fmtF_(Math.round(pub / liv.length)) : "");
+      " | conversion nouveaux contacts → commandes " + pc(cmd, nNv) + ", nouveaux contacts → ventes " + pc(liv.length, nNv) + ", coût par nouvelle discussion pub " + (pub && nPb ? fmtF_(Math.round(pub / nPb)) : "—") + ", commandes → livrées " + pc(liv.length, cmd) + (pub && liv.length ? ", pub par vente " + fmtF_(Math.round(pub / liv.length)) : "") + (parP ? "\n   par produit : " + parP : "");
   });
-  return "CHIFFRES (messages WhatsApp clients des 45 derniers jours, sans les contacts perso ; commandes vues par l'IA et non validées exclues) :\n" + out.join("\n") + "\nRepères : pub par vente ≤ 2 000 F (Green Mask : viser ≤ 1 000 F, marge ~2 500 F) ; Kit Minceur marge ~4 000 F.";
+  return "CHIFFRES (messages WhatsApp clients des 45 derniers jours, sans les contacts perso ; commandes vues par l'IA et non validées exclues) :\n" + out.join("\n") + "\n(Produit d'une discussion : titre de la pub si connu, sinon deviné d'après la conversation, « ? » si on ne sait pas.)\nRepères : pub par vente ≤ 2 000 F (Green Mask : viser ≤ 1 000 F, marge ~2 500 F) ; Kit Minceur marge ~4 000 F.";
 }
 function agentJour_() {
   var all = agentRows_(), ia = all.filter(iaWait_); all = all.filter(function (r) { return !iaWait_(r); });
@@ -1162,8 +1173,8 @@ function agentPaye_(body) {
 function waData_(days) {
   var sh = msgSheet_(), n = sh.getLastRow(), since = new Date(Date.now() - days * 86400000).toISOString();
   var from = Math.max(2, n - 8000);
-  var msgs = n < 2 ? [] : sh.getRange(from, 1, n - from + 1, 6).getDisplayValues().filter(function (r) { return r[0] >= since; })
-    .map(function (r) { return [r[0], r[1], r[2], r[3], r[4]]; });
+  var msgs = n < 2 ? [] : sh.getRange(from, 1, n - from + 1, 8).getDisplayValues().filter(function (r) { return r[0] >= since; })
+    .map(function (r) { return [r[0], r[1], r[2], r[3], r[4], r[7] || ""]; });
   var su = suiviSheet_(), sn = su.getLastRow();
   var suivi = sn < 2 ? [] : su.getRange(2, 1, sn - 1, 3).getDisplayValues();
   var last = msgs.length ? msgs[msgs.length - 1][0] : "";
