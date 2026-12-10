@@ -767,10 +767,23 @@ function agentProd_(seg) {
 function agentMaj_(txt, pq) {
   var lt = noAcc_(txt).replace(/(\d)\s+(?=\d{3}\b)/g, "$1"), out = [], skip = "", m;
   var montant = /^\s*(\d{2,9})\s*(f|fcfa|francs?)?\s*[!.]*\s*$/.exec(lt);
-  var cai = montant && pq && pq.key === "mcash" ? montant[1] : (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse|(?:en main|j'?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/)) ? (m[1] || m[2] || m[3]) : "";
-  var pub = montant && pq && pq.key === "mpub" ? montant[1] : (m = lt.match(/\bpub\D{0,25}?(\d{2,9})/)) ? m[1] : "";
-  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (pq && /^(mcash|tenc|clocash)/.test(pq.key)) skip = pq.key; }
-  if (pub) { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - 86400000), "GMT", "dd/MM/yyyy"), montant: Number(pub), campagne: "Total (agent)" }); out.push("📣 Pub d'hier : *" + fmtF_(Number(pub)) + "*"); if (pq && pq.key === "mpub") skip = "mpub"; }
+  var wt = null; try { wt = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {}
+  var pubQ = pq && /^(mpub|tpub)/.test(pq.key) ? pq.key : "", pubW = wt && /^pubj?$/.test(wt.w) && Date.now() - wt.at < 2 * 3600000 ? wt.w : "";
+  var cashQ = pq && /^(mcash|tenc|clocash)/.test(pq.key);
+  var motPub = /\bpubs?\b|publicite|facebook|\bfb\b|meta|campagne/.test(lt), depense = /\b(mis|mise?|depense|paye|payer|envoye|recharge)\b/.test(lt), motCai = /caisse|en main/.test(lt);
+  var unMontant = (m = lt.match(/(\d{2,9})/)) ? m[1] : "", prodIn = !!agentProd_(txt);
+  var cai = "", pub = "";
+  // 1) la question en cours décide : pub en cours → le montant est la pub ; caisse en cours → la caisse (sauf si « pub » est écrit)
+  if ((pubQ || pubW) && unMontant && !motCai && !prodIn) pub = unMontant;
+  else if (cashQ && unMontant && !motPub && !depense && !prodIn) cai = unMontant;
+  // 2) sinon, les mots décident
+  if (!pub && (m = lt.match(/\bpubs?\D{0,25}?(\d{2,9})|(\d{2,9})\s*(?:f|fcfa|francs?)?\s*(?:en|de|pour la|pour|dans la|sur la) (?:pubs?|publicite|facebook|fb)/))) pub = m[1] || m[2];
+  if (!cai && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
+  if (!cai && !pub && !motPub && !depense && (m = lt.match(/(?:en main|j'?\s?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/))) cai = m[1];
+  var pubAuj = pubW === "pubj" || /^tpub/.test(pubQ) || /aujourd/.test(lt);
+  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
+  if (pub) { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (pubAuj ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: Number(pub), campagne: "Total (agent)" }); out.push("📣 Pub " + (pubAuj ? "d'aujourd'hui" : "d'hier") + " : *" + fmtF_(Number(pub)) + "*"); agentSkip_(pubAuj ? "tpub" : "mpub"); if (pubQ) skip = pubQ; if (pubW) PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); }
+  if (cai || pub) montant = montant || (!prodIn ? [unMontant, unMontant] : null);
   if (!montant) String(txt).split(/[\n,;]+|\bet\b/).forEach(function (seg) {
     if (/caisse|\bpub\b|f\b|fcfa/i.test(noAcc_(seg)) && !agentProd_(seg)) return;
     var p = agentProd_(seg), mq = noAcc_(seg).match(/(?:^|\D)(\d{1,4})(?!\d)/); if (!p || !mq) return;
