@@ -21,6 +21,7 @@ function doPost(e) {
   if (e && e.parameter && e.parameter.k) {
     var res;
     try { res = waWebhook_(e); } catch (err) { res = { ok: false, error: String(err && err.message || err) }; }
+    waLabelFlush_();
     return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
   }
   var out;
@@ -30,6 +31,7 @@ function doPost(e) {
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
+  waLabelFlush_();
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -504,6 +506,36 @@ function agentReply_(text) {
       payload: JSON.stringify({ k: waKey_(), text: (/^🤖/.test(String(text)) ? "" : "🤖 ") + String(text).slice(0, 3500) }) });
   } catch (e) {}
 }
+// Étiquettes WhatsApp Business posées par Cédric (sur le numéro branché). add / del = noms d'étiquettes. Jamais bloquant.
+var LBL_TODO_ = []; // étiquettes à poser APRÈS la réponse (hors verrou)
+function waLabelFlush_() { var t = LBL_TODO_; LBL_TODO_ = []; t.forEach(function (x) { waLabel_(x[0], x[1], x[2]); }); }
+var LBL_PROD_ = { "green mask": "Green Mask", "kit barbe": "Kit Barbe", "kit minceur": "Kit Minceur", "kit maca": "Kit Maca" };
+function waLabel_(tel, add, del) {
+  try {
+    if (!tel || !waKey_()) return;
+    var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ k: waKey_(), label: { tel: String(tel), add: add || [], del: del || [] } }) });
+    var j = JSON.parse(r.getContentText() || "{}");
+    if (j.missing && j.missing.length) { // une étiquette n'existe pas encore : on le dit une fois par jour
+      var pr = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), o = {};
+      try { o = JSON.parse(pr.getProperty("AGENT_LBLMISS") || "{}"); } catch (e) {}
+      if (o.d !== d) o = { d: d, n: [] };
+      var neuf = j.missing.filter(function (n) { return o.n.indexOf(n) < 0; });
+      if (neuf.length) { o.n = o.n.concat(neuf); pr.setProperty("AGENT_LBLMISS", JSON.stringify(o));
+        agentReply_("🏷️ Crée " + (neuf.length > 1 ? "ces étiquettes" : "l'étiquette") + " dans WhatsApp Business : " + neuf.map(function (n) { return "*" + n + "*"; }).join(", ") + "\nJe les mettrai tout seul ensuite."); }
+    }
+  } catch (e) {}
+}
+function waLabelProd_(produit) { var p = noAcc_(produit); for (var k in LBL_PROD_) if (p.indexOf(k) >= 0) return LBL_PROD_[k]; return ""; }
+// Relancé 1 → Relancé 2 → Relancé 3 (on retient combien de relances chaque numéro a reçues)
+function waLabelRel_(tel) {
+  var pr = PropertiesService.getScriptProperties(), o = {}, t = last8_(tel);
+  try { o = JSON.parse(pr.getProperty("AGENT_RELN") || "{}"); } catch (e) {}
+  var n = Math.min(3, (o[t] || 0) + 1); o[t] = n;
+  var ks = Object.keys(o); if (ks.length > 600) ks.slice(0, ks.length - 600).forEach(function (k) { delete o[k]; });
+  pr.setProperty("AGENT_RELN", JSON.stringify(o));
+  waLabel_(tel, ["Relancé " + n], n > 1 ? ["Relancé " + (n - 1)] : []);
+}
 function fmtF_(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
 function isToday_(v) {
   var d = new Date(), a = Utilities.formatDate(d, "GMT", "dd/MM/yyyy"), b = Utilities.formatDate(d, "GMT", "yyyy-MM-dd");
@@ -920,7 +952,7 @@ function agentVeilleQs_(add, ph) {
   var v = []; try { v = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_VEILLE") || "[]"); } catch (e) {}
   v.filter(function (x) { return Date.now() - x.at < 86400000; }).forEach(function (x) {
     var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?",
-      o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\nEx : *Green Mask 3500 Saaba demain*" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille." } }, { l: "Déjà notée", a: { say: "👌" } }] };
+      o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\nEx : *Green Mask 3500 Saaba demain*" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille.", lbl: [x.full.length > 8 ? x.full : x.t, ["Intéressé"], []] } }, { l: "Déjà notée", a: { say: "👌" } }] };
     if (ph !== undefined) q.ph = ph; add(q); });
 }
 // Commandes créées par l'IA : Wilfried valide une par une. Puis, si besoin, produit + prix.
@@ -1069,6 +1101,7 @@ function agentLate_(txt, vocal, d, owner) {
 }
 function agentDo_(a, q) {
   if (!a) return "👍";
+  if (a.lbl) LBL_TODO_.push(a.lbl);
   if (a.go) { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_();
     if (a.neuf || !o) { pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 0 })); pr.deleteProperty("AGENT_RELMSG"); }
     else { o.on = true; o.pause = false; pr.setProperty("AGENT_MATIN", JSON.stringify(o)); }
@@ -1077,6 +1110,7 @@ function agentDo_(a, q) {
     var since = new Date(q.at || 0).toISOString(), sent = {};
     waData_(1).msgs.forEach(function (m) { if (m[3] === "OUT" && m[0] >= since) sent[last8_(m[1])] = 1; });
     var ok = a.chk.filter(function (x) { return sent[x.t]; }), ko = a.chk.filter(function (x) { return !sent[x.t]; });
+    ok.forEach(function (x) { waLabelRel_(x.t); });
     return "✅ " + ok.length + "/" + a.chk.length + " relances envoyées." + (ko.length ? "\n⏳ Pas encore : " + ko.map(function (x) { return x.who; }).slice(0, 8).join(", ") + (ko.length > 8 ? "…" : "") : " Bravo 👏");
   }
   if (a.say) return a.say;
@@ -1434,6 +1468,7 @@ function api(action, cred, p) {
       shCmd.appendRow(newRow);
       var rowNum = shCmd.getLastRow();
       journal_(me.nom, "Nouvelle " + (isProm ? "promesse" : "commande") + " (" + source + ")", rowNum, tel, produit + " · " + (nom || lieu));
+      if (/^confirm/i.test(statut)) LBL_TODO_.push([tel, ["Commande", waLabelProd_(produit)].filter(String), []]);
       return { ok: true, row: rowNum };
     } finally {
       lkAdd.releaseLock();
@@ -1473,6 +1508,13 @@ function api(action, cred, p) {
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
       if (patch.jour !== undefined && patch.statut === undefined) notes.push("Livraison prévue " + patch.jour);
       if (notes.length) journal_(me.nom, notes.join(" · "), row, client, before[1] + " · " + before[5]);
+      if (patch.statut !== undefined && patch.statut !== before[8]) { // étiquettes WhatsApp de la discussion
+        var lp = waLabelProd_(patch.produit || before[1]);
+        if (/^confirm/i.test(patch.statut)) LBL_TODO_.push([client, ["Commande", lp].filter(String), ["Intéressé"]]);
+        else if (/^livr/i.test(patch.statut)) LBL_TODO_.push([client, ["Livré", lp].filter(String), ["Commande", "Intéressé", "Relancé 1", "Relancé 2", "Relancé 3"]]);
+        else if (/^prosp/i.test(patch.statut)) LBL_TODO_.push([client, ["Intéressé", lp].filter(String), ["Commande"]]);
+        else if (/^annul/i.test(patch.statut)) LBL_TODO_.push([client, [], ["Commande"]]);
+      }
       if (patch.statut !== undefined) {
         var nowDelivered = /^livr/i.test(patch.statut);
         if (nowDelivered !== wasDelivered) {

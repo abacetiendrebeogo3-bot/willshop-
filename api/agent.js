@@ -116,16 +116,42 @@ async function relmsg(rel) {
   try { const m = t.match(/\{[\s\S]*\}/); return { msgs: m ? JSON.parse(m[0]) : {} }; } catch (e) { return { msgs: {} }; }
 }
 
+// Étiquettes WhatsApp Business : on ne peut que POSER une étiquette qui existe déjà dans l'app (Wilfried les crée une fois).
+async function labels(L) {
+  let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
+  if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+  const ekey = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
+  const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
+  const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  const all = await fetch(`${url}/label/findLabels/${instance}`, { headers: { apikey: ekey } }).then(r => r.json()).catch(() => []);
+  const list = Array.isArray(all) ? all : (all && Array.isArray(all.labels) ? all.labels : []);
+  if (L.list) return { labels: list.map(x => x.name) };
+  let tel = String(L.tel || "").replace(/\D/g, ""); if (tel.length === 8) tel = "226" + tel;
+  if (tel.length < 10) return { ok: false, error: "numéro" };
+  const missing = [], done = [];
+  for (const [names, action] of [[L.add || [], "add"], [L.del || [], "remove"]]) {
+    for (const n of names) {
+      const lb = list.find(x => norm(x.name) === norm(n));
+      if (!lb) { if (action === "add") missing.push(n); continue; }
+      const r = await fetch(`${url}/label/handleLabel/${instance}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ekey },
+        body: JSON.stringify({ number: tel, labelId: String(lb.id), action }) });
+      if (r.ok) done.push((action === "add" ? "+" : "-") + lb.name);
+    }
+  }
+  return { ok: true, done, missing };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
     if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
+    if (body.label) return res.status(200).json(await labels(body.label));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
     if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
