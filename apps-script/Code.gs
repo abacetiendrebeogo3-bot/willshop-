@@ -273,13 +273,14 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler)\b/;
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent)\b/;
 // Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
 function agentRun_(kw, txt) {
   var body = String(txt).replace(/^#\s*\S+\s*/, "");
   if (kw === "jour") return { res: "✅ Point du jour envoyé", info: agentJour_() };
   if (kw === "stock") return { res: "✅ Stock envoyé", info: agentStock_() };
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
+  if (kw === "argent") { var ag = agentArgent_(body); return { res: ag, info: ag }; }
   if (/^relance/.test(kw)) return { res: "✅ Relances envoyées", info: agentRelance_() };
   if (kw === "modif" || /^annul/.test(kw)) { var mo = agentModif_(/^annul/.test(kw) ? body + " annulée" : body); return { res: mo.res, info: mo.msg, row: mo.row }; }
   var r;
@@ -459,7 +460,7 @@ function agentChat_(txt) {
   if (n >= 2) sh.getRange(Math.max(2, n - 5), 1, Math.min(6, n - 1), 4).getDisplayValues().forEach(function (h) { hist.push("Wilfried : " + h[2] + "\nAgent : " + h[3]); });
   var pq = agentPending_();
   var ctx = (pq ? "QUESTION EN ATTENTE posée à Wilfried : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() +
-    "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
+    "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 20000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
@@ -800,7 +801,7 @@ function agentMaj_(txt, pq) {
   var wt = null; try { wt = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {}
   var pubQ = pq && /^(mpub|tpub)/.test(pq.key) ? pq.key : "", pubW = wt && /^pubj?$/.test(wt.w) && Date.now() - wt.at < 2 * 3600000 ? wt.w : "";
   var cashQ = pq && /^(mcash|tenc|clocash)/.test(pq.key);
-  var motPub = /\bpubs?\b|publicite|facebook|\bfb\b|meta|campagne/.test(lt), depense = /\b(mis|mise?|depense|paye|payer|envoye|recharge)\b/.test(lt), motCai = /caisse|en main/.test(lt);
+  var motPub = /\bpubs?\b|publicite|facebook|\bfb\b|meta|campagne/.test(lt), depense = /\b(mis|mise?|depense|paye|payer|envoye|recharge|pris|prendre|retire|enleve|sorti|achete|donne|manger|gagne|recu)\b/.test(lt), motCai = /caisse|en main/.test(lt);
   var unMontant = (m = lt.match(/(\d{2,9})/)) ? m[1] : "", prodIn = !!agentProd_(txt);
   var cai = "", pub = "";
   // 1) la question en cours décide : pub en cours → le montant est la pub ; caisse en cours → la caisse (sauf si « pub » est écrit)
@@ -808,7 +809,7 @@ function agentMaj_(txt, pq) {
   else if (cashQ && unMontant && !motPub && !depense && !prodIn) cai = unMontant;
   // 2) sinon, les mots décident
   if (!pub && (m = lt.match(/\bpubs?\D{0,25}?(\d{2,9})|(\d{2,9})\s*(?:f|fcfa|francs?)?\s*(?:en|de|pour la|pour|dans la|sur la) (?:pubs?|publicite|facebook|fb)/))) pub = m[1] || m[2];
-  if (!cai && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
+  if (!cai && !depense && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
   if (!cai && !pub && !motPub && !depense && (m = lt.match(/(?:en main|j'?\s?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/))) cai = m[1];
   var pubAuj = pubW === "pubj" || /^tpub/.test(pubQ) || /aujourd/.test(lt);
   if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (cashQ) skip = pq.key; }
@@ -1170,6 +1171,45 @@ function waData_(days) {
 
 // ---------- Campagne pub ----------
 // Onglet « Pub » : Date · Campagne · Dépense (F) · Saisi par · Le · Note (une ligne par jour et par campagne)
+// ---------- Argent du boss (perso + autres activités), séparé de la caisse WillShop ----------
+// Onglet « Finances » : Date · Sens · Montant · Activité · Catégorie · Note · Saisi le
+function finSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName("Finances");
+  if (!sh) { sh = ss.insertSheet("Finances"); sh.appendRow(["Date", "Sens", "Montant (F)", "Activité", "Catégorie", "Note", "Saisi le"]); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
+  return sh;
+}
+var FIN_ACT_ = [["Willy Tiendre", /willy|tiendre|formation|starter|coaching|media ?buy|client pub/], ["Wilty", /wilty|musique|concert|maquis|orchestre|show|cachet|chant/], ["WillShop", /willshop|boutique/], ["Perso", /perso|maison|famille|manger|nourriture|repas|transport|essence|carburant|credit|loyer|sante/]];
+// #argent sortie 1500 manger [caisse] · #argent entree 20000 willy formation · #argent point [semaine|mois]
+function agentArgent_(body) {
+  var lt = noAcc_(body).replace(/(\d)[\s.](?=\d{3}\b)/g, "$1"), mm = lt.match(/(\d{2,9})/), now = new Date();
+  if (!mm || /^\s*(point|bilan|resume)/.test(lt)) return agentFin_(/mois/.test(lt) ? "mois" : /semaine/.test(lt) ? "semaine" : "jour");
+  var mt = Number(mm[1]), entree = /entree|recu|gagne|encaiss|paye par|m'?a paye|a paye|rentre|vendu/.test(lt) && !/sortie|depense|pris|retire|achete|donne/.test(lt);
+  var act = "Perso"; for (var i = 0; i < FIN_ACT_.length; i++) if (FIN_ACT_[i][1].test(lt)) { act = FIN_ACT_[i][0]; break; }
+  if (!entree && act !== "Perso" && !/pour (willy|wilty|willshop|la formation|le concert)/.test(lt)) act = "Perso";
+  var caisse = !entree && /caisse/.test(lt);
+  var cat = lt.replace(/#?argent|sortie|entree|depense|caisse|willshop|dans la|de la|pour|j'?ai|pris|retire|f\b|fcfa|francs?|\d+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || (entree ? "revenu" : "divers");
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { finSheet_().appendRow(["'" + Utilities.formatDate(now, "GMT", "dd/MM/yyyy"), entree ? "Entrée" : "Sortie", mt, act, cat, caisse ? "Pris dans la caisse WillShop (sortie boss)" : "", now.toISOString()]); }
+  finally { lock.releaseLock(); }
+  var plus = "";
+  if (caisse) { var pr = PropertiesService.getScriptProperties(), c = {}; try { c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+    if (c.m !== undefined) { c.m = Math.max(0, c.m - mt); c.j = Utilities.formatDate(now, "GMT", "dd/MM HH'h'mm"); pr.setProperty("AGENT_CAISSE", JSON.stringify(c)); plus = "\n💵 Caisse WillShop : " + fmtF_(c.m) + " (sortie boss)"; } }
+  var f = agentFinCalc_("mois"), alerte = f.sortPerso > f.entTot && (f.entTot > 0 || f.sortPerso >= 20000) ? "\n⚠️ Ce mois tu dépenses plus (" + fmtF_(f.sortPerso) + ") que tu ne gagnes (" + fmtF_(f.entTot) + ")." : "";
+  return (entree ? "✅ +" + fmtF_(mt) + " · " + act : "✅ -" + fmtF_(mt) + " · " + cat) + plus + alerte;
+}
+function agentFinCalc_(per) {
+  var J = 86400000, now = new Date(), d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()), a = per === "mois" ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) : per === "semaine" ? d0 - ((now.getUTCDay() + 6) % 7) * J : d0;
+  var sh = finSheet_(), n = sh.getLastRow(), rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 6).getDisplayValues(), o = { ent: {}, sort: {}, entTot: 0, sortPerso: 0, caisse: 0 };
+  rows.forEach(function (r) { var m = String(r[0]).replace(/^'/, "").match(/(\d{2})\/(\d{2})\/(\d{4})/); if (!m || Date.UTC(+m[3], +m[2] - 1, +m[1]) < a) return;
+    var v = Number(String(r[2]).replace(/\D/g, "")) || 0;
+    if (r[1] === "Entrée") { o.ent[r[3]] = (o.ent[r[3]] || 0) + v; o.entTot += v; } else { o.sort[r[4]] = (o.sort[r[4]] || 0) + v; o.sortPerso += v; if (/caisse/i.test(r[5])) o.caisse += v; } });
+  return o;
+}
+function agentFin_(per) {
+  var o = agentFinCalc_(per), lab = per === "mois" ? "ce mois" : per === "semaine" ? "cette semaine" : "aujourd'hui";
+  var e = Object.keys(o.ent).map(function (k) { return k + " " + fmtF_(o.ent[k]); }).join(", "), s = Object.keys(o.sort).sort(function (x, y) { return o.sort[y] - o.sort[x]; }).slice(0, 4).map(function (k) { return k + " " + fmtF_(o.sort[k]); }).join(", ");
+  return "💰 *Ton argent " + lab + "*\n➕ " + (e || "0 F") + "\n➖ " + (s || "0 F") + (o.caisse ? " (dont " + fmtF_(o.caisse) + " pris dans la caisse WillShop)" : "") + "\n= " + fmtF_(o.entTot - o.sortPerso);
+}
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
   if (!sh) { sh = ss.insertSheet("Pub"); sh.appendRow(["Date", "Campagne", "Dépense (F)", "Saisi par", "Le", "Note"]); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
