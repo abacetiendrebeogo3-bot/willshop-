@@ -233,7 +233,7 @@ function waLink_(t, k, c, p) {
 }
 // Lien court : https://<alias>/r/?i=ab12cd → la page /r/ demande au Sheet le numéro + le message, puis ouvre WhatsApp.
 // L'alias (autre adresse du même site Vercel) n'est pas capturé par l'app installée, contrairement à willshop-app.vercel.app.
-var SHORT_BASE_ = "https://willshop-app-abacetiendrebeogo3-1913s-projects.vercel.app";
+var SHORT_BASE_ = "https://willshop-app.vercel.app"; // domaine public (l'autre adresse Vercel demande une connexion)
 function lienSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Liens");
   if (!sh) { sh = ss.insertSheet("Liens"); sh.appendRow(["ID", "Tél", "Message", "Créé le"]); sh.setFrozenRows(1); sh.getRange("A:B").setNumberFormat("@"); }
