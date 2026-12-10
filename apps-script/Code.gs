@@ -51,7 +51,7 @@ function names() {
 }
 
 // Vérifie le PIN ; bloque 15 minutes après 6 erreurs sur le même nom
-var AGENT_CRED_ = null, AGENT_ME_ = null; // identité interne (groupe Agent), jamais reçue de l'extérieur
+var AGENT_CRED_ = null, AGENT_ME_ = null, AGENT_IN_ = null, AGENT_NOQ_ = false; // identité interne (groupe Agent), jamais reçue de l'extérieur
 function auth_(cred) {
   if (AGENT_CRED_ && cred === AGENT_CRED_) return AGENT_ME_;
   if (!cred || !cred.nom || !cred.pin) throw new Error("PIN incorrect");
@@ -305,12 +305,13 @@ function agentMsg_(d, gjid, owner) {
   }
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
-  var pq0 = self && !m ? agentPending_() : null;
-  if (pq0 && (pq0.fix || pq0.row || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt))) { // pq0.fix : il peut écrire la correction (produit, prix)
+  if (self && !m && !AGENT_NOQ_ && agentLate_(txt, vocal, d, owner)) return; // détail ajouté juste après un « 1 » (écrit ou vocal) : « je l'ai déjà livrée, payé OM »
+  var pq0 = self && !m && !AGENT_NOQ_ ? agentPending_() : null;
+  if (pq0 && (pq0.fix || pq0.row || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt) || /^\s*([1-5](\ufe0f?\u20e3)?(?=[\s.,;:!)\-])|oui\b|non\b|ouais\b|pas encore\b)/i.test(low))) { // pq0.fix : il peut écrire la correction (produit, prix)
     var did0 = String(d.key.id || ""), c1 = CacheService.getScriptCache();
     if (did0 && c1.get("ag_" + did0)) return;
     var me0 = agentWho_(d, owner);
-    if (me0) { AGENT_CRED_ = {}; AGENT_ME_ = me0; try { if (agentAnswer_(txt)) { if (did0) c1.put("ag_" + did0, "1", 21600); return; } } finally { AGENT_CRED_ = null; AGENT_ME_ = null; } }
+    if (me0) { AGENT_CRED_ = {}; AGENT_ME_ = me0; AGENT_IN_ = { d: d, owner: owner, gjid: gjid }; try { if (agentAnswer_(txt)) { if (did0) c1.put("ag_" + did0, "1", 21600); return; } } finally { AGENT_CRED_ = null; AGENT_ME_ = null; } }
   }
   if (self && !m && /\d/.test(txt)) { // réponse à « 📦 Écris ce que tu as reçu »
     var pw0 = PropertiesService.getScriptProperties(), wt = null;
@@ -328,7 +329,9 @@ function agentMsg_(d, gjid, owner) {
       var me4 = agentWho_(d, owner);
       if (me4) { var sc4 = "";
         AGENT_CRED_ = {}; AGENT_ME_ = me4;
-        try { var rc = agentCmd_((wt.x.who || "Client") + ", " + wt.x.t + ", " + txt); sc4 = rc.msg || rc.res; } catch (e) { sc4 = "❌ " + String(e && e.message || e) + "\nRéessaie, ex : *Green Mask 3500 Saaba demain*"; }
+        try { var rc = agentCmd_((wt.x.who || "Client") + ", " + wt.x.t + ", " + txt.replace(/(?:\b(?:d[eé]j[aà]|aussi|m[eê]me)\s+)*(?:\b(?:je\s+)?l'?ai\s+)?(?:\b(?:d[eé]j[aà]|m[eê]me)\s+)*\b(?:livr[\wÀ-ÿ]*|pa[yi][eé][\wÀ-ÿ]*|pay[eé]|r[eé]gl[eé]|encaiss[\wÀ-ÿ]*)(?:\s+(?:par|en|avec))?(?:\s+(?:om|orange(?:\s+money)?|moov(?:\s+money)?|cash|esp[eè]ces?)\b)?/gi, " ").replace(/\s+(et|,)\s*(?=,|$)/g, "").replace(/\s+,/g, ",")); sc4 = rc.msg || rc.res;
+          var dx = noAcc_([txt, wt.x.extra || ""].join(" ")).match(DETAIL_ST_); if (rc.row && dx) { var dd = agentDetail_(rc.row, dx.join(" "), true); if (dd) sc4 += "\n" + dd; }
+          if (rc.row) pw0.setProperty("AGENT_LAST", JSON.stringify({ row: rc.row, at: Date.now() })); } catch (e) { sc4 = "❌ " + String(e && e.message || e) + "\nRéessaie, ex : *Green Mask 3500 Saaba demain*"; }
         finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
         if (sc4.indexOf("❌") !== 0) pw0.deleteProperty("AGENT_WAIT");
         agentLog_("Wilfried", txt, sc4); if (sc4.indexOf("❌") === 0) agentReply_(sc4); else agentAsk_(null, sc4); return; }
@@ -969,21 +972,84 @@ function agentLog_(qui, msg, res) {
 // Réponse « 1 », « 2 »… (ou oui / non) à la question en attente. Renvoie true si c'était une réponse.
 function agentAnswer_(txt) {
   var q = agentPending_(); if (!q) return false;
-  var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1];
+  var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1], extra = "";
+  if (!k && /^ok+\s*(merci|mrc|thanks)\b/.test(low)) return false; // « ok merci » : politesse, pas un « oui »
   if (!k && /^(oui|ok|yes|ouais|c'?est fait|fait|envoye|c fait|done|pret|on y va|vas[ -]y|go)\b/.test(low)) k = "1";
   if (!k && /^(non|no|pas encore)\b/.test(low)) k = String(q.o.length);
+  // « 1, et je l'ai déjà livrée, payé OM 3500 » : le choix + des détails
+  var mx = String(txt).trim().match(/^\s*([1-5])(?:\ufe0f?\u20e3)?[\s.,;:!)\-]+([\s\S]*[a-zA-ZÀ-ÿ][\s\S]*)$/) || (k ? String(txt).trim().match(/^\s*(?:oui|ok|ouais|non|pas encore)\b[\s.,;:!\-]*([\s\S]*[a-zA-ZÀ-ÿ][\s\S]*)$/i) : null);
+  if (mx) { if (mx.length === 3) { var k2 = mx[1], o2 = q.o[k2 - 1], ex2 = mx[2].trim();
+      if (!o2 || (/^\s*(?:kit\b|green|masque|maca|minceur|barbe)/.test(noAcc_(ex2)) && !q.fix && !(o2.a && o2.a.wait === "cmd"))) return false; // « 2 Kit Minceur » = du stock, pas le choix 2
+      if (/^\s*[1-5]\s+[a-zA-ZÀ-ÿ]/.test(txt) && !/^\s*[1-5]\s+(et|mais|puis|aussi|il|elle|je|j'|j’|on|c'|c’|en fait|deja|déjà|oui|non|kit\b|green|masque|maca|minceur|barbe)/i.test(txt)) return false; // « 2 clients m'ont appelé » : pas une réponse
+      if (q.fix && !(o2.a && o2.a.row)) { txt = ex2; k = undefined; } // « 1 Green Mask 3500 » sur « quel produit ? » = la correction
+      else { k = k2; extra = ex2.replace(/^(et|puis|aussi)\s+/i, ""); } }
+    else if (!/^(oui|ok|ouais)\s+(merci|d'?accord)\b/i.test(noAcc_(txt))) extra = mx[1].trim().replace(/^(et|puis|aussi|mais)\s+/i, ""); }
   if (!k && q.fix && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
   if (!k && q.row && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
     if (mo) { agentSkip_(q.key); agentLog_("Wilfried", txt, mo.res); agentAsk_(null, mo.msg); return true; } }
   if (!k || !q.o[k - 1]) return false;
-  var o = q.o[k - 1], out = "";
+  var o = q.o[k - 1], out = "", row0 = (o.a && o.a.row) || q.row || (q.o.filter(function (x) { return x.a && x.a.row; })[0] || { a: {} }).a.row;
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
   agentSkip_(q.key);
   agentLog_("Wilfried", txt + " (" + o.l + ")", (out && out.indexOf("❌") === 0 ? "" : "✅ ") + (out || o.l));
+  if (row0 && !(o.a && (o.a.wait || o.a.back || o.a.pause))) PropertiesService.getScriptProperties().setProperty("AGENT_LAST", JSON.stringify({ row: row0, at: Date.now() }));
+  if (extra && row0) { // les détails vont sur la même commande (sauf si elle vient d'être annulée / n'en était pas une)
+    if (out.indexOf("❌") !== 0 && !/^(Annul|Prospect)/.test((o.a && o.a.statut) || "")) { var dt = agentDetail_(row0, extra); if (dt) { out = (out && out !== "👍" ? out + "\n" : "") + dt; agentLog_("Wilfried", "Détail : " + extra, dt); } }
+    extra = ""; }
   if (o.a && o.a.back) { var bq = o.a.back; bq.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(bq)); agentReply_(bq.t + "\n\n" + bq.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + x.l; }).join("\n")); return true; }
   if (o.a && o.a.pause) { agentPause_(); agentReply_("⏸️ OK, pause. Va gérer tes livraisons tranquille 🛵\nQuand tu reviens, écris *on reprend* : on continue au même endroit."); return true; }
-  if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); if (typeof o.a.wait === "string") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: o.a.wait, at: Date.now(), x: o.a.x || null })); agentReply_(out); return true; } // on attend sa réponse écrite
+  if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); var wx = o.a.x || null;
+    if (extra && wx && o.a.wait === "cmd" && !agentProd_(extra)) { wx.extra = extra; extra = ""; } // « 1, déjà livrée » : on garde l'info pour quand il donnera le produit
+    if (typeof o.a.wait === "string") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: o.a.wait, at: Date.now(), x: wx }));
+    if (extra) { agentRedo_(extra, false); return true; } // « 1 Green Mask 3500 Saaba demain » : on traite la suite tout de suite
+    agentReply_(out); return true; } // on attend sa réponse écrite
+  if (extra) { var t0 = Date.now(); if (out && out !== "👍") agentReply_(out); agentRedo_(extra, true); var nq = agentPending_(); if (!(nq && nq.at >= t0)) agentAsk_(null, ""); return true; }
   agentAsk_(null, out);
+  return true;
+}
+// Le reste d'une réponse (« 1, hier j'ai mis 5000 en pub ») : traité comme un message à part, sans le prendre pour la réponse à une question.
+function agentRedo_(extra, noq) {
+  var I = AGENT_IN_; if (!I) return;
+  var cr = AGENT_CRED_, me = AGENT_ME_; AGENT_NOQ_ = !!noq;
+  try { agentMsg_({ key: { fromMe: I.d.key.fromMe, id: String(I.d.key.id || "") + "_x" }, message: { conversation: extra } }, I.gjid, I.owner); }
+  finally { AGENT_NOQ_ = false; AGENT_CRED_ = cr; AGENT_ME_ = me; AGENT_IN_ = I; }
+}
+var DETAIL_ST_ = /(?:deja |aussi |meme )*(?:(?:l'?ai |il a ete |elle a ete |a ete |c'?est )?(?:deja |meme )*livr\w*|pa(?:ye|ie)\w*|regle|encaiss\w*)(?:\s+(?:par |en |avec )?(?:om|orange(?: money)?|moov(?: money)?|cash|especes?))?/g;
+// Ajoute des détails (livrée, payée, prix, lieu, report…) à la commande de la ligne row. Rien de compris → gardé en note.
+function agentDetail_(row, extra, noNote) {
+  var e = noAcc_(extra).replace(/\bpas (encore |ete |été )*livr\w*/g, " "), b = " " + e + " ";
+  var tel = /\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(e), mp = !/\bprix\b/.test(e) && !tel ? e.match(/\b(\d{1,3}(?:[ .]\d{3})+|\d{3,6})\s*(?:f|fcfa|francs?)?\b/) : null;
+  if (/\b(om|orange|moov)\b/.test(e) && !/livr|pay|paie|regle|encaiss/.test(e)) b += " paye";
+  var fx = "";
+  if (agentProd_(extra)) { try { fx = agentFix_(row, extra).replace(/^✅ Corrigé : /, ""); } catch (e0) {} }
+  if (mp && !fx) { var v = Number(mp[1].replace(/\D/g, "")); if (v >= 500 && v <= 300000) b += " prix " + v; }
+  try { return (fx ? fx + "\n" : "") + agentModif_("ligne " + row + " " + b).msg.split("\n👤")[0]; }
+  catch (err) {
+    if (fx || noNote) return fx;
+    try { return agentModif_("ligne " + row + " note " + String(extra).slice(0, 180)).msg.split("\n👤")[0]; } catch (e2) { return ""; }
+  }
+}
+// Un détail qui arrive juste après une réponse chiffrée (écrit ou vocal) : on l'ajoute à la commande dont on vient de parler.
+function agentLate_(txt, vocal, d, owner) {
+  var pr = PropertiesService.getScriptProperties(), la = null;
+  try { la = JSON.parse(pr.getProperty("AGENT_LAST") || "null"); } catch (e) {}
+  if (!la || Date.now() - la.at > 3 * 60000) return false;
+  var low = noAcc_(txt).trim();
+  if (/^\s*[1-5]\b/.test(low) || /^(oui|non|ok|ouais|pas encore)\b/.test(low)) return false;
+  if (!/livr|pay|paie|regle|encaiss|\bom\b|orange|moov|cash|espece|prix|report|annul|quartier|lieu|injoign/.test(low)) return false;
+  if (!vocal && !/\b(deja|aussi|en plus|meme|d'?ailleurs|en fait|l'?ai|il a|elle a|et (il|elle)|pour (lui|elle)|sa commande)\b/.test(low)) return false;
+  var did = String(d.key.id || ""), c = CacheService.getScriptCache();
+  if (did && c.get("ag_" + did)) return true;
+  var me = agentWho_(d, owner); if (!me) return false;
+  AGENT_CRED_ = {}; AGENT_ME_ = me; var dt = "";
+  try { dt = agentDetail_(la.row, txt); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+  if (!dt) return false;
+  if (did) c.put("ag_" + did, "1", 21600);
+  pr.deleteProperty("AGENT_LAST");
+  if (/Livr/.test(dt)) agentSkip_("liv" + la.row); if (/[Pp]ay/.test(dt)) agentSkip_("pay" + la.row);
+  agentLog_("Wilfried", "Détail : " + txt, dt);
+  var pq = agentPending_();
+  if (pq && pq.row === la.row) agentAsk_(null, "➕ " + dt); else agentReply_("➕ " + dt);
   return true;
 }
 function agentDo_(a, q) {
@@ -1137,12 +1203,12 @@ function agentModif_(body) {
   var row = Number(ml[1]), cm = ss_().getSheetByName("Commandes");
   if (!(row >= 2 && row <= cm.getLastRow())) throw new Error("🔍 Ligne " + row + " introuvable.");
   var b = cm.getRange(row, 1, 1, 26).getDisplayValues()[0], nm = cli_(b) || "Client", rest = String(body).replace(/\bl(?:igne)?\s*\d+\b/i, " ");
-  var lr = noAcc_(rest), mode = /\b(om|orange)\b/.test(lr) ? "Orange Money" : /\bmoov\b/.test(lr) ? "Moov Money" : "Espèces";
+  var lr = noAcc_(rest).replace(/\bpas (encore |ete |été )*livr\w*/g, " "), mode = /\b(om|orange)\b/.test(lr) ? "Orange Money" : /\bmoov\b/.test(lr) ? "Moov Money" : "Espèces", modeDit = /\b(om|orange|moov|cash|especes?)\b/.test(lr);
   var patch = {}, dit = [], m;
   if (/pas (une |de )?(vraie |vrai )?commande|pas (encore )?confirm|juste (interess|besoin|demand|renseign)|prospect|simple interet|il a juste/.test(lr)) { patch.statut = "Prospect"; dit.push("🙋 Pas une commande : gardé comme prospect à relancer"); }
   else if (/\bannul/.test(lr)) { patch.statut = "Annulée"; dit.push("❌ Annulée"); }
-  else if (/\blivr[ee]e?s?\b|\blivre\b/.test(lr) && !/en livraison/.test(lr)) { patch.statut = "Livrée"; if (!b[18]) patch.paye = mode; dit.push("✅ Livrée" + (patch.paye ? " et payée (" + mode + ")" : "")); }
-  else if (/\bpaye/.test(lr)) { patch.paye = mode; dit.push("💰 Payée (" + mode + ")"); }
+  else if (/\blivr[ee]e?s?\b|\blivre\b/.test(lr) && !/en livraison/.test(lr)) { patch.statut = "Livrée"; if (!b[18] || modeDit) patch.paye = mode; dit.push("✅ Livrée" + (patch.paye ? " et payée (" + mode + ")" : "")); }
+  else if (/\b(paye|paie|regle|encaiss)/.test(lr)) { patch.paye = mode; dit.push("💰 Payée (" + mode + ")"); }
   else if (/en livraison/.test(lr)) { patch.statut = "En livraison"; dit.push("🛵 En livraison"); }
   else if (/\bconfirm/.test(lr)) { patch.statut = "Confirmée"; dit.push("✅ Confirmée"); }
   else if (/injoign/.test(lr)) { patch.statut = "Injoignable"; dit.push("📵 Injoignable"); }
