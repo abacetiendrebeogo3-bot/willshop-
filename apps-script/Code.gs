@@ -502,19 +502,20 @@ function agentStats_() {
   var fr = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
   var msgs = [], first = {}; try { msgs = waData_(45).msgs; } catch (e) {}
   var perso = {}; try { suiviSheet_().getRange(2, 1, Math.max(1, suiviSheet_().getLastRow() - 1), 2).getDisplayValues().forEach(function (x) { if (x[1] === "perso") perso[last8_(x[0])] = 1; }); } catch (e) {}
-  msgs = msgs.map(function (r) { return { at: new Date(r[0]).getTime(), t: last8_(r[1]), inn: r[3] === "IN" }; }).filter(function (m) { return m.at && m.t && !perso[m.t]; });
+  var PUBRE = /puis-je (en savoir plus|avoir le prix)|can i get more info|more info on this|interesse par (ce|votre) (produit|article)/;
+  msgs = msgs.map(function (r) { return { at: new Date(r[0]).getTime(), t: last8_(r[1]), inn: r[3] === "IN", pub: r[3] === "IN" && PUBRE.test(noAcc_(r[4])) }; }).filter(function (m) { return m.at && m.t && !perso[m.t]; });
   msgs.forEach(function (m) { if (!(m.t in first) || m.at < first[m.t]) first[m.t] = m.at; });
   var rows = agentRows_().filter(function (r) { return !iaWait_(r); }), pubs = []; try { pubs = pubRows_(); } catch (e) {}
   var out = per.map(function (p) {
     var a = p[1], b = p[2] || Infinity, inP = function (t) { return t >= a && t < b; };
-    var mi = msgs.filter(function (m) { return m.inn && inP(m.at); }), cl = {}, nv = {}; mi.forEach(function (m) { cl[m.t] = 1; if (inP(first[m.t])) nv[m.t] = 1; });
-    var nCl = Object.keys(cl).length, nNv = Object.keys(nv).length;
+    var mi = msgs.filter(function (m) { return m.inn && inP(m.at); }), cl = {}, nv = {}, pb = {}; mi.forEach(function (m) { cl[m.t] = 1; if (inP(first[m.t])) nv[m.t] = 1; if (m.pub) pb[m.t] = 1; });
+    var nCl = Object.keys(cl).length, nNv = Object.keys(nv).length, nPb = Object.keys(pb).length;
     var cmd = rows.filter(function (r) { return inP(fr(r[0])) && !/^(prosp|annul|promesse)/i.test(r[8]); }).length;
     var liv = rows.filter(function (r) { return /^livr/i.test(r[8]) && inP(fr(r[16] || r[18])); }), enc = rows.filter(function (r) { return inP(fr(r[18])) && !/^annul/i.test(r[8]); }).reduce(function (x, r) { return x + prix_(r); }, 0);
     var pub = pubs.filter(function (x) { return inP(fr(String(x[0]).replace(/^'/, ""))); }).reduce(function (x, r) { return x + (Number(String(r[2]).replace(/\D/g, "")) || 0); }, 0);
     var pc = function (x, y) { return y ? Math.round(x * 1000 / y) / 10 + " %" : "—"; };
-    return "• " + p[0] + " : " + mi.length + " messages reçus, " + nCl + " personnes ont écrit (" + nNv + " nouveaux contacts), " + cmd + " commandes, " + liv.length + " ventes livrées, encaissé " + fmtF_(enc) + ", pub " + (pub ? fmtF_(pub) : "non notée") +
-      " | conversion contacts → commandes " + pc(cmd, nCl) + ", contacts → ventes " + pc(liv.length, nCl) + ", commandes → livrées " + pc(liv.length, cmd) + (pub && liv.length ? ", pub par vente " + fmtF_(Math.round(pub / liv.length)) : "");
+    return "• " + p[0] + " : " + nPb + " nouvelles discussions venues de la pub (message automatique « Puis-je en savoir plus »), " + nNv + " nouveaux contacts en tout, " + nCl + " personnes ont écrit, " + mi.length + " messages reçus au total (une personne envoie souvent plusieurs messages), " + cmd + " commandes, " + liv.length + " ventes livrées, encaissé " + fmtF_(enc) + ", pub " + (pub ? fmtF_(pub) : "non notée") +
+      " | conversion nouveaux contacts → commandes " + pc(cmd, nNv) + ", nouveaux contacts → ventes " + pc(liv.length, nNv) + ", coût par nouvelle discussion pub " + (pub && nPb ? fmtF_(Math.round(pub / nPb)) : "—") + ", commandes → livrées " + pc(liv.length, cmd) + (pub && liv.length ? ", pub par vente " + fmtF_(Math.round(pub / liv.length)) : "");
   });
   return "CHIFFRES (messages WhatsApp clients des 45 derniers jours, sans les contacts perso ; commandes vues par l'IA et non validées exclues) :\n" + out.join("\n") + "\nRepères : pub par vente ≤ 2 000 F (Green Mask : viser ≤ 1 000 F, marge ~2 500 F) ; Kit Minceur marge ~4 000 F.";
 }
