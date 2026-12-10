@@ -227,6 +227,8 @@ function waLink_(t, k, c, p) {
     : k === "l" ? bj + "On devait te livrer ton " + p + " 🙏\nOn passe aujourd'hui ? Dis-moi l'heure qui t'arrange 🛵"
     : k === "d" ? bj + "Comme convenu, petit rappel pour aujourd'hui 😊\nTu as pu faire le dépôt ? Dis-moi quand c'est fait 🙏"
     : k === "r" ? bj + "Désolé pour le retard 🙏 Je suis là maintenant.\n" + (hasP ? "Tu veux toujours le " + p + " ? On peut te livrer aujourd'hui 🛵" : "Comment je peux t'aider ? 😊")
+    : k === "x" ? bj + "Pour t'envoyer ton " + p + ", fais le dépôt Orange Money (produit + 1 000 F d'expédition) et on expédie aujourd'hui même 🚌\nTu es dans quelle ville ?"
+    : k === "e" ? bj + "Ton " + p + " est parti 🚌 Tu as pu récupérer ton colis à la gare ? 😊"
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
     : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
   return lienCourt_(d, msg);
@@ -603,13 +605,24 @@ function agentMatinList_() {
     o: [{ l: "C'est fait ✅", a: { chk: its.map(function (x) { return { t: x.t, who: x.who }; }) } }, { l: "Plus tard", a: { say: "👌 OK, on passe à la suite." } }] });
   // ===== Étape 2 : mettre de l'ordre =====
   agentVerQs_(all, add, 2);
-  all.filter(function (r) { return !rdvRow[r.row] && /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - J); })
+  var expe = function (r) { return (r[4] && !/ouaga/i.test(r[4])) || /\b(bobo|koudougou|ouahigouya|kaya|banfora|fada|tenkodogo|dedougou|dori|gaoua|ziniare|pouytenga|koupela|lome|abidjan|niamey|bamako|accra|cotonou|togo|ghana|mali|niger|benin|cote d.?ivoire)\b/.test(noAcc_(r[5])); };
+  // ----- Expéditions (hors Ouaga) : dépôt d'avance → expédiée (compagnie) → colis récupéré -----
+  all.filter(function (r) { return expe(r) && !/^(livr|annul|echec|échec|prosp)/i.test(r[8]) && when(r[0]) < today0 && now - when(r[0]) < 10 * J; })
+    .forEach(function (r) { var t = last8_(r[6]), ville = r[5] || r[4], info = r[1] + " · " + fmtF_(prix_(r)) + " · 🚌 " + ville, ship = (String(r[9]).match(/\[Expédiée ([^\]]+)\]/) || [])[1];
+      if (ship) add({ ph: 2, key: "mexr" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédiée (" + ship + ") : il a récupéré son colis ?", "e", r[1]),
+        o: [{ l: "Oui, colis récupéré ✅", a: { row: r.row, recu: 1 } }, { l: "Message envoyé", a: { say: "👍" } }, { l: "Pas encore", a: { say: "👌" } }] });
+      else if (r[18]) add({ ph: 2, key: "mexs" + r.row, row: r.row, t: "🚌 *" + nm(r) + "* · " + info + "\n✅ Payé d'avance : à expédier. Par quelle compagnie ?",
+        o: [{ l: "STAF", a: { row: r.row, ship: "STAF", n0: r[9] } }, { l: "TSR", a: { row: r.row, ship: "TSR", n0: r[9] } }, { l: "Rahimo", a: { row: r.row, ship: "Rahimo", n0: r[9] } }, { l: "Autre compagnie", a: { row: r.row, ship: "autre", n0: r[9] } }, { l: "Pas encore expédiée", a: { say: "👌 Je te redemande demain." } }] });
+      else add({ ph: 2, key: "mexp" + r.row, row: r.row, t: fiche("🚌", nm(r), t, info, "Expédition : attend son dépôt (" + fmtF_(prix_(r)) + " + 1 000 F).", "x", r[1]),
+        o: [{ l: "Dépôt reçu (Orange Money)", a: { row: r.row, mode: "Orange Money" } }, { l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] });
+    });
+  all.filter(function (r) { return !rdvRow[r.row] && !expe(r) && /^(confirm|en livr|reprog)/i.test(r[8]) && when(r[0]) < today0 && !(/demain/i.test(r[7]) && when(r[0]) >= today0 - J); })
     .forEach(function (r) { var t = last8_(r[6]);
       var parIA = agentNoProd_(r[1]) || /IA à vérifier/i.test(r[9]);
       add({ ph: 2, key: "mliv" + r.row, row: r.row, t: fiche("🛵", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), parIA ? "🤖 Notée par l'IA le " + String(r[0]).slice(0, 5) + " : vraie commande ou juste intéressé ?" : "Commande du " + String(r[0]).slice(0, 5) + ", pas encore livrée.", "l", r[1]),
       o: [{ l: "Message envoyé, on livre aujourd'hui", a: { say: "👍 Je la garde pour aujourd'hui." } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } },
           { l: "Déjà livrée, payée Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }] }); });
-  all.filter(function (r) { return !rdvRow[r.row] && /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * J; })
+  all.filter(function (r) { return !rdvRow[r.row] && !expe(r) && /^(nouv|injoign)/i.test(r[8]) && now - when(r[0]) > 12 * 3600000 && now - when(r[0]) < 4 * J; })
     .forEach(function (r) { var inj = /^injoign/i.test(r[8]), t = last8_(r[6]);
       add({ ph: 2, key: "mcmd" + r.row, row: r.row, t: fiche("📞", nm(r), t, r[1] + " · " + fmtF_(prix_(r)) + (r[5] ? " · " + r[5] : ""), inj ? "Commande du " + String(r[0]).slice(0, 5) + " : injoignable au téléphone." : "A commandé le " + String(r[0]).slice(0, 5) + ", pas encore confirmé.", inj ? "i" : "n", r[1]),
         o: [{ l: "Message envoyé ✅", a: { say: "👍" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas une vraie commande", a: { row: r.row, statut: "Prospect" } }, { l: "Plus tard", a: { say: "👌" } }] }); });
@@ -645,7 +658,7 @@ function agentRelMsgs_(its) {
     try {
       var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
       var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-        payload: JSON.stringify({ k: waKey_(), relmsg: { catalogue: cat, clients: miss.map(function (x) { return { id: x.t, nom: /\d/.test(x.who) ? "" : x.who, cas: ({ s: "ne répond plus depuis un moment", r: "il attend notre réponse", l: "commande pas encore livrée : on veut la livrer aujourd'hui", n: "a commandé mais pas encore confirmé", i: "commande : on n'arrive pas à le joindre au téléphone", m: "on avait convenu de livrer aujourd'hui", d: "il avait promis de faire un dépôt aujourd'hui", p: "a laissé son numéro" })[x.k] || "relance", produit: x.p || "", situation: x.quoi || "", discussion: (x.cv || []).join("\n") }; }) } }) });
+        payload: JSON.stringify({ k: waKey_(), relmsg: { catalogue: cat, clients: miss.map(function (x) { return { id: x.t, nom: /\d/.test(x.who) ? "" : x.who, cas: ({ s: "ne répond plus depuis un moment", r: "il attend notre réponse", l: "commande pas encore livrée : on veut la livrer aujourd'hui", n: "a commandé mais pas encore confirmé", i: "commande : on n'arrive pas à le joindre au téléphone", m: "on avait convenu de livrer aujourd'hui", d: "il avait promis de faire un dépôt aujourd'hui", x: "expédition hors Ouaga : il doit d'abord payer par Orange Money le produit + 1 000 F d'expédition, puis on envoie par car (STAF, TSR, Rahimo) ; rassure-le (il récupère à la gare de sa ville)", e: "colis expédié par car : demande s'il l'a bien récupéré à la gare", p: "a laissé son numéro" })[x.k] || "relance", produit: x.p || "", situation: x.quoi || "", discussion: (x.cv || []).join("\n") }; }) } }) });
       var j = JSON.parse(r.getContentText() || "{}");
       if (j.msgs) Object.keys(j.msgs).forEach(function (k) { if (j.msgs[k]) o.m[k] = String(j.msgs[k]).slice(0, 400); });
       pr.setProperty("AGENT_RELMSG", JSON.stringify(o));
@@ -760,6 +773,15 @@ function agentDo_(a, q) {
     return "✅ " + ok.length + "/" + a.chk.length + " relances envoyées." + (ko.length ? "\n⏳ Pas encore : " + ko.map(function (x) { return x.who; }).slice(0, 8).join(", ") + (ko.length > 8 ? "…" : "") : " Bravo 👏");
   }
   if (a.say) return a.say;
+  if (a.row && a.ship) {
+    api("update", AGENT_CRED_, { row: a.row, patch: { statut: "En livraison", note: (a.n0 ? a.n0 + " · " : "") + "[Expédiée " + (a.ship === "autre" ? "" : a.ship + " ") + Utilities.formatDate(new Date(), "GMT", "dd/MM") + "]" } });
+    return "🚌 Noté : expédiée" + (a.ship === "autre" ? "" : " par " + a.ship) + ". Je te demanderai s'il a récupéré son colis.";
+  }
+  if (a.row && a.recu) {
+    api("update", AGENT_CRED_, { row: a.row, patch: { statut: "Livrée" } });
+    var cm0 = ss_().getSheetByName("Commandes"); if (!cm0.getRange(a.row, 17).getDisplayValue()) cm0.getRange(a.row, 17).setValue(stamp_());
+    return "✅ Colis récupéré : commande terminée.";
+  }
   if (a.row) {
     var patch = a.livre ? { statut: "Livrée", paye: a.mode } : a.mode ? { paye: a.mode } : { statut: a.statut };
     api("update", AGENT_CRED_, { row: a.row, patch: patch });
@@ -779,7 +801,7 @@ function agentNextQ_() {
   all.forEach(function (r) { if (!/^(livr|annul|echec|échec)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
   agentVerQs_(all, add);
   // 1. Livré ?
-  all.filter(function (r) { return (/^en livr/i.test(r[8]) && now - when(r[17] || r[0]) > 3 * 3600000) || (/^confirm/i.test(r[8]) && now - when(r[0]) > 20 * 3600000); })
+  all.filter(function (r) { return String(r[9]).indexOf("[Expédiée") < 0 && (/^en livr/i.test(r[8]) && now - when(r[17] || r[0]) > 3 * 3600000) || (/^confirm/i.test(r[8]) && now - when(r[0]) > 20 * 3600000); })
     .forEach(function (r) { add({ key: "liv" + r.row, t: "🛵 *" + nm(r) + "* est livrée ?\n_" + r[1] + " · " + fmtF_(prix_(r)) + "_",
       o: [{ l: "Oui, payé cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Oui, payé Orange Money", a: { row: r.row, livre: 1, mode: "Orange Money" } }, { l: "Pas encore", a: { say: "👌 OK, je te redemande plus tard." } }] }); });
   // 2. Payé ?
