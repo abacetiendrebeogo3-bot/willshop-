@@ -92,12 +92,12 @@ async function relmsg(rel) {
     method: "POST",
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
-      model: MODEL, max_tokens: 2000, output_config: { effort: "low" },
+      model: MODEL, max_tokens: 4000, output_config: { effort: "low" },
       system: "Tu écris des messages WhatsApp de relance pour WillShop (cosmétiques et bien-être, Ouagadougou, livraison et paiement à la livraison à Ouaga). Pour chaque client, écris UN message que Wilfried enverra tel quel : 1 à 2 phrases courtes, français très simple et chaleureux comme à Ouaga, tutoiement, 1 emoji max. " +
-        "Réponds à ce que le client a demandé (prix → donne le prix du catalogue si le produit est clair, sinon demande quel produit ; livraison → propose aujourd'hui ; hors Burkina → demande sa ville et dis qu'on regarde l'envoi ; date promise → rappelle-la). Si on ne lui a jamais répondu, commence par t'excuser du retard. Termine par une question simple. " +
+        "Lis TOUTE la discussion (du plus ancien au plus récent) et reprends exactement là où on s'était arrêtés : ne répète pas ce qui a déjà été dit, rappelle ce qui avait été convenu (produit, prix, jour, lieu). Le champ « cas » et « situation » disent pourquoi on relance. " + "Réponds à ce que le client a demandé (prix → donne le prix du catalogue si le produit est clair, sinon demande quel produit ; livraison → propose aujourd'hui ; hors Burkina → demande sa ville et dis qu'on regarde l'envoi ; date promise → rappelle-la). Si on ne lui a jamais répondu, commence par t'excuser du retard. Termine par une question simple. " +
         "Commence par « Bonjour » + prénom s'il est donné. Jamais de promesse de kilos perdus ni de résultat médical. N'invente pas de prix absent du catalogue. " +
         "Réponds UNIQUEMENT en JSON : {\"id\": \"message\", ...}.\n\nCATALOGUE : " + String(rel.catalogue || "").slice(0, 1500),
-      messages: [{ role: "user", content: JSON.stringify(rel.clients.slice(0, 20)).slice(0, 20000) }]
+      messages: [{ role: "user", content: JSON.stringify(rel.clients.slice(0, 30)).slice(0, 60000) }]
     })
   });
   const j = await r.json();
