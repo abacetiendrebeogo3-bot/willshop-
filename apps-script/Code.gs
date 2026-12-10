@@ -186,6 +186,7 @@ function waWebhook_(e) {
     var id = String(d.key.id || "");
     if (id && cache.get("wa_" + id)) return;
     if (id) cache.put("wa_" + id, "1", 21600);
+    if (x.k === "audio") x = { t: waVocal_(d, jid), k: "audio" }; // vocal client (ou le tien à un client) : transcrit pour que Cédric comprenne
     var ts = Number(d.messageTimestamp) ? new Date(Number(d.messageTimestamp) * 1000) : new Date();
     var out = !!d.key.fromMe, ci = d.contextInfo || {}, mm0 = d.message || {};
     Object.keys(mm0).forEach(function (k) { if (mm0[k] && mm0[k].contextInfo && !ci.externalAdReply) ci = mm0[k].contextInfo; });
@@ -424,6 +425,19 @@ function agentMsg_(d, gjid, owner) {
     gate.t = gate.t.replace("  ?", " ?");
     PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(gate));
     agentReply_(gate.t + "\n1️⃣ Oui  2️⃣ Plus tard"); } // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
+}
+// Vocal d'une discussion client → « [Vocal] texte » ; « [Vocal pas clair] … » si la transcription n'est pas sûre (mooré, bruit) : Cédric demande alors à Wilfried.
+function waVocal_(d, jid) {
+  var am = (d.message && (d.message.audioMessage || (d.message.ephemeralMessage && d.message.ephemeralMessage.message && d.message.ephemeralMessage.message.audioMessage))) || {};
+  var sec = Number(am.seconds) || 0; if (sec > 300) return "[Vocal] (" + Math.round(sec / 60) + " min, trop long pour être écouté)";
+  try {
+    var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ k: waKey_(), audio: { id: d.key.id, remoteJid: d.key.remoteJid || jid, fromMe: !!d.key.fromMe, conf: 1 } }) });
+    if (r.getResponseCode() !== 200) return "[Vocal]";
+    var j = JSON.parse(r.getContentText() || "{}"), t = String(j.text || "").replace(/\s+/g, " ").trim();
+    if (!t) return "[Vocal]";
+    return (j.sure === false ? "[Vocal pas clair] " : "[Vocal] ") + t.slice(0, 900);
+  } catch (e) { return "[Vocal]"; }
 }
 function agentEcoute_(key) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -890,7 +904,8 @@ function agentVeille_(rows) {
   try { v = JSON.parse(pr.getProperty("AGENT_VEILLE") || "[]"); } catch (e) {}
   var open = null, neuf = 0;
   rows.forEach(function (r) {
-    var t = last8_(r[1]); if (!t || !VEILLE_RE_.test(noAcc_(r[4])) || c.get("veil_" + t)) return;
+    var flou = r[3] === "IN" && /^\[vocal pas clair\]/.test(noAcc_(r[4]));
+    var t = last8_(r[1]); if (!t || !(VEILLE_RE_.test(noAcc_(r[4])) || flou) || c.get("veil_" + t)) return;
     if (!open) { open = {}; agentRows_().forEach(function (o) { if (!/^(livr|annul|echec|échec|prosp)/i.test(o[8])) open[last8_(o[6])] = 1; }); }
     if (open[t]) return;
     c.put("veil_" + t, "1", 21600);
@@ -904,7 +919,7 @@ function agentVeille_(rows) {
 function agentVeilleQs_(add, ph) {
   var v = []; try { v = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_VEILLE") || "[]"); } catch (e) {}
   v.filter(function (x) { return Date.now() - x.at < 86400000; }).forEach(function (x) {
-    var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt + " »\n\nC'est une commande ?",
+    var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?",
       o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\nEx : *Green Mask 3500 Saaba demain*" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille." } }, { l: "Déjà notée", a: { say: "👌" } }] };
     if (ph !== undefined) q.ph = ph; add(q); });
 }

@@ -28,11 +28,21 @@ async function listen(a) {
   fd.append("file", new Blob([buf], { type: "audio/ogg" }), "vocal.ogg");
   fd.append("model", groq ? "whisper-large-v3-turbo" : "gpt-4o-mini-transcribe");
   fd.append("language", "fr");
+  if (a.conf) fd.append("response_format", "verbose_json"); // pour savoir si la transcription est sûre (mooré, bruit…)
   const r = await fetch(groq ? "https://api.groq.com/openai/v1/audio/transcriptions" : "https://api.openai.com/v1/audio/transcriptions",
     { method: "POST", headers: { Authorization: "Bearer " + (groq || oai) }, body: fd });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error("La transcription a échoué (" + r.status + ").");
-  return String(j.text || "").trim().slice(0, 1500);
+  const text = String(j.text || "").trim().slice(0, 1500);
+  if (!a.conf) return text;
+  // Sûre ? Whisper ne connaît pas le mooré : il invente du français avec une faible confiance.
+  const seg = Array.isArray(j.segments) ? j.segments : [];
+  const lp = seg.length ? seg.reduce((t, x) => t + (Number(x.avg_logprob) || 0), 0) / seg.length : -9;
+  const ns = seg.length ? seg.reduce((t, x) => t + (Number(x.no_speech_prob) || 0), 0) / seg.length : 1;
+  const cr = seg.length ? Math.max(...seg.map(x => Number(x.compression_ratio) || 0)) : 0;
+  const fake = /sous-titr|merci d'avoir regard|abonnez-vous|amara\.org|♪/i.test(text);
+  const sure = !!text && text.length > 2 && lp > -0.75 && ns < 0.6 && cr < 2.4 && !fake;
+  return { text, sure, lp: Math.round(lp * 100) / 100 };
 }
 
 async function think(ask, context) {
@@ -118,7 +128,7 @@ module.exports = async function handler(req, res) {
     if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
-    if (body.audio) { try { return res.status(200).json({ text: await listen(body.audio) }); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
+    if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
     let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
     const key = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
