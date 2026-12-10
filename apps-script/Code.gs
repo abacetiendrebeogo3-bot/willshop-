@@ -312,6 +312,15 @@ function agentMsg_(d, gjid, owner) {
   }
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
+  if (self && !m && AGENT_MAP_RE_.test(low) || self && !m && /en main|caisse/.test(low) && /\d{3}/.test(low) && /compris|inclus|dedans|deja (compte|dans)/.test(low)) { // « mise au point » : photo de la caisse + du stock + commandes déjà livrées
+    var dmp = String(d.key.id || ""), cmp = CacheService.getScriptCache();
+    if (dmp && cmp.get("ag_" + dmp)) return;
+    if (dmp) cmp.put("ag_" + dmp, "1", 21600);
+    var mep = agentWho_(d, owner); if (!mep) return;
+    var rmp; AGENT_CRED_ = {}; AGENT_ME_ = mep;
+    try { rmp = agentMAP_(txt); } catch (e) { rmp = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+    agentLog_("Wilfried", "Mise au point : " + txt, rmp); agentReply_(rmp); return;
+  }
   if (self && !m && !AGENT_NOQ_ && agentLate_(txt, vocal, d, owner)) return; // détail ajouté juste après un « 1 » (écrit ou vocal) : « je l'ai déjà livrée, payé OM »
   var pq0 = self && !m && !AGENT_NOQ_ ? agentPending_() : null;
   if (pq0 && (pq0.fix || pq0.row || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt) || /^\s*([1-5](\ufe0f?\u20e3)?(?=[\s.,;:!)\-])|oui\b|non\b|ouais\b|pas encore\b)/i.test(low))) { // pq0.fix : il peut écrire la correction (produit, prix)
@@ -978,6 +987,36 @@ function agentProd_(seg) {
   var lt = noAcc_(seg), sc = stockRows_().map(function (s) { var w = noAcc_(s.produit).split(/\s+/).filter(function (x) { return x.length > 2 && !/^(kit|pack|pot|x\d)$/.test(x); }); return { s: s, n: w.filter(function (x) { return lt.indexOf(x) >= 0; }).length }; })
     .filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n || a.s.produit.length - b.s.produit.length; });
   return sc.length && (sc.length === 1 || sc[0].n > sc[1].n || sc[0].s.produit.length < sc[1].s.produit.length) ? sc[0].s : null;
+}
+var AGENT_MAP_RE_ = /mise au point|mise a jour generale|etat actuel|situation actuelle|voici (l'?|mon |ma )(etat|situation)/;
+// « Mise au point » : Wilfried décrit l'état MAINTENANT (argent en main, stock compté, commandes déjà livrées et comprises dans cet argent).
+// 1) ces commandes passent Livrée + payée, 2) caisse et stock prennent les valeurs données (photo à l'instant T) → rien n'est compté deux fois.
+function agentMAP_(txt) {
+  var lt = noAcc_(txt).replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1"), out = [], liv = [];
+  var cai = (lt.match(/(\d{3,9})\s*(?:f|fcfa|francs?)?\s*(?:en main|en caisse|dans (?:la|ma) caisse)/) || lt.match(/(?:caisse|en main)\D{0,20}?(\d{3,9})/) || [])[1];
+  var mode = /\b(om|orange)\b/.test(lt) ? "Orange Money" : /moov/.test(lt) ? "Moov Money" : "Espèces";
+  if (/livr|compris|inclus|dedans|pay/.test(lt)) {
+    var vus = {}, rows = agentRows_().slice(-300).reverse();
+    rows.forEach(function (r) {
+      if (/^(annul|echec|échec)/i.test(r[8]) || (/^livr/i.test(r[8]) && r[18])) return;
+      var nom = noAcc_(cli_(r)).split(/[\s.]+/).filter(function (w) { return w.length >= 3; })[0]; if (!nom || vus[nom]) return;
+      if (!new RegExp("\\b" + nom.replace(/[^a-z0-9]/g, "") + "\\b").test(lt) || agentProd_(nom)) return;
+      vus[nom] = 1;
+      var patch = /^livr/i.test(r[8]) ? { paye: mode } : { statut: "Livrée", paye: mode };
+      api("update", AGENT_CRED_, { row: r.row, patch: patch });
+      var cm = ss_().getSheetByName("Commandes"); if (!cm.getRange(r.row, 17).getDisplayValue()) cm.getRange(r.row, 17).setValue(stamp_());
+      liv.push(cli_(r) || r[1]);
+    });
+  }
+  var mj = null; try { mj = agentMaj_(txt.replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1"), null); } catch (e) {}
+  var pr = PropertiesService.getScriptProperties();
+  if (cai) { pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] })); pr.deleteProperty("AGENT_DEJA"); }
+  var stk = mj ? mj.msg.split("\n").filter(function (l) { return l.indexOf("📦") === 0; }).map(function (l) { return l.replace(/^📦\s*/, "").replace(/\s*:\s*/, " ").replace(/\*/g, ""); }) : [];
+  if (cai) out.push("💵 En main : *" + fmtF_(Number(cai)) + "*" + (stk.length ? " · 📦 " + stk.join(", ") : ""));
+  else if (stk.length) out.push("📦 " + stk.join(", "));
+  if (liv.length) out.push("🛵 Livrées, déjà dans la caisse : " + liv.join(", "));
+  if (!out.length) return "🤔 Je n'ai rien compris à mettre à jour. Dis-moi l'argent en main, le stock et les commandes déjà livrées.";
+  return "✅ Mise au point faite\n" + out.join("\n");
 }
 // « j'ai 25500 dans la caisse, 4 kit green mask, 3 kit barbe, pub d'hier 5000 » → met à jour (valeurs EXACTES, pas des ajouts)
 function agentMaj_(txt, pq) {
@@ -1820,7 +1859,9 @@ function api(action, cred, p) {
   }
   if (action === "waData") {
     if (role === "driver") throw new Error("Réservé à la direction et aux commerciaux");
-    return waData_(Math.min(Number(p.days) || 14, 30));
+    var wdx = waData_(Math.min(Number(p.days) || 14, 30));
+    if (role === "ceo") try { wdx.caisse = agentCaisseNow_(); } catch (e) {} // argent EN MAIN (tableau de bord)
+    return wdx;
   }
   if (action === "waMark") {
     if (role === "driver") throw new Error("Réservé à la direction et aux commerciaux");

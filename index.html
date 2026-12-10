@@ -1674,7 +1674,8 @@ function renderDash() {
   ${(() => { const L = svData && svData.last ? new Date(svData.last).getTime() : 0, m = L ? Math.round((Date.now() - L) / 60000) : 0, h = new Date().getUTCHours(); return L && m >= 90 && h >= 9 && h <= 21 ? `<button class="db-alert" data-tabgo="wa" style="background:#FDECEA;color:#B3261E">🚨 WhatsApp : aucun message depuis <b>${m >= 120 ? Math.round(m / 60) + " h" : m + " min"}</b> · reconnecter ›</button>` : ""; })()}
   ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
   <section class="db-card"><h2>💰 Argent du jour</h2>
-    <div class="db-money"><div class="m main"><b>${nF(enc)}</b><span>encaissé</span></div><div class="m"><b>${pubT === null ? "?" : nF(pub)}</b><span>pub</span></div><div class="m"><b style="color:${reste < 0 ? "var(--bad)" : "var(--ok)"}">${nF(reste)}</b><span>il reste*</span></div></div>
+    ${(() => { const c = svData && svData.caisse; return c && !c.old ? `<div class="db-money" style="margin-bottom:8px"><div class="m main" style="flex:1"><b>${nF(c.now)}</b><span>💵 en main maintenant</span></div></div><p class="db-note" style="margin:-2px 0 10px">Ton compte de ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes ajoutées " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}${c.ent ? " + entrées " + nF(c.ent) : ""}</p>` : ""; })()}
+    <div class="db-money"><div class="m"><b>${nF(enc)}</b><span>ventes payées du jour</span></div><div class="m"><b>${pubT === null ? "?" : nF(pub)}</b><span>pub</span></div><div class="m"><b style="color:${reste < 0 ? "var(--bad)" : "var(--ok)"}">${nF(reste)}</b><span>il reste*</span></div></div>
     <p class="db-note">* après pub${cout ? " et coût des produits (" + nF(cout) + ")" : ""}. ${notes.join(" ")}</p></section>
   <section class="db-card"><h2>🛒 Commandes du jour <span>${tot}</span></h2>
     ${tot ? `<div class="db-bar">${ST.filter(x => x.n).map(x => `<i style="flex:${x.n};background:${x.s[3]}"></i>`).join("")}</div>` : ""}
@@ -3811,7 +3812,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 75; // même numéro que willshop-vN dans sw.js
+const APP_V = 76; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
