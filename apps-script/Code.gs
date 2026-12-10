@@ -464,9 +464,9 @@ function agentChat_(txt) {
   var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   var caisseTxt = "EN CAISSE (tout l'argent qu'il a en main, cash + Orange Money ; c'est lui qui le donne avec « caisse X ») : " + (cai0.m !== undefined ? fmtF_(cai0.m) + " (dernier compte " + cai0.j + ")" : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() +
-    "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\nDERNIERS ÉCHANGES :\n" + hist.join("\n");
+    "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 20000) }) });
+    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 32000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() !== 200) throw new Error(j.error || "L'IA ne répond pas pour le moment.");
   var reply = String(j.reply || "").trim(), cmd = String(j.cmd || "").trim(), out = { res: "💬 " + reply, info: reply, row: "" };
@@ -501,6 +501,17 @@ function iaWait_(r) { return /IA à vérifier/i.test(r[9]) && !/^(livr|annul|ech
 function cli_(r) { return r[25] || ((r[9].match(/\[Client:\s*([^\]]+)\]/) || [])[1] || ""); }
 function prix_(r) { return Number(String(r[3]).replace(/\D/g, "")) || 0; }
 // Chiffres pour les questions libres (« combien de messages cette semaine ? », « mon taux de conversion ? »)
+// Les dernières discussions CLIENTS (jamais le chat avec Cédric), la plus récente d'abord
+function agentDiscus_() {
+  var msgs = []; try { msgs = waData_(2).msgs; } catch (e) {}
+  var perso = {}; try { var su = suiviSheet_(); if (su.getLastRow() > 1) su.getRange(2, 1, su.getLastRow() - 1, 2).getDisplayValues().forEach(function (x) { if (x[1] === "perso") perso[last8_(x[0])] = 1; }); } catch (e) {}
+  var by = {};
+  msgs.forEach(function (r) { var t = last8_(r[1]); if (!t || perso[t]) return; var c = by[t] || (by[t] = { full: String(r[1]).replace(/\D/g, ""), nom: "", l: [], lastIn: "" });
+    if (r[3] === "IN") { if (r[2]) c.nom = r[2]; c.lastIn = r[0]; } c.l.push((r[3] === "IN" ? "Client" : "Toi") + " " + String(r[0]).slice(11, 16) + " : « " + String(r[4]).replace(/\s+/g, " ").slice(0, 90) + " »"); });
+  var list = Object.keys(by).filter(function (t) { return by[t].lastIn; }).sort(function (a, b) { return by[a].lastIn < by[b].lastIn ? 1 : -1; }).slice(0, 12);
+  return "DERNIÈRES DISCUSSIONS CLIENTS (WhatsApp, la plus récente en premier ; heures GMT = Ouaga) :\n" + (list.map(function (t) { var c = by[t];
+    return "• " + String(c.lastIn).slice(0, 10).split("-").reverse().slice(0, 2).join("/") + " " + String(c.lastIn).slice(11, 16) + " " + (c.nom || "?") + " (" + telTxt_(t) + ") https://wa.me/" + (c.full.length === 8 ? "226" + c.full : c.full) + "\n   " + c.l.slice(-3).join("\n   "); }).join("\n") || "aucune");
+}
 function agentStats_() {
   var J = 86400000, now = new Date(), d0 = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   var wd = (now.getUTCDay() + 6) % 7, per = [["Aujourd'hui", d0], ["Hier", d0 - J, d0], ["Cette semaine (depuis lundi)", d0 - wd * J], ["7 derniers jours", d0 - 6 * J], ["Ce mois", Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)], ["30 derniers jours", d0 - 29 * J]];
