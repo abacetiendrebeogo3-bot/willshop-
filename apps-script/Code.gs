@@ -229,7 +229,33 @@ function waLink_(t, k, c, p) {
     : k === "r" ? bj + "Désolé pour le retard 🙏 Je suis là maintenant.\n" + (hasP ? "Tu veux toujours le " + p + " ? On peut te livrer aujourd'hui 🛵" : "Comment je peux t'aider ? 😊")
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
     : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
-  return "https://wa.me/" + d + "?text=" + encodeURIComponent(msg);
+  return lienCourt_(d, msg);
+}
+// Lien court : https://<alias>/r/?i=ab12cd → la page /r/ demande au Sheet le numéro + le message, puis ouvre WhatsApp.
+// L'alias (autre adresse du même site Vercel) n'est pas capturé par l'app installée, contrairement à willshop-app.vercel.app.
+var SHORT_BASE_ = "https://willshop-app-abacetiendrebeogo3-1913s-projects.vercel.app";
+function lienSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName("Liens");
+  if (!sh) { sh = ss.insertSheet("Liens"); sh.appendRow(["ID", "Tél", "Message", "Créé le"]); sh.setFrozenRows(1); sh.getRange("A:B").setNumberFormat("@"); }
+  return sh;
+}
+function lienCourt_(tel, msg) {
+  var d = String(tel || "").replace(/\D/g, ""); if (d.length === 8) d = "226" + d;
+  var c = CacheService.getScriptCache(), h = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, d + "|" + msg, Utilities.Charset.UTF_8)).slice(0, 16), id = c.get("lk_" + h);
+  if (!id) {
+    var ab = "abcdefghijkmnpqrstuvwxyz23456789"; id = ""; for (var i = 0; i < 6; i++) id += ab.charAt(Math.floor(Math.random() * ab.length));
+    lienSheet_().appendRow([id, d, String(msg).slice(0, 1000), stamp_()]);
+    c.put("lk_" + h, id, 21600);
+  }
+  var base = PropertiesService.getScriptProperties().getProperty("SHORT_BASE") || SHORT_BASE_;
+  return base + "/r/?i=" + id;
+}
+function lienOuvrir_(id) {
+  id = String(id || "").replace(/[^a-z0-9]/g, "").slice(0, 8); if (id.length !== 6) throw new Error("Lien invalide");
+  var sh = lienSheet_(), n = sh.getLastRow(), from = Math.max(2, n - 3000);
+  var rows = n < 2 ? [] : sh.getRange(from, 1, n - from + 1, 3).getDisplayValues();
+  for (var i = rows.length - 1; i >= 0; i--) if (rows[i][0] === id) return { url: "https://api.whatsapp.com/send?phone=" + rows[i][1] + "&text=" + encodeURIComponent(rows[i][2]) };
+  throw new Error("Lien expiré");
 }
 function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
 function agentWho_(d, owner) {
@@ -483,6 +509,7 @@ function agentMatin(force) {
   if (!force && agentMatinDay_()) return; // déjà fait aujourd'hui
   var pr = PropertiesService.getScriptProperties();
   pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 1 }));
+  pr.deleteProperty("AGENT_RELMSG");
   pr.deleteProperty("AGENT_Q");
   var boss = "";
   try { boss = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {}
@@ -531,6 +558,7 @@ function agentMatinList_() {
   w.msgs.forEach(function (m) { var t = last8_(m[1]); if (!t || pause[t]) return;
     var fd = String(m[1]).replace(/\D/g, ""); if (fd.length > 8) WA_FULL_[t] = fd;
     var x = L[t] || (L[t] = { tel: t, nom: "", ins: [], insAt: [], out: 0 }); if (m[2] && m[3] === "IN") x.nom = m[2]; x.at = m[0]; x.sens = m[3];
+    (x.cv || (x.cv = [])).push((m[3] === "IN" ? "Client : " : "Toi : ") + String(m[4] || "").replace(/\s+/g, " ").slice(0, 160));
     if (m[3] === "IN") { x.ins.push(String(m[4] || "")); x.insAt.push(m[0]); } else x.out++; });
   var prods = stockRows_().map(function (s) { return s.produit; });
   var chaud = /(livr|command|je (le |la )?(veux|prends)|combien|prix|quartier|envoy|disponible|dispo\b|payer|interess)/i;
@@ -554,17 +582,20 @@ function agentMatinList_() {
     if (openTel[t]) return; // déjà une commande en cours : on la traite à l'étape 2
     var merci = merciRe.test(last) || (/\b(merci|bien re[cç]u|j'?ai re[cç]u)\b/i.test(last) && !/\?/.test(last));
     if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
-      c.i = { t: t, who: who, l: hot + "📣 *" + who + "* : « " + court(last) + " »\n👉 " + lien(t, "r", who, p) }; cats.pub.push(c);
+      c.i = { t: t, who: who, k: "r", p: p, cv: x.cv.slice(-5), l: hot + "📣 *" + who + "* : « " + court(last) + " »" }; cats.pub.push(c);
     } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
-      c.i = { t: t, who: who, l: hot + "💬 *" + who + "* : « " + court(last) + " »\n👉 " + lien(t, "r", who, p) }; cats.oubli.push(c);
+      c.i = { t: t, who: who, k: "r", p: p, cv: x.cv.slice(-5), l: hot + "💬 *" + who + "* : « " + court(last) + " »" }; cats.oubli.push(c);
     } else if (x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) {
       var h = Math.round((now - new Date(x.at).getTime()) / 3600000);
-      c.i = { t: t, who: who, l: hot + "🔁 *" + who + "* (silence " + (h >= 24 ? Math.round(h / 24) + " j" : h + " h") + ")" + (last ? " : « " + court(last) + " »" : "") + "\n👉 " + lien(t, "s", who, p) }; cats.stop.push(c);
+      c.i = { t: t, who: who, l: hot + "🔁 *" + who + "* (silence " + (h >= 24 ? Math.round(h / 24) + " j" : h + " h") + ")" + (last ? " : « " + court(last) + " »" : ""), k: "s", p: p, cv: x.cv.slice(-5) }; cats.stop.push(c);
     }
   });
   var tri = function (a, b) { return (b.hot - a.hot) || (a.at < b.at ? 1 : -1); }, n1 = 0;
   var its = [];
   ["pub", "oubli", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { if (its.length < 15) its.push(c.i); }); });
+  if (skip.indexOf("mrelall") >= 0) its = []; // étape 1 déjà faite : pas besoin de refaire les liens
+  var ia = its.length ? agentRelMsgs_(its) : {};
+  its.forEach(function (x) { x.l += "\n👉 " + (ia[x.t] ? lienCourt_(WA_FULL_[x.t] || x.t, ia[x.t]) : lien(x.t, x.k, x.who, x.p)); });
   if (its.length) add({ ph: 1, key: "mrelall", n: its.length,
     t: "*Étape 1 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
        "\n\nTouche chaque lien et envoie. Quand c'est fini :",
@@ -594,6 +625,26 @@ function agentMatinList_() {
       o: [{ l: "Message envoyé, on livre", a: { row: r.row, statut: "En livraison" } }, { l: "Déjà livrée, payée cash", a: { row: r.row, livre: 1, mode: "Espèces" } }, { l: "Reportée", a: { wait: 1, say: "👍 Reportée à quand ? Ex : *ligne " + r.row + " reportée samedi*" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }] }); });
   rdv.forEach(add);
   return out;
+}
+// Messages de relance adaptés à ce que chaque client a dit (IA, 1 appel pour toute la liste, gardés pour la journée)
+function agentRelMsgs_(its) {
+  var pr = PropertiesService.getScriptProperties(), o = {};
+  try { o = JSON.parse(pr.getProperty("AGENT_RELMSG") || "{}"); } catch (e) {}
+  if (o.d !== agentToday_()) o = { d: agentToday_(), m: {} };
+  o.e = o.e || {};
+  var miss = its.filter(function (x) { return !o.m[x.t] && !o.e[x.t]; });
+  miss.forEach(function (x) { o.e[x.t] = 1; }); pr.setProperty("AGENT_RELMSG", JSON.stringify(o)); // une seule tentative par client et par jour
+  if (miss.length) {
+    try {
+      var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
+      var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+        payload: JSON.stringify({ k: waKey_(), relmsg: { catalogue: cat, clients: miss.map(function (x) { return { id: x.t, nom: /\d/.test(x.who) ? "" : x.who, cas: x.k === "s" ? "ne répond plus" : "pas encore répondu", discussion: (x.cv || []).join("\n") }; }) } }) });
+      var j = JSON.parse(r.getContentText() || "{}");
+      if (j.msgs) Object.keys(j.msgs).forEach(function (k) { if (j.msgs[k]) o.m[k] = String(j.msgs[k]).slice(0, 400); });
+      pr.setProperty("AGENT_RELMSG", JSON.stringify(o));
+    } catch (e) {}
+  }
+  return o.m;
 }
 function agentMatinQ_() { return agentMatinList_()[0] || null; }
 // Réponse à « 📦 Écris ce que tu as reçu » : « 10 Kit Minceur, 5 Green Mask » → entrées de stock
@@ -845,6 +896,7 @@ function pubRows_() {
 
 function api(action, cred, p) {
   if (action === "names") return names();
+  if (action === "lien") return lienOuvrir_(p && p.i); // page /r/ : lien court → WhatsApp (public, ID aléatoire)
   if (action === "agentOk") return { ok: !!p && String(p.k || "") === waKey_() }; // pour api/agent.js
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };

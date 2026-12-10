@@ -7,6 +7,12 @@
 // k : s = relance simple (pas de réponse), n = commande pas confirmée, i = injoignable, m = promesse, p = a laissé son numéro, r = réponse en retard, l = livraison pas faite, d = rappel de dépôt promis
 (function () {
   var q = new URLSearchParams(location.search), t = (q.get("t") || "").replace(/\D/g, "");
+  if (q.get("i")) { // lien court : le Sheet donne le numéro et le message
+    fetch("https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec", { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "lien", p: { i: q.get("i") } }) })
+      .then(function (r) { return r.json(); }).then(function (j) { if (j && j.ok && j.data && j.data.url) location.replace(j.data.url); else document.getElementById("m").textContent = "Lien expiré."; })
+      .catch(function () { document.getElementById("m").textContent = "Pas de connexion. Réessaie."; });
+    return;
+  }
   if (t.length === 8) t = "226" + t;
   var p = (q.get("p") || "notre produit").slice(0, 60), c = (q.get("c") || "").slice(0, 30), k = q.get("k") || "p";
   var bj = "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\n";
@@ -19,6 +25,6 @@
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
     : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
   if (t.length < 11) { document.getElementById("m").textContent = "Numéro invalide."; return; }
-  location.replace("https://wa.me/" + t + "?text=" + encodeURIComponent(msg));
+  location.replace("https://api.whatsapp.com/send?phone=" + t + "&text=" + encodeURIComponent(msg));
 })();
 </script></body></html>

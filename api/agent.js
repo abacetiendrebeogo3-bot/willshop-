@@ -84,15 +84,38 @@ async function coach(convs) {
   return { reply: (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() };
 }
 
+// Relances : un message court et adapté pour chaque client (ce qu'il a demandé, où il est, ce qu'il attend)
+async function relmsg(rel) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key || !rel || !Array.isArray(rel.clients)) return { msgs: {} };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 2000, output_config: { effort: "low" },
+      system: "Tu écris des messages WhatsApp de relance pour WillShop (cosmétiques et bien-être, Ouagadougou, livraison et paiement à la livraison à Ouaga). Pour chaque client, écris UN message que Wilfried enverra tel quel : 1 à 2 phrases courtes, français très simple et chaleureux comme à Ouaga, tutoiement, 1 emoji max. " +
+        "Réponds à ce que le client a demandé (prix → donne le prix du catalogue si le produit est clair, sinon demande quel produit ; livraison → propose aujourd'hui ; hors Burkina → demande sa ville et dis qu'on regarde l'envoi ; date promise → rappelle-la). Si on ne lui a jamais répondu, commence par t'excuser du retard. Termine par une question simple. " +
+        "Commence par « Bonjour » + prénom s'il est donné. Jamais de promesse de kilos perdus ni de résultat médical. N'invente pas de prix absent du catalogue. " +
+        "Réponds UNIQUEMENT en JSON : {\"id\": \"message\", ...}.\n\nCATALOGUE : " + String(rel.catalogue || "").slice(0, 1500),
+      messages: [{ role: "user", content: JSON.stringify(rel.clients.slice(0, 20)).slice(0, 20000) }]
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) return { msgs: {} };
+  const t = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("").trim();
+  try { const m = t.match(/\{[\s\S]*\}/); return { msgs: m ? JSON.parse(m[0]) : {} }; } catch (e) { return { msgs: {} }; }
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
+    if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 20000)));
     if (body.audio) { try { return res.status(200).json({ text: await listen(body.audio) }); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
