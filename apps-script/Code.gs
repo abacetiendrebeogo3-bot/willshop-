@@ -281,7 +281,9 @@ function agentRun_(kw, txt) {
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
   if (/^relance/.test(kw)) return { res: "✅ Relances envoyées", info: agentRelance_() };
   if (kw === "modif" || /^annul/.test(kw)) { var mo = agentModif_(/^annul/.test(kw) ? body + " annulée" : body); return { res: mo.res, info: mo.msg, row: mo.row }; }
-  var r = kw === "cmd" || kw === "commande" ? agentCmd_(body) : agentPaye_(body);
+  var r;
+  try { r = kw === "cmd" || kw === "commande" ? agentCmd_(body) : agentPaye_(body); }
+  catch (e) { if (/^(cmd|commande)$/.test(kw) && /pas reconnu|manque le prix/i.test(String(e && e.message))) { var c = agentChat_("Crée cette commande : " + body); return { res: c.res, info: c.info, row: c.row || "" }; } throw e; } // l'IA comprend les commandes mal écrites
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
 }
 function agentMsg_(d, gjid, owner) {
@@ -862,6 +864,10 @@ function agentCmd_(body) {
     var w = noAcc_(s.produit).split(/\s+/).filter(function (x) { return x.length > 1; });
     if (w.length && w.every(function (x) { return lr.indexOf(x) >= 0; }) && (!best || s.produit.length > best.produit.length)) best = s;
   });
+  if (!best) { // « Green mask » pour « Green Mask Stick » : le produit qui a le plus de mots du message (un seul gagnant)
+    var sc = stockRows_().map(function (s) { var w = noAcc_(s.produit).split(/\s+/).filter(function (x) { return x.length > 2 && !/^(kit|pack|pot)$/.test(x); }); return { s: s, n: w.filter(function (x) { return lr.indexOf(x) >= 0; }).length }; }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n || a.s.produit.length - b.s.produit.length; });
+    if (sc.length && (sc.length === 1 || sc[0].n > sc[1].n || sc[0].s.produit.length < sc[1].s.produit.length)) best = sc[0].s;
+  }
   if (mq) rest = rest.replace(mq[0], " ");
   if (!best) throw new Error("🤔 Produit pas reconnu. Ex : Kit Minceur, Green Mask.");
   noAcc_(best.produit).split(/\s+/).forEach(function (x) { var i = noAcc_(rest).indexOf(x); if (i >= 0) rest = rest.slice(0, i) + rest.slice(i + x.length); });
@@ -870,7 +876,8 @@ function agentCmd_(body) {
   var parts = rest.split(/[,;\n]+/).map(function (p) { return p.replace(/\s+/g, " ").trim(); }).filter(function (p) { return p && /[a-zA-ZÀ-ÿ]/.test(p); });
   var nom = "", lieu = "";
   if (parts.length > 1) { nom = parts[0]; lieu = parts.slice(1).join(", "); }
-  else if (parts.length === 1) { var w = parts[0].split(" "); nom = w[0]; lieu = w.slice(1).join(" "); }
+  else if (parts.length === 1 && /^(a|à|au|vers|sur)\s+/i.test(parts[0])) lieu = parts[0].replace(/^(a|à|au|vers|sur)\s+/i, "");
+  else if (parts.length === 1) { var w = parts[0].split(" "); nom = w[0]; lieu = w.slice(1).join(" ").replace(/^(a|à|au|vers|sur)\s+/i, ""); }
   nom = nom || "Client";
   // anti-doublon : même numéro avec une commande en cours
   var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow();
