@@ -268,6 +268,13 @@ function agentMsg_(d, gjid, owner) {
         if (so) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); if (agentMatinOn_()) agentAsk_(null, so); else agentReply_(so); return; } }
     }
   }
+  if (self && !m && /^\s*(le\s+)?coach(\s+du\s+soir)?\s*[!.?]*\s*$/.test(low)) { // « coach » : le coach du soir tout de suite
+    var dc = String(d.key.id || ""), cc = CacheService.getScriptCache();
+    if (dc && cc.get("ag_" + dc)) return;
+    if (dc) cc.put("ag_" + dc, "1", 21600);
+    if (agentWho_(d, owner)) agentCoach();
+    return;
+  }
   if (self && !m && /^\s*(routine du |relances? du )?matin\s*[!.?]*\s*$/.test(low)) { // « matin » : relance la routine du matin à toute heure
     var dm = String(d.key.id || ""), cm = CacheService.getScriptCache();
     if (dm && cm.get("ag_" + dm)) return;
@@ -314,6 +321,31 @@ function agentEcoute_(key) {
   return String(j.text || "").trim();
 }
 // Message sans # : l'IA (Vercel, api/agent.js, Claude Haiku) lit le point du jour et répond ; si besoin elle choisit UNE commande # que l'on exécute ici.
+// ---------- Coach du soir (déclencheur « agentCoach », tous les jours 20 h-21 h, ou « coach » dans Message à moi-même) ----------
+function agentCoach() {
+  var w = waData_(1), conv = {}, order = [], pause = {}, team = {};
+  w.suivi.forEach(function (x) { if (/perso/i.test(x[1])) pause[last8_(x[0])] = 1; });
+  try { team_().forEach(function (m) { if (m.tel) team[last8_(m.tel)] = 1; }); } catch (e) {}
+  var today = Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd");
+  w.msgs.forEach(function (m) {
+    var t = last8_(m[1]); if (!t || pause[t] || team[t] || String(m[0]).slice(0, 10) !== today) return;
+    var c = conv[t]; if (!c) { c = conv[t] = { nom: "", l: [], inN: 0 }; order.push(t); }
+    if (m[2] && m[3] === "IN") c.nom = String(m[2]).split(" ")[0];
+    if (m[3] === "IN") c.inN++;
+    c.l.push("[" + String(m[0]).slice(11, 16) + "] " + (m[3] === "IN" ? "Client" : "Toi") + " : " + String(m[4] || "").replace(/\s+/g, " ").slice(0, 220));
+  });
+  var cmdT = {}; agentRows_().forEach(function (r) { if (isToday_(r[0])) cmdT[last8_(r[6])] = r[1] + " (" + r[8] + ")"; });
+  var keep = order.filter(function (t) { return conv[t].inN > 0; }).slice(-25);
+  if (!keep.length) { agentReply_("🎓 *Coach du soir*\nPas de discussion client aujourd'hui."); return; }
+  var txt = keep.map(function (t) { var c = conv[t];
+    return "### " + (c.nom || "Client") + (cmdT[t] ? " → commande créée : " + cmdT[t] : " → pas de commande") + "\n" + c.l.slice(-14).join("\n"); }).join("\n\n");
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), coach: txt.slice(0, 40000) }) });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
+  var out = String(j.reply || "").trim() || "⚠️ Le coach ne répond pas pour le moment.";
+  agentReply_(out);
+  agentLog_("🤖 Coach", keep.length + " discussions relues", "💬 " + out);
+}
 function agentChat_(txt) {
   var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
   var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + r[8] + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });

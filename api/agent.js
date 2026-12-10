@@ -58,14 +58,42 @@ async function think(ask, context) {
   return { reply, cmd: t && t.input && typeof t.input.commande === "string" ? t.input.commande.slice(0, 300) : "" };
 }
 
+// Coach du soir : relit les discussions clients du jour et dit à Wilfried ce qui aurait pu être mieux fait.
+async function coach(convs) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { reply: "🔑 L'IA n'est pas activée (clé Anthropic manquante dans Vercel)." };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 900, output_config: { effort: "low" },
+      system: "Tu es le coach de vente de WillShop (cosmétiques et bien-être à Ouagadougou ; pubs Facebook vers WhatsApp ; paiement à la livraison ; clients méfiants). Tu relis les discussions WhatsApp du jour entre Wilfried (« Toi ») et ses clients. " +
+        "But : qu'il vende plus demain. Repère ce qui a fait perdre une vente : question restée sans réponse (prix, livraison, effets), réponse trop lente (plus de 30 min), pas de proposition de livraison ou d'heure, pas de relance après un silence, réponse trop longue ou trop sèche, client chaud laissé sans closing. " +
+        "Format WhatsApp, français très simple, tutoiement, chaleureux mais franc :\n" +
+        "🎓 *Coach du soir*\n" +
+        "puis 3 à 5 points maximum, les plus importants (les clients chauds d'abord), chacun sur ce modèle :\n" +
+        "👤 *Prénom* : le problème en une phrase.\n💡 Tu aurais pu écrire : « réponse courte prête à copier »\n" +
+        "puis une ligne ⭐ Bravo : une chose bien faite aujourd'hui (s'il y en a une),\n" +
+        "puis une ligne 🎯 Demain : un seul conseil concret.\n" +
+        "Ne promets jamais de kilos perdus ni de résultat médical. Ne cite jamais de numéro de téléphone. Si tout est bien géré, dis-le en 2 lignes.",
+      messages: [{ role: "user", content: "DISCUSSIONS DU JOUR :\n\n" + convs }]
+    })
+  });
+  const j = await r.json();
+  if (!r.ok) { const m = (j && j.error && j.error.message) || ""; return { reply: /credit|balance/i.test(m) ? "💳 Crédit Anthropic épuisé : recharge ton compte." : "⚠️ L'IA ne répond pas pour le moment." }; }
+  return { reply: (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
-  if (!body.k || (!text && !ask && !body.audio)) return res.status(400).json({ error: "Requête incomplète" });
+  const convs = String(body.coach || "").trim().slice(0, 40000);
+  if (!body.k || (!text && !ask && !body.audio && !convs)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
+    if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 20000)));
     if (body.audio) { try { return res.status(200).json({ text: await listen(body.audio) }); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
     let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
