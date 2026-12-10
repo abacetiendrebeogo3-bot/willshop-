@@ -311,7 +311,7 @@ function agentMsg_(d, gjid, owner) {
   if (self && !m && /\d/.test(txt)) { // réponse à « 📦 Écris ce que tu as reçu »
     var pw0 = PropertiesService.getScriptProperties(), wt = null;
     try { wt = JSON.parse(pw0.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
-    if (wt && wt.w === "caisse" && Date.now() - wt.at < 2 * 3600000) {
+    if (wt && wt.w === "caisse" && Date.now() - wt.at < 2 * 3600000 && !/[a-z]{4,}/i.test(noAcc_(txt).replace(/fcfa|francs?|caisse/g, ""))) { // texte avec des produits : agentMaj_ s'en charge
       var mm = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{2,9})/);
       if (mm) { var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
         pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") }));
@@ -320,11 +320,11 @@ function agentMsg_(d, gjid, owner) {
         agentLog_("Wilfried", "Caisse : " + txt, sc);
         if (agentMatinOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
-    if (wt && wt.w === "pub" && Date.now() - wt.at < 2 * 3600000) {
-      var mpb = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{1,9})/), me3 = agentWho_(d, owner);
+    if (wt && /^pubj?$/.test(wt.w) && Date.now() - wt.at < 2 * 3600000 && !/[a-z]{4,}/i.test(noAcc_(txt).replace(/fcfa|francs?/g, ""))) {
+      var mpb = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{2,9})/), me3 = agentWho_(d, owner);
       if (mpb && me3) { var mt3 = Number(mpb[1].replace(/\D/g, "")), sp = "";
         AGENT_CRED_ = {}; AGENT_ME_ = me3;
-        try { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - 86400000), "GMT", "dd/MM/yyyy"), montant: mt3, campagne: "Total (agent)" }); sp = "✅ Pub d'hier notée : *" + fmtF_(mt3) + "*"; }
+        try { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (wt.w === "pubj" ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: mt3, campagne: "Total (agent)" }); sp = "✅ Pub " + (wt.w === "pubj" ? "d'aujourd'hui" : "d'hier") + " notée : *" + fmtF_(mt3) + "*"; }
         catch (e) { sp = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
         pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Pub : " + txt, sp); if (agentMatinOn_()) agentAsk_(null, sp); else agentReply_(sp); return; }
     }
@@ -340,6 +340,24 @@ function agentMsg_(d, gjid, owner) {
     if (dc && cc.get("ag_" + dc)) return;
     if (dc) cc.put("ag_" + dc, "1", 21600);
     if (agentWho_(d, owner)) agentCoach();
+    return;
+  }
+  if (self && !m && low.length < 40 && (/^\s*(bonjour|bjr|bonsoir|salut|slt|cc|coucou|hello|hi)\b/.test(low) || /^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low) || /^\s*(pause|stop|on (arrete|stop|fait une pause)|je (dois|vais) (aller|partir|livrer)|je reviens)/.test(low))) {
+    var dg = String(d.key.id || ""), cg = CacheService.getScriptCache();
+    if (dg && cg.get("ag_" + dg)) return;
+    if (dg) cg.put("ag_" + dg, "1", 21600);
+    if (!agentWho_(d, owner)) return;
+    agentLog_("Wilfried", txt, "👋");
+    if (/^\s*(pause|stop|on (arrete|stop|fait une pause)|je (dois|vais) (aller|partir|livrer)|je reviens)/.test(low)) { agentPause_(); agentReply_("⏸️ OK, pause. Bonne route 🛵\nÉcris *on reprend* quand tu reviens : on continue au même endroit."); return; }
+    if (/^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low)) { agentReprise_("💪 On reprend là où on s'était arrêtés."); return; }
+    agentBonjour_(); return;
+  }
+  if (self && !m && /(je te consacre|on (travaille|bosse)|mode travail|au travail|on se met au travail|travaillons)/.test(low) && low.length < 120) { // mode travail, à toute heure
+    var dw = String(d.key.id || ""), cw = CacheService.getScriptCache();
+    if (dw && cw.get("ag_" + dw)) return;
+    if (dw) cw.put("ag_" + dw, "1", 21600);
+    var hh = (low.match(/(\d)\s*h/) || [])[1];
+    if (agentWho_(d, owner)) agentTravail(hh ? Number(hh) : 0);
     return;
   }
   if (self && !m && /^\s*(routine du |relances? du )?matin\s*[!.?]*\s*$/.test(low)) { // « matin » : relance la routine du matin à toute heure
@@ -368,7 +386,10 @@ function agentMsg_(d, gjid, owner) {
     if (!me) throw new Error("Numéro pas dans l'équipe. Ajoute son téléphone dans l'onglet Équipe.");
     if (roleOf_(me.role) === "driver") throw new Error("Réservé à la direction et à la commerciale.");
     AGENT_CRED_ = {}; AGENT_ME_ = me;
-    if (!m) { var c = agentChat_(txt); res = c.res; info = c.info; ligne = c.row || ""; }
+    var mj = !m && self ? agentMaj_(txt, agentPending_()) : null;
+    if (mj && mj.skip) { agentSkip_(mj.skip); }
+    if (mj) { res = mj.msg; info = mj.msg; }
+    else if (!m) { var c = agentChat_(txt); res = c.res; info = c.info; ligne = c.row || ""; }
     else if (m[1] === "agent") {
       if (g && g !== gjid && roleOf_(me.role) !== "ceo") throw new Error("Seule la direction peut changer de groupe.");
       pr.setProperty("AGENT_GROUP", gjid); res = "✅ Groupe Agent branché";
@@ -378,8 +399,10 @@ function agentMsg_(d, gjid, owner) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
+  if (self && mj) { try { PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); } catch (e) {} }
+  if (self && mj && (mj.skip || (agentMatinOn_() && !agentPending_()))) { agentAsk_(null, info); return; }
   var pq1 = self ? agentPending_() : null, rep1 = ""; // en pleine routine : on traite, puis on reprend là où on était
-  if (pq1) rep1 = "\n\n↩️ *On reprend :* " + (pq1.key === "mrelall" ? "tes relances. Écris *1* quand c'est fait ✅" : "\n" + pq1.t + "\n\n" + pq1.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n"));
+  if (pq1) rep1 = "\n\n↩️ *On reprend :* " + ("\n" + pq1.t + "\n\n" + pq1.o.map(function (o, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + o.l; }).join("\n"));
   if (self) agentReply_((info || res) + rep1); // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 function agentEcoute_(key) {
@@ -436,7 +459,7 @@ function agentChat_(txt) {
   if (!out.info) out.info = "🤔 Je n'ai pas compris. Écris #aide pour voir les raccourcis.";
   return out;
 }
-var AGENT_AIDE_ = "🤖 *Agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)\n✏️ #modif ligne 30 annulée / reportée demain / prix 6500 / lieu Tanghin";
+var AGENT_AIDE_ = "🤖 *Cédric, ton agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)\n✏️ #modif ligne 30 annulée / reportée demain / prix 6500 / lieu Tanghin\n🔄 Mise à jour : « caisse 25500, 4 green mask, 3 barbe, pub hier 5000 »\n💪 « on travaille 2 h » → je te guide tâche par tâche";
 // Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
 function agentReply_(text) {
   try {
@@ -530,9 +553,10 @@ function agentMatin(force) {
   var boss = "";
   try { boss = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {}
   boss = String(boss).split(" ")[0];
-  agentAsk_(null, force ? "" : "☀️ Bonjour" + (boss ? " " + boss : "") + " !");
+  if (!force) { pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: false, wait: true })); agentBonjour_(); return; } // on attend son « oui »
+  agentAsk_(null, "");
 }
-var AGENT_PH_ = { 1: "", 2: "", 3: "*Étape 3 : on met de l'ordre* 🧹", 4: "*Étape 4 : rendez-vous du jour* 📅" }; // 1 le point (argent, pub, stock) · 2 relances · 3 ordre · 4 rendez-vous
+var AGENT_PH_ = { 1: "", 2: "", 3: "", 4: "" }; // 1 le point (argent, pub, stock) · 2 relances · 3 ordre · 4 rendez-vous
 // Date visée par un message client (« demain », « jeudi », « ce soir »…) ; 0 si rien
 function agentRdvDate_(txt, atIso) {
   var t = noAcc_(txt), d = new Date(String(atIso).slice(0, 10) + "T00:00:00Z").getTime(), J = 86400000;
@@ -612,12 +636,10 @@ function agentMatinList_() {
   var tri = function (a, b) { return (b.hot - a.hot) || (a.at < b.at ? 1 : -1); }, n1 = 0;
   var its = [];
   ["pub", "oubli", "stop"].forEach(function (k) { cats[k].sort(tri).forEach(function (c) { if (its.length < 15) its.push(c.i); }); });
-  if (skip.indexOf("mrelall") >= 0) its = []; // étape 1 déjà faite : pas besoin de refaire les liens
-  its.forEach(function (x) { if (!pend[x.t]) pend[x.t] = x; x.l += "\n👉 {{L" + x.t + "}}"; });
-  if (its.length) add({ ph: 2, key: "mrelall", n: its.length,
-    t: "*Étape 2 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus · 🧴 déjà cliente_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
-       "\n\nTouche chaque lien et envoie. Quand c'est fini :",
-    o: [{ l: "C'est fait ✅", a: { chk: its.map(function (x) { return { t: x.t, who: x.who }; }) } }, { l: "Plus tard", a: { say: "👌 OK, on passe à la suite." } }] });
+  its = its.filter(function (x) { return skip.indexOf("mrel" + x.t) < 0; });
+  its.forEach(function (x) { if (!pend[x.t]) pend[x.t] = x;
+    add({ ph: 2, key: "mrel" + x.t, rel: 1, t: x.l + (/\d/.test(x.who) ? "" : "\n📱 " + telTxt_(x.t)) + "\n👉 {{L" + x.t + "}}\n\nTouche le lien, envoie, puis dis-moi 👇",
+      o: [{ l: "C'est fait ✅", a: { chk: [{ t: x.t, who: x.who }] } }, { l: "Pas besoin", a: { say: "👌" } }, { l: "Pause ⏸️", a: { pause: 1 } }] }); });
   // ===== Étape 2 : mettre de l'ordre =====
   agentVerQs_(all, add, 3);
   var expe = function (r) { return (r[4] && !/ouaga/i.test(r[4])) || /\b(bobo|koudougou|ouahigouya|kaya|banfora|fada|tenkodogo|dedougou|dori|gaoua|ziniare|pouytenga|koupela|lome|abidjan|niamey|bamako|accra|cotonou|togo|ghana|mali|niger|benin|cote d.?ivoire)\b/.test(noAcc_(r[5])); };
@@ -663,8 +685,12 @@ function agentMatinList_() {
   var ia = need.length ? agentRelMsgs_(need.map(function (t) { return pend[t]; })) : {}, done = {};
   out.forEach(function (q) { q.t = q.t.replace(/\{\{L(\d+)\}\}/g, function (_, t) { var x = pend[t] || { t: t };
     return done[t] || (done[t] = ia[t] ? lienCourt_(WA_FULL_[t] || t, ia[t]) : lien(t, x.k, x.who, x.p)); }); });
+  var nrel = out.filter(function (q) { return q.rel; }).length, irel = 0;
+  out.forEach(function (q) { if (q.rel) { irel++; q.t = "💬 *Relance " + irel + "/" + nrel + "*\n" + q.t; } });
+  var GATE = { 2: "💬 On passe aux *relances* (" + nrel + ") ? Tu es prêt ?", 3: "🧹 On met de l'ordre dans les *commandes et livraisons* ?", 4: "📅 On regarde les *rendez-vous du jour* ?" };
+  [2, 3, 4].forEach(function (ph) { if (out.some(function (q) { return q.ph === ph; }) && skip.indexOf("mgo" + ph) < 0) out.push({ ph: ph, key: "mgo" + ph, gate: 1, t: GATE[ph], o: [{ l: "Oui, on y va 💪", a: { say: "💪" } }, { l: "Pause ⏸️", a: { pause: 1 } }] }); });
   var rang = { mcai: 0, mpub: 1, mcash: 2, mstk: 3, minv: 4 };
-  out = out.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return (a.q.ph - b.q.ph) || ((a.q.ph === 1 ? (rang[a.q.key] || 0) - (rang[b.q.key] || 0) : 0)) || (a.i - b.i); }).map(function (x) { return x.q; });
+  out = out.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return (a.q.ph - b.q.ph) || ((b.q.gate ? 1 : 0) - (a.q.gate ? 1 : 0)) || ((a.q.ph === 1 ? (rang[a.q.key] || 0) - (rang[b.q.key] || 0) : 0)) || (a.i - b.i); }).map(function (x) { return x.q; });
   return out;
 }
 // Messages de relance adaptés à ce que chaque client a dit (IA, 1 appel pour toute la liste, gardés pour la journée)
@@ -720,6 +746,54 @@ function agentFix_(row, txt) {
   api("update", AGENT_CRED_, { row: row, patch: patch });
   return "✅ Corrigé : " + dit.join(" · ");
 }
+// Produit du Stock le plus proche d'un bout de texte (« kit green mask » → « Green Mask Stick »)
+function agentProd_(seg) {
+  var lt = noAcc_(seg), sc = stockRows_().map(function (s) { var w = noAcc_(s.produit).split(/\s+/).filter(function (x) { return x.length > 2 && !/^(kit|pack|pot|x\d)$/.test(x); }); return { s: s, n: w.filter(function (x) { return lt.indexOf(x) >= 0; }).length }; })
+    .filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n || a.s.produit.length - b.s.produit.length; });
+  return sc.length && (sc.length === 1 || sc[0].n > sc[1].n || sc[0].s.produit.length < sc[1].s.produit.length) ? sc[0].s : null;
+}
+// « j'ai 25500 dans la caisse, 4 kit green mask, 3 kit barbe, pub d'hier 5000 » → met à jour (valeurs EXACTES, pas des ajouts)
+function agentMaj_(txt, pq) {
+  var lt = noAcc_(txt).replace(/(\d)\s+(?=\d{3}\b)/g, "$1"), out = [], skip = "", m;
+  var montant = /^\s*(\d{2,9})\s*(f|fcfa|francs?)?\s*[!.]*\s*$/.exec(lt);
+  var cai = montant && pq && pq.key === "mcash" ? montant[1] : (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse|(?:en main|j'?ai)\D{0,12}?(\d{3,9})\s*(?:f|fcfa|francs?)\b/)) ? (m[1] || m[2] || m[3]) : "";
+  var pub = montant && pq && pq.key === "mpub" ? montant[1] : (m = lt.match(/\bpub\D{0,25}?(\d{2,9})/)) ? m[1] : "";
+  if (cai) { var pr = PropertiesService.getScriptProperties(); pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: Number(cai), j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm") })); out.push("💵 Caisse : *" + fmtF_(Number(cai)) + "*"); agentSkip_("mcash"); if (pq && /^(mcash|tenc|clocash)/.test(pq.key)) skip = pq.key; }
+  if (pub) { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - 86400000), "GMT", "dd/MM/yyyy"), montant: Number(pub), campagne: "Total (agent)" }); out.push("📣 Pub d'hier : *" + fmtF_(Number(pub)) + "*"); if (pq && pq.key === "mpub") skip = "mpub"; }
+  if (!montant) String(txt).split(/[\n,;]+|\bet\b/).forEach(function (seg) {
+    if (/caisse|\bpub\b|f\b|fcfa/i.test(noAcc_(seg)) && !agentProd_(seg)) return;
+    var p = agentProd_(seg), mq = noAcc_(seg).match(/(?:^|\D)(\d{1,4})(?!\d)/); if (!p || !mq) return;
+    var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Number(mq[1]), type: "inventaire", note: "Agent WhatsApp (compté)" });
+    out.push("📦 " + p.produit + " : *" + r.stock + "*");
+  });
+  if (out.some(function (x) { return x.indexOf("📦") === 0; }) && pq && /^(minv|mstk)$/.test(pq.key)) skip = pq.key;
+  return out.length ? { msg: "✅ Mis à jour\n" + out.join("\n"), skip: skip } : null;
+}
+// « je te consacre 2 h, on travaille » : plan selon ce qui reste, puis on avance tâche par tâche (même moteur que le matin)
+function agentTravail(h) {
+  var pr = PropertiesService.getScriptProperties(), o = {};
+  try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
+  if (o.k) { o.k = o.k.filter(function (k) { return !/^mgo/.test(k); }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); } // nouvelles relances depuis le matin
+  pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 0 }));
+  pr.deleteProperty("AGENT_Q"); pr.deleteProperty("AGENT_RELMSG");
+  var l = agentMatinList_(), c = { 1: 0, 2: 0, 3: 0, 4: 0 }; l.forEach(function (q) { c[q.ph] = (c[q.ph] || 0) + (q.gate ? 0 : 1); });
+  var plan = "💪 *On travaille" + (h ? " " + h + " h" : "") + " !* Voici le plan :\n" + [c[1] ? "📊 Mettre les infos à jour (" + c[1] + ")" : "", c[2] ? "💬 Relances (" + c[2] + ")" : "", c[3] ? "🧹 Commandes et livraisons (" + c[3] + ")" : "", c[4] ? "📅 Rendez-vous du jour (" + c[4] + ")" : ""].filter(String).map(function (x, i) { return (i + 1) + ". " + x; }).join("\n");
+  if (!l.length) { agentReply_("💪 Tout est à jour 👌 Réponds à tes nouveaux messages, je te préviens s'il y a du nouveau."); return; }
+  agentAsk_(null, plan + "\n\nOn y va 👇");
+}
+function agentPause_() { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_() || { d: agentToday_() }; o.on = false; o.pause = true; pr.setProperty("AGENT_MATIN", JSON.stringify(o)); pr.deleteProperty("AGENT_Q"); }
+function agentReprise_(prefix) { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_() || { d: agentToday_(), ph: 0 }; o.on = true; o.pause = false; pr.setProperty("AGENT_MATIN", JSON.stringify(o)); agentAsk_(null, prefix); }
+function agentBoss_() { var b = ""; try { b = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {} return String(b).split(" ")[0]; }
+// « Bonjour » : on salue, puis on démarre (ou on reprend) la routine, une question à la fois
+function agentBonjour_() {
+  var o = agentMatinDay_(), pr = PropertiesService.getScriptProperties(), b = agentBoss_();
+  var q = o && (o.pause || o.on) ? { key: "hello", t: "👋 Re" + (b ? " " + b : "") + " ! On reprend là où on s'était arrêtés ?", o: [{ l: "Oui 💪", a: { go: 1 } }, { l: "Pas maintenant", a: { say: "👌 Écris *on reprend* quand tu es prêt." } }] }
+    : o && !o.on && !o.pause && !o.wait ? null
+    : { key: "hello", t: "☀️ Bonjour" + (b ? " " + b : "") + " ! C'est Cédric. Bien réveillé ? 😊", o: [{ l: "Oui 💪", a: { go: 1, neuf: !o || !!o.wait } }, { l: "Pas encore 😴", a: { say: "😄 OK, écris-moi quand tu es prêt." } }] };
+  if (!q) { agentReply_("👋 Salut" + (b ? " " + b : "") + " ! La routine du jour est faite ✅\nÉcris *on travaille* si tu veux qu'on avance encore."); return; }
+  q.at = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(q));
+  agentReply_(q.t + "\n\n" + q.o.map(function (x, i) { return ["1️⃣", "2️⃣"][i] + " " + x.l; }).join("\n"));
+}
 function agentMatinQ_() { return agentMatinList_()[0] || null; }
 // Réponse à « 📦 Écris ce que tu as reçu » : « 10 Kit Minceur, 5 Green Mask » → entrées de stock
 function agentStockIn_(txt, inv) {
@@ -771,7 +845,7 @@ function agentLog_(qui, msg, res) {
 function agentAnswer_(txt) {
   var q = agentPending_(); if (!q) return false;
   var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1];
-  if (!k && /^(oui|ok|yes|ouais)\b/.test(low)) k = "1";
+  if (!k && /^(oui|ok|yes|ouais|c'?est fait|fait|envoye|c fait|done|pret|on y va|vas[ -]y|go)\b/.test(low)) k = "1";
   if (!k && /^(non|no|pas encore)\b/.test(low)) k = String(q.o.length);
   if (!k && q.fix && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
   if (!k && q.row && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
@@ -781,12 +855,17 @@ function agentAnswer_(txt) {
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
   agentSkip_(q.key);
   agentLog_("Wilfried", txt + " (" + o.l + ")", (out && out.indexOf("❌") === 0 ? "" : "✅ ") + (out || o.l));
+  if (o.a && o.a.pause) { agentPause_(); agentReply_("⏸️ OK, pause. Va gérer tes livraisons tranquille 🛵\nQuand tu reviens, écris *on reprend* : on continue au même endroit."); return true; }
   if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); if (typeof o.a.wait === "string") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: o.a.wait, at: Date.now() })); agentReply_(out); return true; } // on attend sa réponse écrite
   agentAsk_(null, out);
   return true;
 }
 function agentDo_(a, q) {
   if (!a) return "👍";
+  if (a.go) { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_();
+    if (a.neuf || !o) { pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: 0 })); pr.deleteProperty("AGENT_RELMSG"); }
+    else { o.on = true; o.pause = false; pr.setProperty("AGENT_MATIN", JSON.stringify(o)); }
+    return "💪 C'est parti !"; }
   if (a.chk) { // relances : on vérifie dans WhatsApp qui a vraiment reçu un message depuis la liste
     var since = new Date(q.at || 0).toISOString(), sent = {};
     waData_(1).msgs.forEach(function (m) { if (m[3] === "OUT" && m[0] >= since) sent[last8_(m[1])] = 1; });
@@ -853,9 +932,24 @@ function agentNextQ_() {
   stockRows_().filter(function (x) { return x.stock <= x.seuil; }).forEach(function (x) {
     add({ key: "stk" + x.produit, t: (x.stock <= 0 ? "🔴 *" + x.produit + "* est épuisé." : "🟠 Plus que *" + x.stock + "* " + x.produit + ".") + " Tu as racheté ?",
       o: [{ l: "Oui", a: { wait: 1, say: "👍 Combien tu as reçu ? Mets à jour le stock dans l'app (onglet Stock)." } }, { l: "Pas encore", a: { say: "👌 OK." } }] }); });
-  // 6. Question du soir
-  if (Number(Utilities.formatDate(new Date(), "GMT", "H")) >= 18)
-    add({ key: "soir", t: "🌙 Tu as encaissé de l'argent pas encore noté aujourd'hui ?", o: [{ l: "Non, tout est noté", a: { say: "👌 Parfait." } }, { l: "Oui", a: { wait: 1, say: "👍 Dis-moi qui et combien." } }] });
+  // 6. Le point systématique toutes les 2 h (rien ne doit être oublié), une question à la fois
+  var hh = Number(Utilities.formatDate(new Date(), "GMT", "H")), slot = "_" + agentToday_() + "_" + Math.floor(hh / 2);
+  var auj = Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy");
+  var recuJ = all.filter(function (r) { return String(r[0]).indexOf(auj) === 0 && !/^prosp/i.test(r[8]); }).length;
+  var livJ = all.filter(function (r) { return String(r[16]).indexOf(auj) >= 0 && /^livr/i.test(r[8]); });
+  var encJ = all.filter(function (r) { return String(r[18]).indexOf(auj) >= 0 && !/^annul/i.test(r[8]); }).reduce(function (t, r) { return t + prix_(r); }, 0);
+  var pubJ = false; try { pubRows_().forEach(function (x) { if (String(x[0]).replace(/^'/, "") === auj) pubJ = true; }); } catch (e) {}
+  add({ key: "tcmd" + slot, t: "🛒 Aujourd'hui j'ai *" + recuJ + "* commande" + (recuJ > 1 ? "s" : "") + ". Tu en as reçu d'autres pas encore notées ?", o: [{ l: "Oui, je te les donne", a: { wait: 1, say: "👍 Envoie-les (ex : *Awa 70123456 Green Mask Saaba*)." } }, { l: "Non, c'est tout", a: { say: "👌" } }] });
+  add({ key: "tliv" + slot, t: "🛵 *" + livJ.length + "* livrée" + (livJ.length > 1 ? "s" : "") + " notée" + (livJ.length > 1 ? "s" : "") + " aujourd'hui. Tu as livré d'autres clients ?", o: [{ l: "Oui", a: { wait: 1, say: "👍 Dis-moi qui et comment il a payé (ex : *Awa livrée cash*)." } }, { l: "Non", a: { say: "👌" } }] });
+  add({ key: "tenc" + slot, t: "💰 Encaissé aujourd'hui d'après l'app : *" + fmtF_(encJ) + "*. Combien tu as en main maintenant ?", o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant. Ex : *25500*" } }, { l: "Plus tard", a: { say: "👌" } }] });
+  if (!pubJ) add({ key: "tpub" + slot, t: "📣 La pub d'aujourd'hui est payée ? Combien (en F) ?", o: [{ l: "Je te dis", a: { wait: "pubj", say: "👍 Écris juste le montant en F. Ex : *3600*" } }, { l: "Pas encore", a: { say: "👌 Je te redemande plus tard." } }, { l: "Pas de pub aujourd'hui", a: { say: "👌", nopub: 1 } }] });
+  add({ key: "tstk" + slot, t: "📦 Tu as pris ou reçu du stock depuis le dernier point ?", o: [{ l: "Oui", a: { wait: "stock", say: "👍 Écris ce que tu as reçu. Ex : *10 Kit Minceur*" } }, { l: "Non", a: { say: "👌" } }] });
+  // 7. Clôture du soir : on ne finit pas la journée sans tout noter
+  if (hh >= 20) {
+    add({ key: "clocash_" + agentToday_(), t: "🌙 *Clôture du jour*\nCombien tu as en main ce soir (cash + Orange Money) ?", o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant." } }, { l: "Plus tard", a: { say: "👌" } }] });
+    var stc = stockRows_();
+    add({ key: "clostk_" + agentToday_(), t: "🌙 *Clôture* · Stock d'après l'app :\n" + stc.map(function (x) { return "• " + x.produit + " : *" + x.stock + "*"; }).join("\n") + "\n\nC'est ce que tu as vraiment ?", o: [{ l: "Oui, c'est juste", a: { say: "👌" } }, { l: "Non, je corrige", a: { wait: "inv", say: "👍 Écris les bons chiffres. Ex : *Green Mask 4, Kit Barbe 3*" } }] });
+  }
   return cands[0] || null;
 }
 // À lancer une fois dans l'éditeur pour autoriser l'envoi vers Vercel (UrlFetchApp)
