@@ -227,6 +227,7 @@ function waLink_(t, k, c, p) {
     : k === "l" ? bj + "On devait te livrer ton " + p + " 🙏\nOn passe aujourd'hui ? Dis-moi l'heure qui t'arrange 🛵"
     : k === "d" ? bj + "Comme convenu, petit rappel pour aujourd'hui 😊\nTu as pu faire le dépôt ? Dis-moi quand c'est fait 🙏"
     : k === "r" ? bj + "Désolé pour le retard 🙏 Je suis là maintenant.\n" + (hasP ? "Tu veux toujours le " + p + " ? On peut te livrer aujourd'hui 🛵" : "Comment je peux t'aider ? 😊")
+    : k === "c" ? bj + "Je reviens vers toi pour ton " + p + " 😊\nTu as une question ? Je suis là pour t'aider 🙏"
     : k === "x" ? bj + "Pour t'envoyer ton " + p + ", fais le dépôt Orange Money (produit + 1 000 F d'expédition) et on expédie aujourd'hui même 🚌\nTu es dans quelle ville ?"
     : k === "e" ? bj + "Ton " + p + " est parti 🚌 Tu as pu récupérer ton colis à la gare ? 😊"
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
@@ -568,7 +569,8 @@ function agentMatinList_() {
   var chaud = /(livr|command|je (le |la )?(veux|prends)|combien|prix|quartier|envoy|disponible|dispo\b|payer|interess)/i;
   var court = function (s) { s = String(s).replace(/\s+/g, " ").trim(); return s.length > 70 ? s.slice(0, 67) + "…" : s; };
   var merciRe = /^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i;
-  var cats = { pub: [], oubli: [], stop: [] }, rdv = [];
+  var cats = { pub: [], oubli: [], stop: [] }, rdv = [], livTel = {}; // livTel : clients déjà livrés → suivi (SAV), pas une vente
+  all.forEach(function (r) { if (/^livr/i.test(r[8])) livTel[last8_(r[6])] = agentNoProd_(r[1]) ? "ton produit" : r[1]; });
   Object.keys(L).forEach(function (t) {
     var x = L[t], who = x.nom ? x.nom.split(" ")[0] : telTxt_(t), txt = x.ins.join(" "), last = x.ins[x.ins.length - 1] || "";
     var p = prods.filter(function (pp) { return noAcc_(txt).indexOf(noAcc_(pp).split(" ").slice(-1)[0]) >= 0; })[0] || "";
@@ -584,12 +586,13 @@ function agentMatinList_() {
       }
     }
     if (openTel[t]) return; // déjà une commande en cours : on la traite à l'étape 2
+    var cl = livTel[t]; if (cl) p = cl;
     var merci = merciRe.test(last) || (/\b(merci|bien re[cç]u|j'?ai re[cç]u)\b/i.test(last) && !/\?/.test(last));
     if (x.sens === "IN" && !x.out && x.at < iso(30 * 60000) && !merci) {
-      c.i = { t: t, who: who, k: "r", p: p, cv: x.cv.slice(-15), l: hot + "📣 *" + who + "* : « " + court(last) + " »" }; cats.pub.push(c);
+      c.i = { t: t, who: who, k: cl ? "c" : "r", p: p, cv: x.cv.slice(-15), l: (cl ? "🧴 " : hot) + "📣 *" + who + "* : « " + court(last) + " »" }; cats.pub.push(c);
     } else if (x.sens === "IN" && x.at < iso(30 * 60000) && !merci) {
-      c.i = { t: t, who: who, k: "r", p: p, cv: x.cv.slice(-15), l: hot + "💬 *" + who + "* : « " + court(last) + " »" }; cats.oubli.push(c);
-    } else if (x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) {
+      c.i = { t: t, who: who, k: cl ? "c" : "r", p: p, cv: x.cv.slice(-15), l: (cl ? "🧴 " : hot) + "💬 *" + who + "* : « " + court(last) + " »" }; cats.oubli.push(c);
+    } else if (!cl && x.sens === "OUT" && x.at < iso(4 * 3600000) && (x.ins.length || hot)) { // une cliente livrée qui ne répond plus : pas besoin de la relancer
       var h = Math.round((now - new Date(x.at).getTime()) / 3600000);
       c.i = { t: t, who: who, l: hot + "🔁 *" + who + "* (silence " + (h >= 24 ? Math.round(h / 24) + " j" : h + " h") + ")" + (last ? " : « " + court(last) + " »" : ""), k: "s", p: p, cv: x.cv.slice(-15) }; cats.stop.push(c);
     }
@@ -600,7 +603,7 @@ function agentMatinList_() {
   if (skip.indexOf("mrelall") >= 0) its = []; // étape 1 déjà faite : pas besoin de refaire les liens
   its.forEach(function (x) { if (!pend[x.t]) pend[x.t] = x; x.l += "\n👉 {{L" + x.t + "}}"; });
   if (its.length) add({ ph: 1, key: "mrelall", n: its.length,
-    t: "*Étape 1 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
+    t: "*Étape 1 : relances* 💬 (" + its.length + ")\n_📣 jamais répondu · 💬 pas répondu · 🔁 ne répond plus · 🧴 déjà cliente_\n\n" + its.map(function (x, i) { return (i + 1) + ". " + x.l; }).join("\n\n") +
        "\n\nTouche chaque lien et envoie. Quand c'est fini :",
     o: [{ l: "C'est fait ✅", a: { chk: its.map(function (x) { return { t: x.t, who: x.who }; }) } }, { l: "Plus tard", a: { say: "👌 OK, on passe à la suite." } }] });
   // ===== Étape 2 : mettre de l'ordre =====
@@ -658,7 +661,7 @@ function agentRelMsgs_(its) {
     try {
       var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
       var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-        payload: JSON.stringify({ k: waKey_(), relmsg: { catalogue: cat, clients: miss.map(function (x) { return { id: x.t, nom: /\d/.test(x.who) ? "" : x.who, cas: ({ s: "ne répond plus depuis un moment", r: "il attend notre réponse", l: "commande pas encore livrée : on veut la livrer aujourd'hui", n: "a commandé mais pas encore confirmé", i: "commande : on n'arrive pas à le joindre au téléphone", m: "on avait convenu de livrer aujourd'hui", d: "il avait promis de faire un dépôt aujourd'hui", x: "expédition hors Ouaga : il doit d'abord payer par Orange Money le produit + 1 000 F d'expédition, puis on envoie par car (STAF, TSR, Rahimo) ; rassure-le (il récupère à la gare de sa ville)", e: "colis expédié par car : demande s'il l'a bien récupéré à la gare", p: "a laissé son numéro" })[x.k] || "relance", produit: x.p || "", situation: x.quoi || "", discussion: (x.cv || []).join("\n") }; }) } }) });
+        payload: JSON.stringify({ k: waKey_(), relmsg: { catalogue: cat, clients: miss.map(function (x) { return { id: x.t, nom: /\d/.test(x.who) ? "" : x.who, cas: ({ s: "ne répond plus depuis un moment", r: "il attend notre réponse", l: "commande pas encore livrée : on veut la livrer aujourd'hui", n: "a commandé mais pas encore confirmé", i: "commande : on n'arrive pas à le joindre au téléphone", m: "on avait convenu de livrer aujourd'hui", d: "il avait promis de faire un dépôt aujourd'hui", c: "CLIENTE DÉJÀ LIVRÉE (elle a acheté le produit indiqué) : c'est du suivi / service après-vente, PAS une vente. Réponds à sa vraie question (mode d'emploi, résultat, souci). Ne propose pas de livrer ni d'acheter", x: "expédition hors Ouaga : il doit d'abord payer par Orange Money le produit + 1 000 F d'expédition, puis on envoie par car (STAF, TSR, Rahimo) ; rassure-le (il récupère à la gare de sa ville)", e: "colis expédié par car : demande s'il l'a bien récupéré à la gare", p: "a laissé son numéro" })[x.k] || "relance", produit: x.p || "", situation: x.quoi || "", discussion: (x.cv || []).join("\n") }; }) } }) });
       var j = JSON.parse(r.getContentText() || "{}");
       if (j.msgs) Object.keys(j.msgs).forEach(function (k) { if (j.msgs[k]) o.m[k] = String(j.msgs[k]).slice(0, 400); });
       pr.setProperty("AGENT_RELMSG", JSON.stringify(o));
