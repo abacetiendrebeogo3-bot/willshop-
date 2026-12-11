@@ -574,7 +574,7 @@ function agentMsg_(d, gjid, owner) {
     var mcv = agentWho_(d, owner);
     if (mcv) { if (dcv) ccv.put("ag_" + dcv, "1", 21600); var okcv = false; AGENT_CRED_ = {}; AGENT_ME_ = mcv; AGENT_IN_ = { d: d, owner: owner, gjid: gjid };
       try { okcv = agentCerveau_(txt, vocal); } catch (e) { agentLog_("Wilfried", txt, "🧠 ❌ " + String(e && e.message || e)); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
-      if (okcv) return; if (dcv) ccv.remove("ag_" + dcv); } // en panne : l'ancienne façon prend le relais
+      if (okcv) { try { AGENT_CRED_ = {}; AGENT_ME_ = mcv; agentCtxRefresh_(); } catch (e) {} finally { AGENT_CRED_ = null; AGENT_ME_ = null; } return; } if (dcv) ccv.remove("ag_" + dcv); } // en panne : l'ancienne façon prend le relais
   }
   if (self && !m && agentXtrOk_(txt)) { // caisse + dépenses + pub + stock dans un même message (souvent un vocal) : récap, puis « c'est juste ? »
     var dx0 = String(d.key.id || ""), cx0 = CacheService.getScriptCache();
@@ -824,6 +824,18 @@ function agentCoach() {
   agentLog_("🤖 Coach", keep.length + " discussions relues", "💬 " + out);
 }
 // Tout ce que Cédric doit savoir pour répondre (caisse, stock, chiffres, commandes en cours, derniers échanges, question en attente)
+// Les résumés lents (stats des messages ~16 s, bénéfice du mois ~6 s) : gardés en mémoire, et rafraîchis APRÈS la réponse (agentCtxRefresh_), sinon Cédric met 25 s à répondre.
+var AGENT_CTX_SLOW_ = { stats: function () { return agentStats_(); }, mois: function () { return agentMois_(); } };
+function agentCtxCache_(k) {
+  var c = CacheService.getScriptCache(), v = null; try { v = JSON.parse(c.get("ctx_" + k) || "null"); } catch (e) {}
+  if (v && Date.now() - v.at < 60 * 60000) return v.t;
+  return agentCtxRefresh1_(k);
+}
+function agentCtxRefresh1_(k) { var t = ""; try { t = String(AGENT_CTX_SLOW_[k]() || ""); } catch (e) {} try { CacheService.getScriptCache().put("ctx_" + k, JSON.stringify({ t: t.slice(0, 90000), at: Date.now() }), 21600); } catch (e) {} return t; }
+function agentCtxRefresh_() { // après la réponse : on remet à jour ce qui a plus de 8 min
+  var c = CacheService.getScriptCache();
+  for (var k in AGENT_CTX_SLOW_) { var v = null; try { v = JSON.parse(c.get("ctx_" + k) || "null"); } catch (e) {} if (!v || Date.now() - v.at > 8 * 60000) agentCtxRefresh1_(k); }
+}
 function agentCtx_() {
   var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
   var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + (iaWait_(r) ? "À CONFIRMER (vue par l'IA, PAS validée par Wilfried, ne pas compter)" : r[8]) + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
@@ -833,7 +845,7 @@ function agentCtx_() {
   var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
   var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
-  var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
+  var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + agentCtxCache_("stats") + "\n\n" + agentCtxCache_("mois") +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   return ctx;
 }
