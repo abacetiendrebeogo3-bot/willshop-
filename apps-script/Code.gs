@@ -281,7 +281,7 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde|listes?|prix|regles?|maj)\b/;
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde|listes?|prix|regles?|maj|cerveau)\b/;
 // Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
 function agentRun_(kw, txt) {
   var body = String(txt).replace(/^#\s*\S+\s*/, "");
@@ -289,6 +289,7 @@ function agentRun_(kw, txt) {
   if (kw === "stock") return { res: "✅ Stock envoyé", info: agentStock_() };
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
   if (kw === "argent") { var ag = agentArgent_(body); return { res: ag, info: ag }; }
+  if (kw === "cerveau") { var on = !/\boff|stop|non|arret/.test(noAcc_(body)); PropertiesService.getScriptProperties().setProperty("AGENT_CERVEAU", on ? "1" : "0"); var cv = on ? "🧠 Nouveau cerveau ALLUMÉ : je comprends tout ce que tu me dis." : "🧠 Nouveau cerveau éteint : je reviens à l'ancienne façon."; return { res: cv, info: cv }; }
   if (kw === "maj") { var mj0 = agentMaj_(body, agentPending_()); if (mj0 && mj0.skip) agentSkip_(mj0.skip); var cz0 = !mj0 ? agentCashParse_(body, false) : null; if (cz0) { var cs0 = agentCashSet_(cz0); return { res: cs0, info: cs0 }; } var r0 = mj0 ? mj0.msg : "🤔 Je n'ai rien trouvé à mettre à jour."; return { res: r0, info: r0 }; }
   if (kw === "frais") { var fs0 = agentFraisSet_(body); return { res: fs0, info: fs0 }; }
   if (/^regle/.test(kw)) { var rg = agentRegles_(); return { res: "✅ Règles listées", info: rg }; }
@@ -303,7 +304,7 @@ function agentRun_(kw, txt) {
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
 }
 // Message cité (il glisse sur un message pour y répondre) : le texte du message cité, ou "".
-var AGENT_CITE_ = "";
+var AGENT_CITE_ = "", AGENT_ECART_TODO_ = 0, AGENT_DRY_ = null; // AGENT_DRY_ = tableau : essai à blanc (rien envoyé, rien écrit)
 function agentCite_(d) {
   var m = d.message || {}, ci = d.contextInfo || null;
   if (m.ephemeralMessage) m = m.ephemeralMessage.message || m;
@@ -372,6 +373,152 @@ function agentQPerime_(q) {
   } catch (e) {}
   return false;
 }
+
+// ================= CERVEAU (v97) : l'IA lit chaque message libre de Wilfried, répond et agit avec des outils =================
+// Garde-fous codés : rien n'est envoyé aux clients ; tout ce qui touche l'argent (caisse, dépenses, pub, paiements, annulations) est montré avant (1 Oui / 2 Non).
+function agentCerveauOn_() { return PropertiesService.getScriptProperties().getProperty("AGENT_CERVEAU") === "1"; } // éteint tant que l'essai n'est pas validé (#cerveau on)
+// Les cas simples restent au code (rapides, sans IA) : un chiffre de réponse, un montant attendu, bonjour, pause, point, règles…
+function agentDeterministe_(txt, low) {
+  low = String(low || "").trim();
+  if (/^\s*([1-5](️?⃣)?|oui|non|ok|okay|ouais|pas encore|plus tard|c'?est fait|fait|envoye|go|vas[ -]y|pret|deja|merci)\b[\s\S]{0,14}$/i.test(low)) return true;
+  if (/^\s*[1-5](️?⃣)?[\s.,;:!)\-]/.test(low)) return true; // « 1, déjà livrée » : le choix + détails
+  var pr = PropertiesService.getScriptProperties(), wt = null; try { wt = JSON.parse(pr.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
+  if (wt && Date.now() - wt.at < 30 * 60000) {
+    if (/^(caisse|clo)$/.test(wt.w) && agentCashParse_(txt, true)) return true;
+    if (/^pubj?$/.test(wt.w) && agentUnMontant_(txt)) return true;
+    if (/^(dep|ecdep|ecent|ecnote|stock|inv|refus|cmd)$/.test(wt.w)) return true;
+  }
+  var pq = agentPending_(); if (pq && /^(mcash|tenc|clocash)/.test(pq.key) && agentCashParse_(txt, true)) return true;
+  if (/^(bonjour|bonsoir|salut|slt|bjr|bsr|hello|coucou|yo)\b[\s\S]{0,25}$/.test(low)) return true;
+  if (/^\s*(pause|stop|on reprend|reprenons|point|fais le point|matin|coach|on travaille|je te consacre)\b/.test(low)) return true;
+  if (/desormais|dorenavant|retiens (bien )?que|nouvelle regle|oublie la regle|mise au point|nouveau depart|nouveau debut/.test(low)) return true;
+  try { if (agentDemande_(txt)) return true; } catch (e) {}
+  return false;
+}
+var AGENT_ARGENT_OUTILS_ = { caisse: 1, argent: 1, pub: 1 };
+function agentCbArgent_(a) { var i = a.input || {}; return !!AGENT_ARGENT_OUTILS_[a.name] || (a.name === "commande_modifier" && (i.paiement || /annul|livr|refus/.test(i.statut || "") || Number(i.prix) > 0)) || (a.name === "commande_nouvelle" && (i.deja_livree || (i.paiement && i.paiement !== "aucun"))); }
+function agentCbNom_(ligne) { try { var r = agentRows_().filter(function (x) { return String(x.row) === String(ligne); })[0]; return r ? (cli_(r) || telTxt_(last8_(r[6]))) : "?"; } catch (e) { return "?"; } }
+function agentCbTxt_(a) {
+  var i = a.input || {}, P = { cash: "cash", om: "Orange Money", moov: "Moov Money" };
+  if (a.name === "caisse") return "💵 En main : *" + fmtF_(i.montant) + "*" + agentCashTxt_({ om: Number(i.om) || null, cash: Number(i.cash) || null });
+  if (a.name === "argent") return (i.sens === "entree" ? "➕ " : "➖ ") + i.objet + " " + fmtF_(i.montant) + (i.activite && i.activite !== "Perso" ? " · " + i.activite : "");
+  if (a.name === "pub") return "📣 Pub " + (i.jour === "aujourdhui" ? "d'aujourd'hui" : "d'hier") + " : " + fmtF_(i.montant);
+  if (a.name === "commande_nouvelle") return "🛒 Nouvelle commande : *" + i.nom + "* · " + (Number(i.quantite) > 1 ? i.quantite + " " : "") + i.produit + (i.prix ? " · " + fmtF_(i.prix) : "") + (i.quartier ? " · 📍 " + i.quartier : "") + (i.jour ? " · 🗓 " + i.jour : "") + (i.deja_livree ? " · ✅ livrée" : "") + (i.paiement && i.paiement !== "aucun" ? " · 💰 payée " + P[i.paiement] : "");
+  if (a.name === "commande_modifier") return "✏️ *" + agentCbNom_(i.ligne) + "* : " + [i.statut ? ({ confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée" + (i.jour ? " à " + i.jour : ""), injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" })[i.statut] : "", i.paiement ? "payée " + P[i.paiement] : "", i.produit ? i.produit : "", Number(i.prix) > 0 ? fmtF_(i.prix) : "", i.quartier ? "📍 " + i.quartier : "", i.note ? "📝 " + i.note : ""].filter(String).join(" · ");
+  if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
+  if (a.name === "prix_produit") return "🏷 " + i.produit + " : " + fmtF_(i.prix);
+  if (a.name === "regle") return "📘 Règle : " + i.texte;
+  return "";
+}
+// Exécute UNE action. Renvoie le texte du résultat.
+function agentCbFait_(a) {
+  var i = a.input || {}, pr = PropertiesService.getScriptProperties();
+  if (a.name === "caisse") { var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
+    var c = { m: Math.round(Number(i.montant) || 0), om: Number(i.om) || null, cash: Number(i.cash) || null }; var t = agentCashSet_(c);
+    if (cn0 && !cn0.old && Math.abs(cn0.now - c.m) >= 100) pr.setProperty("AGENT_ECART_PENDING", JSON.stringify({ e: c.m - cn0.now, at: Date.now() }));
+    return t; }
+  if (a.name === "argent") return agentArgent_((i.sens === "entree" ? "entree " : "sortie ") + Math.round(Number(i.montant) || 0) + " " + (i.activite && i.activite !== "Perso" ? i.activite + " " : "") + i.objet).split("\n💵")[0];
+  if (a.name === "pub") { var auj = i.jour === "aujourdhui"; api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (auj ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: Math.round(Number(i.montant) || 0), campagne: "Total (agent)" }); agentSkip_(auj ? "tpub" : "mpub"); return "📣 Pub notée : " + fmtF_(i.montant); }
+  if (a.name === "commande_nouvelle") { var P = { cash: "payée cash", om: "payée om", moov: "payée moov" };
+    var rc = agentCmd_([i.nom || "Client", i.tel || "", (Number(i.quantite) > 1 ? i.quantite + " " : "") + i.produit + (i.prix ? " " + Math.round(i.prix) : "") + (i.quartier ? " " + i.quartier : "") + (i.jour ? " " + i.jour : "")].filter(String).join(", "));
+    var t2 = rc.msg || rc.res || "✅ Commande notée";
+    if (rc.row && (i.deja_livree || (i.paiement && i.paiement !== "aucun"))) { try { var dd = agentModif_("ligne " + rc.row + " " + (i.deja_livree ? "livrée " : "") + (P[i.paiement] || "")).msg; if (dd) t2 += "\n" + dd.split("\n👤")[0]; } catch (e) {} }
+    if (rc.row) pr.setProperty("AGENT_LAST", JSON.stringify({ row: rc.row, at: Date.now() }));
+    return t2; }
+  if (a.name === "commande_modifier") { var L = i.ligne, out = [], S = { confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée", injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" };
+    if (i.produit || Number(i.prix) > 0) { try { out.push(agentFix_(L, [i.produit || "", Number(i.prix) > 0 ? Math.round(i.prix) : ""].join(" ").trim())); } catch (e) { out.push("❌ " + (e.message || e)); } }
+    var w = [i.statut ? S[i.statut] : "", i.statut === "reportee" && i.jour ? "à " + i.jour : "", i.paiement ? "payée " + i.paiement : "", i.quartier ? "quartier " + i.quartier : "", i.note ? "note " + i.note : ""].filter(String).join(" ");
+    if (w) { var mo = agentModif_("ligne " + L + " " + w); out.push((mo.msg || mo.res).split("\n👤")[0]); }
+    pr.setProperty("AGENT_LAST", JSON.stringify({ row: L, at: Date.now() }));
+    return out.filter(String).join("\n") || "👍"; }
+  if (a.name === "stock") { var p = agentProd_(i.produit); if (!p) return "❓ Produit pas reconnu : " + i.produit;
+    var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Math.round(Number(i.quantite) || 0), type: i.type === "recu" ? "entree" : "inventaire", note: "Agent (cerveau)" }); return "📦 " + p.produit + " : " + r.stock; }
+  if (a.name === "prix_produit") return agentPrix_(i.produit + " " + Math.round(Number(i.prix) || 0));
+  if (a.name === "regle") { var lr = agentReglesList_(); lr.push(String(i.texte).slice(0, 300)); pr.setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + ")"; }
+  return "";
+}
+function agentCbTout_(acts) {
+  var out = [];
+  if (AGENT_DRY_) return acts.map(function (a) { return "[FAIT " + a.name + "] " + (agentCbTxt_(a) || JSON.stringify(a.input)); }).join("\n");
+  acts.forEach(function (a) { try { var t = agentCbFait_(a); if (t) out.push(t); } catch (e) { out.push("❌ " + String(e && e.message || e).replace(/^[^\wÀ-ÿ]+/, "")); } });
+  return out.join("\n");
+}
+// Le cerveau : contexte complet → IA (Haiku, ou Sonnet si c'est dur) → réponse + actions
+function agentCerveau_(txt, vocal) {
+  var pr = PropertiesService.getScriptProperties(), pq = agentPending_();
+  var nMont = (noAcc_(txt).replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1").match(/\d{3,7}/g) || []).length;
+  var dur = (vocal && txt.length > 160) || nMont >= 3 || txt.length > 350 || /ecart|bilan|mise au point|nouveau depart/.test(noAcc_(txt));
+  var msg = (AGENT_CITE_ ? "[Il répond en citant ton message : « " + AGENT_CITE_.slice(0, 400).replace(/\n/g, " ") + " »]\n" : "") + (vocal ? "[Vocal transcrit] " : "") + txt;
+  var ctx = agentReglesTxt_() + agentCtx_() + (pq ? "\n\nQUESTION EN ATTENTE (posée par toi) : " + pq.t.replace(/\n/g, " ") + (pq.cli ? " [client : " + pq.cli.who + ", tél " + last8_(pq.cli.t) + "]" : "") : "\n\nAucune question en attente.");
+  var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), cerveau: { msg: msg, ctx: ctx, catalogue: cat, dur: dur } }) });
+  var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  if (r.getResponseCode() !== 200 || j.error) { agentLog_("Wilfried", txt, "🧠 erreur : " + (j.error || r.getResponseCode()) + " " + (j.detail || "")); return false; } // l'ancienne façon prend le relais
+  var acts = j.actions || [], reply = String(j.reply || "").trim(), now = [], argent = [], ferme = false, quest = null, sujet = "";
+  acts.forEach(function (a) {
+    if (a.name === "fermer_question") ferme = true;
+    else if (a.name === "question") quest = a.input || {};
+    else if (a.name === "sujet") sujet = (a.input || {}).nom || "";
+    else if (agentCbArgent_(a)) argent.push(a); else now.push(a);
+  });
+  var fait = now.length ? agentCbTout_(now) : "";
+  if (ferme && pq) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); pq = null; }
+  agentLog_("Wilfried", txt, "🧠 " + (j.model || "") + " · " + (reply || "") + (acts.length ? " | " + acts.map(function (a) { return a.name; }).join(", ") : ""));
+  var dire = [reply, fait].filter(String).join("\n");
+  if (argent.length) { // l'argent : on montre avant d'écrire
+    var q = { key: "cb" + Date.now(), t: "📝 *Je note :*\n" + argent.map(agentCbTxt_).filter(String).join("\n") + "\n\nC'est juste ?", o: [{ l: "Oui", a: { cb: argent } }, { l: "Non, je corrige", a: { say: "👍 Redis-moi ce qui change." } }], at: Date.now() };
+    if (pq && !/^cb/.test(pq.key)) q.prev = pq;
+    pr.setProperty("AGENT_Q", JSON.stringify(q)); if (dire && dire !== "👍") agentReply_(dire); agentReply_(agentQTxt_(q)); return true; }
+  if (quest && quest.texte) {
+    var ch = (quest.choix || []).filter(String).slice(0, 4), q2 = { key: "cq" + Date.now(), t: "❓ " + quest.texte, o: ch.length ? ch.map(function (c) { return { l: String(c).slice(0, 40), a: { brain: quest.texte, rep: String(c) } }; }) : [{ l: "Plus tard", a: { say: "👌" } }], at: Date.now() };
+    if (pq && !/^cq/.test(pq.key)) q2.prev = pq;
+    pr.setProperty("AGENT_Q", JSON.stringify(q2)); if (dire && dire !== "👍") agentReply_(dire); agentReply_(agentQTxt_(q2)); return true; }
+  if (sujet) { if (dire && dire !== "👍") agentReply_(dire); agentFocus_(sujet); return true; }
+  if (dire) agentReply_(dire); else agentReply_("👍");
+  if (!pq && (agentMatinOn_() || agentFocusOn_() || agentDejaQ_())) { agentAsk_(null, ""); return true; }
+  if (pq && !ferme && !(pq.rv && Date.now() - pq.rv < 4 * 60000) && Date.now() - (pq.at || 0) > 60000 && !agentQPerime_(pq)) { pq.at = Date.now(); pq.rv = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(pq)); agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq)); }
+  else if (pq && agentQPerime_(pq)) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); }
+  return true;
+}
+// ESSAI À BLANC du cerveau sur les conversations ratées du 11/12. À lancer depuis l'éditeur (Exécuter → agentTestCerveau), lire le journal.
+// Rien n'est envoyé sur WhatsApp, rien n'est écrit dans le Sheet ; l'état de Cédric est remis comme avant.
+function agentTestCerveau() {
+  var pr = PropertiesService.getScriptProperties(), K = ["AGENT_Q", "AGENT_WAIT", "AGENT_LAST", "AGENT_FOCUS", "AGENT_SKIP", "AGENT_CAISSE", "AGENT_ECART_PENDING", "AGENT_MATIN"], snap = {};
+  K.forEach(function (k) { snap[k] = pr.getProperty(k); });
+  var rows = agentRows_(), trouve = function (re) { return rows.filter(function (r) { return re.test(noAcc_(cli_(r) + " " + r[9])); }).pop(); };
+  var qCli = function (r, t, nom) { var q = { key: "veille" + (r ? r.row : nom), t: t.replace("X", r ? (cli_(r) || telTxt_(last8_(r[6]))) : nom), o: [{ l: "Oui" }, { l: "Non" }], at: Date.now() - 120000 };
+    q.cli = { t: r ? String(r[6]) : "", who: r ? cli_(r) : nom }; if (r) q.row = r.row; return q; };
+  var ouo = trouve(/ouobay/), fil = trouve(/\bfils\b/), sil = trouve(/silver/), sid = trouve(/sidikidoul/);
+  var cas = [
+    ["ouobay81 : détail en phrase", qCli(ouo, "👀 X : c'est une commande ?", "ouobay81"), "Oui lui il a commandé green mask il a payé par orange money"],
+    ["ouobay81 : déjà répondu", qCli(ouo, "📦 X : quel produit et quel prix ?", "ouobay81"), "je t'ai déjà dit green mask 3500 il a payé"],
+    ["Fils : annulation mal écrite", qCli(fil, "📦 X : livrée ?", "Fils"), "Commande anuller"],
+    ["Silver : produit + prix", qCli(sil, "📦 X : quel produit et quel prix ?", "Silver"), "kit barbe 6500 à Tampouy demain"],
+    ["sidikidoul : vérifier d'abord", qCli(sid, "📦 X : quel produit et quel prix ?", "sidikidoulcom"), "regarde dans la discussion toi même"],
+    ["Caisse en phrase", { key: "mcash", t: "💵 Combien tu as en main maintenant ?", o: [{ l: "Je te dis" }], at: Date.now() - 120000 }, "J'ai en tout 23.650f dont 22900f en orange money et 750f en cash"],
+    ["Vocal dépenses", null, "[vocal] bon aujourd'hui j'ai pris essence 1000 francs, j'ai payé le crédit 500 et j'ai donné 2000 au livreur pour son transport"],
+    ["Question chiffres", null, "combien de clients attendent leur livraison ?"],
+    ["Paiement après caisse", null, "Awa a payé 3500 par orange money"],
+    ["Bavardage", null, "Cédric tu es là ? ça va ?"]
+  ];
+  var out = [];
+  try {
+    cas.forEach(function (c) {
+      K.forEach(function (k) { if (snap[k] == null) pr.deleteProperty(k); else pr.setProperty(k, snap[k]); });
+      if (c[1]) pr.setProperty("AGENT_Q", JSON.stringify(c[1])); else pr.deleteProperty("AGENT_Q");
+      AGENT_DRY_ = []; AGENT_CRED_ = {}; AGENT_ME_ = team_().filter(function (m) { return m.actif && roleOf_(m.role) === "ceo"; })[0] || null; AGENT_CITE_ = "";
+      var ok, err = "";
+      try { ok = agentCerveau_(c[2].replace(/^\[vocal\] /, ""), /^\[vocal\]/.test(c[2])); } catch (e) { err = String(e && e.message || e); }
+      out.push("━━ " + c[0] + (c[1] ? "\n❓ Question en attente : " + c[1].t : "") + "\n🗣 Wilfried : " + c[2] + "\n" + (err ? "❌ " + err : ok === false ? "❌ cerveau injoignable" : AGENT_DRY_.map(function (t) { return "🤖 " + t; }).join("\n")));
+    });
+  } finally {
+    AGENT_DRY_ = null; AGENT_CRED_ = null; AGENT_ME_ = null;
+    K.forEach(function (k) { if (snap[k] == null) pr.deleteProperty(k); else pr.setProperty(k, snap[k]); });
+  }
+  Logger.log(out.join("\n\n"));
+  try { agentSheet_().appendRow([new Date().toISOString(), "🧪 Essai cerveau", "10 cas", out.join("\n\n").slice(0, 45000), "", ""]); } catch (e) {}
+  return out.join("\n\n");
+}
 // Deux messages envoyés vite (« lui il a commandé… » puis « green mask il a payé… ») : on les traite L'UN APRÈS L'AUTRE, sinon le 2e ne voit pas ce que le 1er a fait.
 function agentUnParUn_(fn) {
   var c = CacheService.getScriptCache(), t0 = Date.now();
@@ -408,6 +555,14 @@ function agentMsg_(d, gjid, owner) {
     var rmp; AGENT_CRED_ = {}; AGENT_ME_ = mep;
     try { rmp = agentMAP_(txt); } catch (e) { rmp = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
     agentLog_("Wilfried", "Mise au point : " + txt, rmp); agentReply_(rmp); return;
+  }
+  if (self && !m && !AGENT_NOQ_ && agentCerveauOn_() && !agentDeterministe_(txt, low)) { // 🧠 tout message libre : le cerveau comprend, répond et agit
+    var dcv = String(d.key.id || ""), ccv = CacheService.getScriptCache();
+    if (dcv && ccv.get("ag_" + dcv)) return;
+    var mcv = agentWho_(d, owner);
+    if (mcv) { if (dcv) ccv.put("ag_" + dcv, "1", 21600); var okcv = false; AGENT_CRED_ = {}; AGENT_ME_ = mcv; AGENT_IN_ = { d: d, owner: owner, gjid: gjid };
+      try { okcv = agentCerveau_(txt, vocal); } catch (e) { agentLog_("Wilfried", txt, "🧠 ❌ " + String(e && e.message || e)); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+      if (okcv) return; if (dcv) ccv.remove("ag_" + dcv); } // en panne : l'ancienne façon prend le relais
   }
   if (self && !m && agentXtrOk_(txt)) { // caisse + dépenses + pub + stock dans un même message (souvent un vocal) : récap, puis « c'est juste ? »
     var dx0 = String(d.key.id || ""), cx0 = CacheService.getScriptCache();
@@ -656,7 +811,8 @@ function agentCoach() {
   agentReply_(out);
   agentLog_("🤖 Coach", keep.length + " discussions relues", "💬 " + out);
 }
-function agentChat_(txt) {
+// Tout ce que Cédric doit savoir pour répondre (caisse, stock, chiffres, commandes en cours, derniers échanges, question en attente)
+function agentCtx_() {
   var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
   var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + (iaWait_(r) ? "À CONFIRMER (vue par l'IA, PAS validée par Wilfried, ne pas compter)" : r[8]) + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
   var hist = [], sh = agentSheet_(), n = sh.getLastRow();
@@ -664,9 +820,13 @@ function agentChat_(txt) {
   var pq = agentPending_();
   var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
-  var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné (demande-lui « caisse X »)") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
+  var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
+  return ctx;
+}
+function agentChat_(txt) {
+  var pq = agentPending_(), ctx = agentCtx_();
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), ask: (AGENT_CITE_ ? "[Il répond en citant ce message : « " + AGENT_CITE_.slice(0, 300).replace(/\n/g, " ") + " ». « ça », « lui », « celle-là » = ce message.] " : "") + (pq && pq.cli ? "[Il répond à ta question sur le client " + pq.cli.who + " (tél " + last8_(pq.cli.t) + ") : « lui », « elle », « il a payé »… = CE client. Cherche sa commande par ce numéro.] " : "") + txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
@@ -684,6 +844,7 @@ function agentChat_(txt) {
 var AGENT_AIDE_ = "🤖 *Cédric, ton agent WillShop*\n\n💬 Parle-moi normalement !\nOu raccourcis :\n📅 #jour → le point du jour\n📦 #stock → le stock\n🔁 #relance → clients à relancer\n🛒 #cmd Awa 70123456 Kit Minceur Tanghin\n💰 #payé Awa (ou #payé Awa om)\n✏️ #modif ligne 30 annulée / reportée demain / prix 6500 / lieu Tanghin\n🔄 Mise à jour : « caisse 25500, 4 green mask, 3 barbe, pub hier 5000 »\n🏷️ #prix → les prix (#prix kit barbe 6500 pour changer)\n💪 « on travaille 2 h » → je te guide tâche par tâche";
 // Envoie le texte via Vercel (api/agent.js), qui l'envoie UNIQUEMENT au numéro branché lui-même.
 function agentReply_(text) {
+  if (AGENT_DRY_) { AGENT_DRY_.push(String(text)); return; }
   try {
     UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ k: waKey_(), text: (/^🤖/.test(String(text)) ? "" : "🤖 ") + String(text).slice(0, 3500) }) });
@@ -1430,6 +1591,7 @@ function agentDemande_(txt) {
 }
 function agentSujet_(low) { for (var k in AGENT_SUJETS_) if (AGENT_SUJETS_[k].re.test(low)) return k; return ""; }
 function agentFocus_(sujet, intro, court) {
+  if (AGENT_DRY_) { AGENT_DRY_.push("[il passe au sujet : " + sujet + "]"); return []; }
   var pr = PropertiesService.getScriptProperties(), o = {}, S = AGENT_SUJETS_[sujet] || AGENT_SUJETS_.argent;
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
   if (o.d !== agentToday_()) o = { d: agentToday_(), k: [] };
@@ -1501,6 +1663,7 @@ function agentSkip_(key) {
 }
 // Pose la prochaine question (ou rien). again = clé de la question déjà posée, qu'on peut reposer.
 function agentAsk_(again, prefix) {
+  if (AGENT_DRY_) { AGENT_DRY_.push((prefix ? prefix + "\n" : "") + "[question suivante de la routine]"); return; }
   var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = null, foc = agentFocusOn_(); try { q = agentDejaQ_(); } catch (e) {}
   if (!q && foc) { var fph = [].concat(foc.ph || 1); q = agentMatinList_(fph).filter(function (x) { return fph.indexOf(x.ph) >= 0 && !x.gate; })[0] || null;
     if (!q) { pr.deleteProperty("AGENT_FOCUS"); pr.deleteProperty("AGENT_Q"); agentReply_((prefix ? prefix + "\n\n" : "") + (AGENT_SUJETS_[foc.s] || AGENT_SUJETS_.argent).fin + (matin ? "\n↩️ On reprend la routine." : "\nÉcris *point* quand tu veux qu'on continue.")); if (!matin) return; prefix = ""; } }
@@ -1528,6 +1691,7 @@ function agentAsk_(again, prefix) {
   agentLog_("🤖 Question", q.t.replace(/\n/g, " "), "💬 " + txt);
 }
 function agentLog_(qui, msg, res) {
+  if (AGENT_DRY_) return;
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   var safe = function (v) { v = String(v); return /^[=+\-@]/.test(v) ? "'" + v : v; };
   try { agentSheet_().appendRow([new Date().toISOString(), qui, safe(String(msg).slice(0, 500)), safe(String(res).slice(0, 1500)), "", ""]); }
@@ -1558,8 +1722,11 @@ function agentAnswer_(txt) {
     if (mo) { agentSkip_(q.key); agentLog_("Wilfried", txt, mo.res); agentAsk_(null, mo.msg); return true; } }
   if (!k || !q.o[k - 1]) return false;
   var o = q.o[k - 1], out = "", row0 = (o.a && o.a.row) || q.row || (q.o.filter(function (x) { return x.a && x.a.row; })[0] || { a: {} }).a.row;
+  if (o.a && o.a.brain) { agentSkip_(q.key); var pb = PropertiesService.getScriptProperties(); if (q.prev) { q.prev.at = Date.now(); pb.setProperty("AGENT_Q", JSON.stringify(q.prev)); } else pb.deleteProperty("AGENT_Q"); // réponse à une question du cerveau : il la reçoit et continue
+    if (agentCerveau_("[Réponse à ta question « " + o.a.brain + " » : " + o.a.rep + "]" + (extra ? " " + extra : ""), false)) return true; }
   try { out = agentDo_(o.a, q); } catch (e) { out = "❌ " + String(e && e.message || e); }
   agentSkip_(q.key);
+  if (AGENT_ECART_TODO_) { var ee0 = AGENT_ECART_TODO_; AGENT_ECART_TODO_ = 0; PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); agentEcartQ_(ee0, out); return true; } // caisse donnée en phrase : s'il y a un écart, Cédric cherche à comprendre
   if (q.o[0] && q.o[0].l === "Je te dis" && !(o.a && o.a.wait)) PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); // « plus tard » sur une question montant
   agentLog_("Wilfried", txt + " (" + o.l + ")", (out && out.indexOf("❌") === 0 ? "" : "✅ ") + (out || o.l));
   if (row0 && !(o.a && (o.a.wait || o.a.back || o.a.pause))) PropertiesService.getScriptProperties().setProperty("AGENT_LAST", JSON.stringify({ row: row0, at: Date.now() }));
@@ -1576,6 +1743,7 @@ function agentAnswer_(txt) {
     if (extra) { agentRedo_(extra, false); return true; } // « 1 Green Mask 3500 Saaba demain » : on traite la suite tout de suite
     agentReply_(out); return true; } // on attend sa réponse écrite
   if (extra) { var t0 = Date.now(); if (out && out !== "👍") agentReply_(out); agentRedo_(extra, true); var nq = agentPending_(); if (!(nq && nq.at >= t0)) agentAsk_(null, ""); return true; }
+  if (q.prev && !agentMatinOn_() && !agentFocusOn_()) { var pv = q.prev, cur = agentPending_(); if ((!cur || cur.key === q.key) && !agentQPerime_(pv) && !agentDejaQ_()) { pv.at = Date.now(); pv.rv = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pv)); agentReply_((out ? out + "\n\n" : "") + "↩️ On revient à ça 👇\n\n" + agentQTxt_(pv)); return true; } } // la question d'avant revient
   agentAsk_(null, out);
   return true;
 }
@@ -1627,7 +1795,8 @@ function agentLate_(txt, vocal, d, owner) {
 function agentDo_(a, q) {
   if (!a) return "👍";
   if (a.xtr) return agentXtrApply_(a.xtr);
-  if (a.fixtxt && q && q.fix) return agentFix_(q.fix, a.fixtxt); // « Oui, c'est ça » : le produit et le prix trouvés dans la discussion
+  if (a.fixtxt && q && q.fix) return agentFix_(q.fix, a.fixtxt);
+  if (a.cb) { var rcb = agentCbTout_(a.cb), pe = null; try { pe = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_ECART_PENDING") || "null"); } catch (e) {} PropertiesService.getScriptProperties().deleteProperty("AGENT_ECART_PENDING"); if (pe && Date.now() - pe.at < 600000) { AGENT_ECART_TODO_ = pe.e; } return rcb; } // « Oui, c'est ça » : le produit et le prix trouvés dans la discussion
   if (a.lbl) LBL_TODO_.push(a.lbl);
   if (a.regle) { var lr = agentReglesList_(); lr.push(String(a.regle).slice(0, 300)); PropertiesService.getScriptProperties().setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + "). Écris *#règles* pour les voir."; }
   if (a.ecnote) { agentLog_("🔎 Écart", "Écart de caisse non expliqué : " + fmtF_(a.ecnote), "à revoir à la clôture"); return "📝 Je le note. On le recherche ensemble à la clôture du soir."; }

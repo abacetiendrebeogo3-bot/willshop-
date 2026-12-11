@@ -115,6 +115,54 @@ async function devine(x) {
   return { data: t ? t.input : null };
 }
 
+
+// ---------- CERVEAU de Cédric : l'IA lit CHAQUE message libre de Wilfried et décide (réponse + actions) ----------
+const S = (t, d) => ({ type: "string", description: d });
+const N = (d) => ({ type: "number", description: d });
+const BRAIN_TOOLS = [
+  { name: "commande_nouvelle", description: "Enregistrer une NOUVELLE commande d'un client (seulement si elle n'existe pas déjà dans COMMANDES EN COURS).",
+    input_schema: { type: "object", properties: { nom: S(0, "Prénom ou nom du client"), tel: S(0, "Numéro du client (8 chiffres), vide si inconnu"), produit: S(0, "Nom exact du catalogue"), quantite: N("1 par défaut"), prix: N("Prix total en F"), quartier: S(0, "Quartier ou ville"), jour: S(0, "Jour de livraison (aujourd'hui, demain, jeudi…)"), deja_livree: { type: "boolean" }, paiement: { type: "string", enum: ["aucun", "cash", "om", "moov"] } }, required: ["nom", "produit"] } },
+  { name: "commande_modifier", description: "Changer une commande EXISTANTE (identifiée par son numéro L de la liste COMMANDES EN COURS — ne JAMAIS dire ce numéro à Wilfried).",
+    input_schema: { type: "object", properties: { ligne: N("Le numéro L de la commande"), statut: { type: "string", enum: ["", "confirmee", "annulee", "livree", "en_livraison", "reportee", "injoignable", "prospect", "refusee"] }, paiement: { type: "string", enum: ["", "cash", "om", "moov"], description: "Si le client a payé" }, produit: S(0, "Nouveau produit si ça change"), prix: N("Nouveau prix total si ça change (0 sinon)"), quartier: S(0, ""), jour: S(0, "Nouveau jour si reportée"), note: S(0, "Note utile (motif de refus…)") }, required: ["ligne"] } },
+  { name: "caisse", description: "Wilfried donne TOUT l'argent qu'il a en main maintenant (cash + Orange Money). C'est une photo : la caisse PREND cette valeur.",
+    input_schema: { type: "object", properties: { montant: N("Total en main"), om: N("Part Orange/Moov Money si dite, sinon 0"), cash: N("Part en liquide si dite, sinon 0") }, required: ["montant"] } },
+  { name: "argent", description: "Une dépense ou une entrée d'argent (perso ou d'une activité). Une ligne par dépense.",
+    input_schema: { type: "object", properties: { sens: { type: "string", enum: ["sortie", "entree"] }, montant: N(""), objet: S(0, "essence, connexion, manger, salaire…"), activite: { type: "string", enum: ["Perso", "WillShop", "Willy Tiendre", "Wilty"] } }, required: ["sens", "montant", "objet"] } },
+  { name: "stock", description: "Stock : 'compte' = il a compté, le stock PREND cette valeur ; 'recu' = marchandise reçue, on AJOUTE.",
+    input_schema: { type: "object", properties: { produit: S(0, "Nom du catalogue"), quantite: N(""), type: { type: "string", enum: ["compte", "recu"] } }, required: ["produit", "quantite", "type"] } },
+  { name: "pub", description: "Montant dépensé en publicité.", input_schema: { type: "object", properties: { montant: N(""), jour: { type: "string", enum: ["hier", "aujourdhui"] } }, required: ["montant", "jour"] } },
+  { name: "prix_produit", description: "Changer le prix de vente normal d'un produit du catalogue.", input_schema: { type: "object", properties: { produit: S(0, ""), prix: N("") }, required: ["produit", "prix"] } },
+  { name: "regle", description: "Wilfried te donne une règle durable (« désormais… »).", input_schema: { type: "object", properties: { texte: S(0, "") }, required: ["texte"] } },
+  { name: "question", description: "Poser UNE question à Wilfried quand il manque vraiment une info. 2 à 4 choix courts si possible.", input_schema: { type: "object", properties: { texte: S(0, "La question, courte"), choix: { type: "array", items: { type: "string" } } }, required: ["texte"] } },
+  { name: "fermer_question", description: "La QUESTION EN ATTENTE est réglée par son message (il y a répondu en phrase, ou c'est déjà fait) : on ne la reposera pas.", input_schema: { type: "object", properties: {} } },
+  { name: "sujet", description: "Il veut travailler sur un sujet maintenant (on fait les finances, les relances…).", input_schema: { type: "object", properties: { nom: { type: "string", enum: ["argent", "relances", "commandes", "rdv", "depart"] } }, required: ["nom"] } }
+];
+const BRAIN_SYS = "Tu es Cédric, le bras droit de Wilfried (patron de WillShop, cosmétiques et bien-être à Ouagadougou, vente par pub Facebook et WhatsApp, paiement à la livraison). Tu es son gestionnaire, superviseur et comptable. Tu lui parles sur WhatsApp, tu le tutoies, comme un humain de Ouaga : chaleureux, sérieux, phrases très courtes, 1 ou 2 emojis. Ses messages viennent souvent de vocaux transcrits (fautes, mooré) : devine le sens.\n" +
+  "COMMENT TRAVAILLER :\n" +
+  "1) Comprends ce qu'il dit ou demande, avec tout le contexte (question en attente, message qu'il cite, derniers échanges, commandes). « lui », « elle », « ça », « celle-là » = le client de la question en attente ou du message cité.\n" +
+  "2) S'il donne des infos, ENREGISTRE-LES toi-même avec les outils (plusieurs outils d'un coup si besoin). Ne lui demande JAMAIS d'écrire un format ou une commande. Les écritures d'argent lui seront montrées pour confirmation automatiquement : n'ajoute pas toi-même « c'est juste ? ».\n" +
+  "3) Avant de demander une info sur une commande, regarde COMMANDES EN COURS : si c'est déjà noté, ne redemande pas. Ne demande que ce qui manque vraiment, UNE question à la fois (outil question).\n" +
+  "4) S'il répond en phrase à la QUESTION EN ATTENTE, fais l'action puis appelle fermer_question. S'il parle d'autre chose, réponds-lui et laisse la question ouverte.\n" +
+  "5) S'il pose une question, réponds SEULEMENT à sa question, en 1 ou 2 lignes, avec les chiffres des données. Ne propose rien en plus.\n" +
+  "RÈGLES : ne cite JAMAIS de numéro de ligne (« ligne 40 », « L40 ») ; parle des clients par leur prénom. Caisse = tout l'argent en main (cash + OM), c'est une photo : « j'ai X » = la caisse vaut X. Encaissé aujourd'hui = ventes payées aujourd'hui ; ne confonds pas. « Je l'ai livré » = commande livrée ; « il a payé » = payée (cash si rien d'autre n'est dit). Une commande « À CONFIRMER » (vue par l'IA) n'est pas une vraie commande tant qu'il ne l'a pas dit. Argent perso (manger, essence, connexion, gym…) = outil argent, activité Perso. Tu n'écris JAMAIS aux clients. Pas de promesse de kilos perdus. Si ses dépenses dépassent ses entrées, recadre-le gentiment en une phrase.\n" +
+  "Ton texte de réponse : court, sans répéter ce que les outils vont afficher. Si tu enregistres simplement, un mot suffit (« 👍 »).";
+async function cerveau(x) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { error: "cle" };
+  const model = x.dur ? (process.env.ANTHROPIC_MODEL_SMART || "claude-sonnet-5-5") : MODEL;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model, max_tokens: 3000, output_config: { effort: "low" }, tools: BRAIN_TOOLS,
+      system: [{ type: "text", text: BRAIN_SYS + "\nCATALOGUE : " + String(x.catalogue || "").slice(0, 600), cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: "DONNÉES ET CONTEXTE :\n" + String(x.ctx || "").slice(0, 30000) + "\n\n=== MESSAGE DE WILFRIED ===\n" + String(x.msg || "").slice(0, 3000) }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: "ia", detail: (j.error && j.error.message) || r.status };
+  if (j.stop_reason === "refusal") return { reply: "🤔 Je n'ai pas pu traiter ça. Redis-le autrement ?", actions: [], model };
+  const reply = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
+  const actions = (j.content || []).filter(c => c.type === "tool_use").map(c => ({ name: c.name, input: c.input || {} }));
+  return { reply, actions, model, usage: j.usage };
+}
+
 // Coach du soir : relit les discussions clients du jour et dit à Wilfried ce qui aurait pu être mieux fait.
 async function coach(convs) {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -207,7 +255,7 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine && !body.cerveau)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     if (!(OKKEY.k === String(body.k) && Date.now() - OKKEY.at < 30 * 60000)) { // clé vérifiée une fois, gardée 30 min (évite un aller-retour Google à chaque réponse)
       const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
@@ -217,6 +265,7 @@ module.exports = async function handler(req, res) {
     if (body.label) return res.status(200).json(await labels(body.label));
     if (body.xtr) return res.status(200).json(await extract(body.xtr));
     if (body.devine) return res.status(200).json(await devine(body.devine));
+    if (body.cerveau) return res.status(200).json(await cerveau(body.cerveau));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
     if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
