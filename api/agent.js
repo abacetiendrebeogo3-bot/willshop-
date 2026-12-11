@@ -179,6 +179,7 @@ async function labels(L) {
   return { ok: true, done, missing };
 }
 
+const OWNER = { n: "", at: 0 }, OKKEY = { k: "", at: 0 };
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
@@ -186,8 +187,10 @@ module.exports = async function handler(req, res) {
   const convs = String(body.coach || "").trim().slice(0, 40000);
   if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr)) return res.status(400).json({ error: "Requête incomplète" });
   try {
-    const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
-    if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
+    if (!(OKKEY.k === String(body.k) && Date.now() - OKKEY.at < 30 * 60000)) { // clé vérifiée une fois, gardée 30 min (évite un aller-retour Google à chaque réponse)
+      const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
+      if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
+      OKKEY.k = String(body.k); OKKEY.at = Date.now(); }
     if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
     if (body.label) return res.status(200).json(await labels(body.label));
     if (body.xtr) return res.status(200).json(await extract(body.xtr));
@@ -200,9 +203,11 @@ module.exports = async function handler(req, res) {
     const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
     if (!url || !key) return res.status(503).json({ error: "Evolution non configuré" });
     const h = { "Content-Type": "application/json", apikey: key };
-    const f = await fetch(`${url}/instance/fetchInstances?instanceName=${instance}`, { headers: h }).then(r => r.json());
-    const inst = Array.isArray(f) ? f[0] : f;
-    const owner = String((inst && (inst.ownerJid || inst.owner || (inst.instance && inst.instance.owner))) || "").split("@")[0].split(":")[0].replace(/\D/g, "");
+    let owner = OWNER.n && Date.now() - OWNER.at < 30 * 60000 ? OWNER.n : ""; // numéro branché gardé 30 min (une requête de moins à chaque réponse)
+    if (!owner) { const f = await fetch(`${url}/instance/fetchInstances?instanceName=${instance}`, { headers: h }).then(r => r.json());
+      const inst = Array.isArray(f) ? f[0] : f;
+      owner = String((inst && (inst.ownerJid || inst.owner || (inst.instance && inst.instance.owner))) || "").split("@")[0].split(":")[0].replace(/\D/g, "");
+      if (owner.length >= 8) { OWNER.n = owner; OWNER.at = Date.now(); } }
     if (owner.length < 8) return res.status(409).json({ error: "Numéro branché inconnu" });
     const s = await fetch(`${url}/message/sendText/${instance}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
     return res.status(s.ok ? 200 : 502).json({ ok: s.ok });
