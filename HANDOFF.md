@@ -288,3 +288,11 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Images de chute : `media/kit-barbe/shampoing.jpg`, `huile.jpg`, `baume.jpg` (découpées dans la photo du kit).
 - Prix : Ouaga 6 500 F livraison offerte (2 kits 12 000 F), paiement à la livraison. Autres villes : + 1 000 F d'expédition (7 500 F / 13 000 F), Mobile Money avant l'envoi.
 - Produit envoyé au Sheet : « Kit Barbe » (qte 1 ou 2).
+
+## 11/12/2026 — Cédric plus fiable (app v80, Apps Script v50)
+- `#listes` : Cédric dit quelles listes WhatsApp Business il voit (Evolution ne remonte que les anciennes étiquettes ; il perd les lettres accentuées, la comparaison se fait sans elles).
+- Matin : les questions « c'est une commande ? » (veille) passent APRÈS le point argent (ph 3). Avant 14 h, tant que le point argent n'est pas fait, la veille ne pose rien (agentAvantMatin_ lance le bonjour si besoin).
+- Veille et tour ne coupent plus une réponse attendue (AGENT_WAIT < 30 min, agentWaitOn_).
+- Message fourre-tout (vocal ou texte : caisse + dépenses + pub + stock) : agentXtrOk_ → api/agent.js mode `xtr` (Haiku, outil « noter ») → récap « J'ai compris… C'est juste ? » → Oui = agentXtrApply_ (pub, lignes Finances, stock compté, caisse en dernier). Un tel message n'est plus pris pour un « oui/non ».
+- « c'est déjà créé » = option « Déjà notée ».
+- `#prix` : liste des prix ; `#prix kit barbe 6500` change le prix de vente (onglet Stock). L'IA peut l'utiliser.
