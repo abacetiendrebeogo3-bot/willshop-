@@ -93,6 +93,28 @@ async function extract(x) {
   return { data: t ? t.input : null };
 }
 
+// Commande confirmée par Wilfried : l'IA lit la discussion du client et trouve produit, prix, quartier, jour (vides si pas dit).
+const DEV_TOOL = { name: "commande", description: "Ce que le client veut, d'après la discussion.",
+  input_schema: { type: "object", properties: {
+    produit: { type: "string", description: "Nom EXACT d'un produit du catalogue, ou vide si on ne sait pas" },
+    quantite: { type: "number", description: "1 si pas dit" },
+    prix: { type: "number", description: "Prix total convenu en F (0 si pas dit ; si le produit est connu et le prix pas discuté, mets le prix du catalogue)" },
+    quartier: { type: "string", description: "Quartier ou ville de livraison, vide si pas dit" },
+    jour: { type: "string", description: "Quand livrer (aujourd'hui, demain, jeudi…), vide si pas dit" } }, required: ["produit", "prix", "quartier"] } };
+async function devine(x) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { error: "cle" };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 400, output_config: { effort: "low" }, tool_choice: { type: "tool", name: "commande" }, tools: [DEV_TOOL],
+      system: "Boutique WillShop à Ouagadougou (paiement à la livraison). Lis la discussion WhatsApp entre le client et la boutique et dis ce que le client commande. N'invente rien : laisse vide ce qui n'est pas dit. La pub d'origine (si donnée) indique le produit. Catalogue : " + String(x.catalogue || "").slice(0, 600),
+      messages: [{ role: "user", content: String(x.conv || "").slice(-4000) }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: "ia" };
+  const t = (j.content || []).find(c => c.type === "tool_use");
+  return { data: t ? t.input : null };
+}
+
 // Coach du soir : relit les discussions clients du jour et dit à Wilfried ce qui aurait pu être mieux fait.
 async function coach(convs) {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -185,7 +207,7 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     if (!(OKKEY.k === String(body.k) && Date.now() - OKKEY.at < 30 * 60000)) { // clé vérifiée une fois, gardée 30 min (évite un aller-retour Google à chaque réponse)
       const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
@@ -194,6 +216,7 @@ module.exports = async function handler(req, res) {
     if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
     if (body.label) return res.status(200).json(await labels(body.label));
     if (body.xtr) return res.status(200).json(await extract(body.xtr));
+    if (body.devine) return res.status(200).json(await devine(body.devine));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
     if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }

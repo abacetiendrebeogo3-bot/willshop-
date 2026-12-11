@@ -325,6 +325,33 @@ function agentCiteQ_(cite) {
   found.at = Date.now(); if (pq && !/^(veil|cite)/.test(pq.key)) found.prev = pq;
   PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(found));
 }
+// « Oui, c'est une commande » : Cédric lit la discussion du client (et la pub d'origine) et propose produit · prix · quartier · jour.
+// Tout est trouvé → « C'est juste ? » ; sinon il demande UNE chose qui manque. Renvoie true s'il a pris la main.
+function agentDevine_(wx) {
+  var tel = last8_(wx.t), sh = msgSheet_(), n = sh.getLastRow(); if (!tel || n < 2) return false;
+  var from = Math.max(2, n - 4000), rows = sh.getRange(from, 1, n - from + 1, 8).getDisplayValues().filter(function (r) { return last8_(r[1]) === tel; }).slice(-30);
+  if (!rows.length) return false;
+  var pub = rows.map(function (r) { return r[7]; }).filter(String).slice(-1)[0] || "";
+  var conv = (pub ? "Pub d'origine : " + pub + "\n" : "") + rows.map(function (r) { return (r[3] === "IN" ? "Client : " : "Boutique : ") + r[4]; }).join("\n");
+  var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), devine: { conv: conv, catalogue: cat } }) });
+  var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  var x = j.data; if (!x) return false;
+  var p = x.produit ? agentProd_(x.produit) : null, qte = Math.max(1, Math.round(Number(x.quantite) || 1));
+  var prix = Math.round(Number(x.prix) || 0); if (!prix && p && p.vente) prix = p.vente * qte;
+  var quart = String(x.quartier || "").trim(), jour = String(x.jour || "").trim(), who = wx.who || telTxt_(tel);
+  var pre = [p ? (qte > 1 ? qte + " " : "") + p.produit : "", prix ? String(prix) : "", quart, jour].filter(String).join(" ");
+  var vu = [p ? (qte > 1 ? qte + " " : "") + p.produit : "", prix ? fmtF_(prix) : "", quart ? "📍 " + quart : "", jour ? "🗓 " + jour : ""].filter(String).join(" · ");
+  var pr = PropertiesService.getScriptProperties();
+  if (p && quart) {
+    var q = { key: "dev" + tel, t: "🛒 *" + who + "* : " + vu + "\nC'est juste ?", o: [{ l: "Oui, enregistre", a: { cmdx: { x: wx, txt: pre } } }, { l: "Non, je corrige", a: { wait: "cmd", x: wx, say: "👍 Dis-moi ce qui change." } }], at: Date.now() };
+    pr.setProperty("AGENT_Q", JSON.stringify(q)); agentReply_(agentQTxt_(q)); return true;
+  }
+  var wx2 = JSON.parse(JSON.stringify(wx)); wx2.pre = pre;
+  pr.setProperty("AGENT_WAIT", JSON.stringify({ w: "cmd", at: Date.now(), x: wx2 }));
+  agentReply_((vu ? "🛒 *" + who + "* : " + vu + "\n" : "") + (!p ? "❓ Quel produit veut *" + who + "* ?" : "📍 Quel quartier pour *" + who + "* ?"));
+  return true;
+}
 // Deux messages envoyés vite (« lui il a commandé… » puis « green mask il a payé… ») : on les traite L'UN APRÈS L'AUTRE, sinon le 2e ne voit pas ce que le 1er a fait.
 function agentUnParUn_(fn) {
   var c = CacheService.getScriptCache(), t0 = Date.now();
@@ -346,6 +373,10 @@ function agentMsg_(d, gjid, owner) {
     low = noAcc_(txt);
   }
   AGENT_CITE_ = self ? agentCite_(d) : "";
+  if (self && txt && !/^🤖/.test(txt)) { var wpre = null; try { wpre = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {} // il donne ce qui manquait (« Koulba ») : on le colle à ce que Cédric a déjà trouvé
+    if (wpre && wpre.w === "cmd" && wpre.x && wpre.x.pre && Date.now() - wpre.at < 30 * 60000 && txt.length < 80 && !/\?/.test(txt) && !AGENT_KW_.test(low)) {
+      txt = wpre.x.pre + " " + txt; var pp0 = agentProd_(txt); if (!/\d{3}/.test(txt) && pp0 && pp0.vente) txt += " " + pp0.vente; low = noAcc_(txt);
+      wpre.x.pre = ""; PropertiesService.getScriptProperties().setProperty("AGENT_WAIT", JSON.stringify(wpre)); } }
   if (self && AGENT_CITE_ && /^🤖/.test(txt) === false) { try { agentCiteQ_(AGENT_CITE_); } catch (e) {} }
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
@@ -1498,7 +1529,9 @@ function agentAnswer_(txt) {
     extra = ""; }
   if (o.a && o.a.back) { var bq = o.a.back; bq.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(bq)); agentReply_(bq.t + "\n\n" + bq.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + x.l; }).join("\n")); return true; }
   if (o.a && o.a.pause) { agentPause_(); agentReply_("⏸️ OK, pause. Va gérer tes livraisons tranquille 🛵\nQuand tu reviens, écris *on reprend* : on continue au même endroit."); return true; }
+  if (o.a && o.a.cmdx) { var pc = PropertiesService.getScriptProperties(); pc.deleteProperty("AGENT_Q"); pc.setProperty("AGENT_WAIT", JSON.stringify({ w: "cmd", at: Date.now(), x: o.a.cmdx.x })); agentRedo_(o.a.cmdx.txt + (extra ? " " + extra : ""), false); return true; } // « Oui, enregistre » : la commande devinée est créée
   if (o.a && o.a.wait) { var pw = PropertiesService.getScriptProperties(); pw.deleteProperty("AGENT_Q"); var wx = o.a.x || null;
+    if (o.a.wait === "cmd" && wx && !wx.pre && !extra && !/^dev/.test(q.key)) { var dv = false; try { dv = agentDevine_(wx); } catch (e) {} if (dv) return true; } // Cédric cherche lui-même produit, prix, quartier
     if (extra && wx && o.a.wait === "cmd" && !agentProd_(extra)) { wx.extra = extra; extra = ""; } // « 1, déjà livrée » : on garde l'info pour quand il donnera le produit
     if (typeof o.a.wait === "string") pw.setProperty("AGENT_WAIT", JSON.stringify({ w: o.a.wait, at: Date.now(), x: wx }));
     if (extra) { agentRedo_(extra, false); return true; } // « 1 Green Mask 3500 Saaba demain » : on traite la suite tout de suite
