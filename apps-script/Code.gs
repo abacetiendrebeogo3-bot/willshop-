@@ -373,7 +373,7 @@ function agentMsg_(d, gjid, owner) {
     }
     if (wt && (wt.w === "caisse" || wt.w === "clo") && Date.now() - wt.at < 2 * 3600000 && !/[a-z]{4,}/i.test(noAcc_(txt).replace(/fcfa|francs?|caisse/g, ""))) { // texte avec des produits : agentMaj_ s'en charge
       var mm = txt.match(/(\d{1,3}(?:[ .]\d{3})+|\d{2,9})/);
-      if (mm) { var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {} var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+      if (mm) { var cn0 = null; try { var fo0 = agentFocusOn_(); if (!(fo0 && fo0.s === "depart")) cn0 = agentCaisseNow_(); } catch (e) {} /* nouveau départ : pas d'écart, c'est la nouvelle base */ var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
         pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
         pw0.deleteProperty("AGENT_WAIT");
         var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "*.") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
@@ -440,7 +440,7 @@ function agentMsg_(d, gjid, owner) {
     if (/^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low)) { agentReprise_("💪 On reprend là où on s'était arrêtés."); return; }
     agentBonjour_(); return;
   }
-  var sujet0 = self && !m ? agentDemande_(txt) : "";
+  var sujet0 = self && !m ? (/nouveau depart|nouveau debut|(on )?repar(t|tir|tons) (de|a) zero|remise a zero|on recommence (tout|a zero)/.test(low) ? "depart" : agentDemande_(txt)) : "";
   if (sujet0) { // « on fait X » : la demande du boss passe AVANT le parcours ; Cédric fait X jusqu'au bout, puis reprend
     var dfo = String(d.key.id || ""), cfo = CacheService.getScriptCache();
     if (dfo && cfo.get("ag_" + dfo)) return;
@@ -987,6 +987,7 @@ function agentMatinList_() {
     var x = c.x; if (inIts[c.t] || rdvT[c.t] || openTel[c.t] || !x.insAt.length) return;
     var d1 = new Date(String(x.insAt[0]).slice(0, 10) + "T00:00:00Z").getTime(), age = Math.round((today0 - d1) / J);
     if (age < 1 || age > 28) return;
+    var dep0 = Number(PropertiesService.getScriptProperties().getProperty("AGENT_DEPART") || 0); if (dep0 && d1 < dep0 - 7 * J) return; // nouveau départ : les prospects d'avant (plus de 7 jours) sont archivés, plus relancés
     var step = SEQ.filter(function (s) { return s <= age; }).pop(), due = d1 + step * J;
     if (x.lastOut && new Date(String(x.lastOut).slice(0, 10) + "T00:00:00Z").getTime() >= due) return; // déjà relancé à cette étape
     jits.push({ t: c.t, who: c.who, k: "j", p: c.p, cv: x.cv.slice(-15), step: step, hot: c.hot, quoi: "Relance J" + step + " (1er message le " + String(x.insAt[0]).slice(8, 10) + "/" + String(x.insAt[0]).slice(5, 7) + "), pas encore acheté",
@@ -1252,7 +1253,8 @@ function agentFocusOn_() { try { var f = JSON.parse(PropertiesService.getScriptP
 var AGENT_SUJETS_ = { argent: { ph: 1, re: /financ|argent|caisse|compta|\bcomptes?\b|depense|\bstock/, go: "💰 OK, on met de l'ordre dans l'argent.", fin: "✅ *L'argent est en ordre !*" },
   relances: { ph: 2, re: /relanc|prospect/, go: "💬 OK, on fait les relances.", fin: "✅ *Relances finies !*" },
   commandes: { ph: 3, re: /commande|livraison|livr|expedi|colis/, go: "🛵 OK, on s'occupe des commandes et livraisons.", fin: "✅ *Commandes et livraisons en ordre !*" },
-  rdv: { ph: 4, re: /rendez|\brdv\b/, go: "📅 OK, on regarde les rendez-vous.", fin: "✅ *Rendez-vous vus !*" } };
+  rdv: { ph: 4, re: /rendez|\brdv\b/, go: "📅 OK, on regarde les rendez-vous.", fin: "✅ *Rendez-vous vus !*" },
+  depart: { ph: [1, 3], re: /^$/, go: "🆕 *Nouveau départ !* On fait le tour : l'argent, le stock, puis chaque commande ouverte. Ensuite on part de là.", fin: "🆕 *C'est notre base de départ.* Tout ce qui est avant ne compte plus dans mes calculs (l'historique reste gardé)." } };
 // « on fait les relances », « occupons-nous des livraisons », « d'abord les finances » → le sujet demandé (sinon "")
 function agentDemande_(txt) {
   var low = noAcc_(txt);
@@ -1264,11 +1266,14 @@ function agentFocus_(sujet, intro, court) {
   var pr = PropertiesService.getScriptProperties(), o = {}, S = AGENT_SUJETS_[sujet] || AGENT_SUJETS_.argent;
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
   if (o.d !== agentToday_()) o = { d: agentToday_(), k: [] };
-  if (S.ph === 1) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); // on refait tout le point argent
-    if (court) o.k.push("mcai", "mpub"); // point de la journée : pas besoin de reparler d'hier
+  var phs = [].concat(S.ph);
+  if (phs.indexOf(1) >= 0) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); // on refait tout le point argent
+    if (court || sujet === "depart") o.k.push("mcai", "mpub"); // pas besoin de reparler d'hier
+    if (sujet === "depart") o.k.push("mdep", "mstk"); // nouveau départ : on compte ce qu'il y a, sans revenir sur les dépenses passées
     pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
-  if (o.k) { o.k = o.k.filter(function (k) { return k !== "mgo" + S.ph; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
-  if (!agentMatinList_().some(function (x) { return x.ph === S.ph && !x.gate; })) { agentReply_("👌 Rien en attente pour " + (sujet === "argent" ? "l'argent" : sujet === "rdv" ? "les rendez-vous" : "les " + sujet) + " en ce moment."); return; }
+  o.k = o.k.filter(function (k) { return phs.map(function (p) { return "mgo" + p; }).indexOf(k) < 0; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o));
+  if (!agentMatinList_().some(function (x) { return phs.indexOf(x.ph) >= 0 && !x.gate; })) { agentReply_("👌 Rien en attente pour " + (sujet === "argent" ? "l'argent" : sujet === "rdv" ? "les rendez-vous" : "les " + sujet) + " en ce moment."); return; }
+  if (sujet === "depart") pr.setProperty("AGENT_DEPART", String(Date.now())); // la nouvelle base : les calculs partent d'ici (rien n'est effacé)
   pr.setProperty("AGENT_FOCUS", JSON.stringify({ s: sujet, ph: S.ph, at: Date.now() }));
   pr.deleteProperty("AGENT_Q"); pr.deleteProperty("AGENT_WAIT");
   agentAsk_(null, intro || S.go + " Rien d'autre tant que ce n'est pas fini.");
@@ -1329,7 +1334,7 @@ function agentSkip_(key) {
 // Pose la prochaine question (ou rien). again = clé de la question déjà posée, qu'on peut reposer.
 function agentAsk_(again, prefix) {
   var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = null, foc = agentFocusOn_(); try { q = agentDejaQ_(); } catch (e) {}
-  if (!q && foc) { var fph = foc.ph || 1; q = agentMatinList_().filter(function (x) { return x.ph === fph && !x.gate; })[0] || null;
+  if (!q && foc) { var fph = [].concat(foc.ph || 1); q = agentMatinList_().filter(function (x) { return fph.indexOf(x.ph) >= 0 && !x.gate; })[0] || null;
     if (!q) { pr.deleteProperty("AGENT_FOCUS"); pr.deleteProperty("AGENT_Q"); agentReply_((prefix ? prefix + "\n\n" : "") + (AGENT_SUJETS_[foc.s] || AGENT_SUJETS_.argent).fin + (matin ? "\n↩️ On reprend la routine." : "\nÉcris *point* quand tu veux qu'on continue.")); if (!matin) return; prefix = ""; } }
   if (!q) q = matin ? agentMatinQ_() : agentNextQ_();
   if (!q && matin) {
