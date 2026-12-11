@@ -296,3 +296,10 @@ rep('''bot(["Résultat en 3 semaines 👇", { card: h }], function () {''',
 var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");''')
 open(dst, "w", encoding="utf-8").write(s)
 print("étape 6 :", len(s), "caractères")
+
+# ===== Étape 7 (11/12) : suivi des étapes juste (« Offre vue » seulement au récap) =====
+s = open(dst, encoding="utf-8").read()
+rep('setTimeout(function () { track("Offre vue"); prog(40); zone(); }, 2300);',
+    'setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(40); zone(); }, 2300);')
+open(dst, "w", encoding="utf-8").write(s)
+print("étape 7 :", len(s), "caractères")
