@@ -126,6 +126,18 @@ async function labels(L) {
   const all = await fetch(`${url}/label/findLabels/${instance}`, { headers: { apikey: ekey } }).then(r => r.json()).catch(() => []);
   const list = Array.isArray(all) ? all : (all && Array.isArray(all.labels) ? all.labels : []);
   if (L.list) return { labels: list.map(x => x.name) };
+  if (L.test) { // essai : pose une liste sur la discussion « Message à moi-même » du numéro branché (aucun client touché)
+    const f = await fetch(`${url}/instance/fetchInstances?instanceName=${instance}`, { headers: { apikey: ekey } }).then(r => r.json()).catch(() => null);
+    const inst = Array.isArray(f) ? f[0] : f;
+    const own = String((inst && (inst.ownerJid || inst.owner || (inst.instance && inst.instance.owner))) || "").split("@")[0].split(":")[0].replace(/\D/g, "");
+    const lb = list.find(x => norm(x.name) === norm(L.test));
+    if (!lb) return { labels: list.map(x => x.name), test: "absente" };
+    if (own.length < 8) return { labels: list.map(x => x.name), test: "numéro inconnu" };
+    const r = await fetch(`${url}/label/handleLabel/${instance}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ekey },
+      body: JSON.stringify({ number: own, labelId: String(lb.id), action: "add" }) });
+    const t = await r.text().catch(() => "");
+    return { labels: list.map(x => x.name), test: r.ok ? "ok" : "erreur " + r.status, detail: t.slice(0, 200) };
+  }
   let tel = String(L.tel || "").replace(/\D/g, ""); if (tel.length === 8) tel = "226" + tel;
   if (tel.length < 10) return { ok: false, error: "numéro" };
   const missing = [], done = [];

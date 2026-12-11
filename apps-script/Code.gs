@@ -280,7 +280,7 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde)\b/;
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde|listes?)\b/;
 // Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
 function agentRun_(kw, txt) {
   var body = String(txt).replace(/^#\s*\S+\s*/, "");
@@ -289,6 +289,7 @@ function agentRun_(kw, txt) {
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
   if (kw === "argent") { var ag = agentArgent_(body); return { res: ag, info: ag }; }
   if (kw === "frais") { var fs0 = agentFraisSet_(body); return { res: fs0, info: fs0 }; }
+  if (/^liste/.test(kw)) { var li = agentListes_(); return { res: "✅ Listes vérifiées", info: li }; }
   if (kw === "sauvegarde") { var u0 = agentSauvegarde_(); return { res: "✅ Sauvegarde faite", info: "💾 Sauvegarde faite : " + u0 }; }
   if (/^relance/.test(kw)) return { res: "✅ Relances envoyées", info: agentRelance_() };
   if (kw === "modif" || /^annul/.test(kw)) { var mo = agentModif_(/^annul/.test(kw) ? body + " annulée" : body); return { res: mo.res, info: mo.msg, row: mo.row }; }
@@ -559,6 +560,19 @@ function waLabel_(tel, add, del) {
         agentReply_("🏷️ Crée " + (neuf.length > 1 ? "ces étiquettes" : "l'étiquette") + " dans WhatsApp Business : " + neuf.map(function (n) { return "*" + n + "*"; }).join(", ") + "\nJe les mettrai tout seul ensuite."); }
     }
   } catch (e) {}
+}
+// « #listes » : Cédric vérifie qu'il voit les listes WhatsApp Business et en pose une (« Client ») sur ta discussion avec toi-même, pour essai.
+function agentListes_() {
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), label: { test: "Client" } }) });
+  var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  var vues = j.labels || [], voulues = ["À relancer", "Demain", "RDV", "Commande", "Livré", "Client"];
+  var manque = voulues.filter(function (n) { return !vues.some(function (v) { return noAcc_(v) === noAcc_(n); }); });
+  var m = "🏷️ Je vois " + vues.length + " liste" + (vues.length > 1 ? "s" : "") + (vues.length ? " : " + vues.join(", ") : "") + ".";
+  m += manque.length ? "\n❌ Il me manque : " + manque.join(", ") + "." : "\n✅ Les 6 sont là.";
+  if (j.test === "ok") m += "\n🧪 J'ai mis *Client* sur ta discussion avec toi-même. Tu la vois dans la liste Client ?";
+  else if (j.test) m += "\n⚠️ Essai raté (" + j.test + ").";
+  return m;
 }
 function waLabelProd_(produit) { var p = noAcc_(produit); for (var k in LBL_PROD_) if (p.indexOf(k) >= 0) return LBL_PROD_[k]; return ""; }
 // Relancé 1 → Relancé 2 → Relancé 3 (on retient combien de relances chaque numéro a reçues)
