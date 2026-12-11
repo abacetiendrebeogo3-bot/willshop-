@@ -567,7 +567,7 @@ function agentListes_() {
     payload: JSON.stringify({ k: waKey_(), label: { test: "Client" } }) });
   var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
   var vues = j.labels || [], voulues = ["À relancer", "Demain", "RDV", "Commande", "Livré", "Client"];
-  var manque = voulues.filter(function (n) { return !vues.some(function (v) { return noAcc_(v) === noAcc_(n); }); });
+  var manque = voulues.filter(function (n) { var k = function (t) { return String(t || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }; return !vues.some(function (v) { return k(v) === k(n); }); });
   var m = "🏷️ Je vois " + vues.length + " liste" + (vues.length > 1 ? "s" : "") + (vues.length ? " : " + vues.join(", ") : "") + ".";
   m += manque.length ? "\n❌ Il me manque : " + manque.join(", ") + "." : "\n✅ Les 6 sont là.";
   if (j.test === "ok") m += "\n🧪 J'ai mis *Client* sur ta discussion avec toi-même. Tu la vois dans la liste Client ?";

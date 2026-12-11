@@ -122,7 +122,8 @@ async function labels(L) {
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
   const ekey = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
   const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
-  const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  // Evolution perd les lettres accentuées (« À suivre » → « suivre », « Livré » → « Livr ») : on compare sans elles.
+  const norm = t => String(t || "").toLowerCase().normalize("NFC").replace(/[^a-z0-9]/g, "");
   const all = await fetch(`${url}/label/findLabels/${instance}`, { headers: { apikey: ekey } }).then(r => r.json()).catch(() => []);
   const list = Array.isArray(all) ? all : (all && Array.isArray(all.labels) ? all.labels : []);
   if (L.list) return { labels: list.map(x => x.name) };
