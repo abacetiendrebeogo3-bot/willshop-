@@ -328,6 +328,14 @@ function agentCiteQ_(cite) {
 }
 // « Oui, c'est une commande » : Cédric lit la discussion du client (et la pub d'origine) et propose produit · prix · quartier · jour.
 // Tout est trouvé → « C'est juste ? » ; sinon il demande UNE chose qui manque. Renvoie true s'il a pris la main.
+// La discussion WhatsApp d'un client (30 derniers messages), pour que le cerveau la lise lui-même.
+function agentConvTel_(tel0) {
+  var tel = last8_(tel0), sh = msgSheet_(), n = sh.getLastRow(); if (!tel || n < 2) return "";
+  var from = Math.max(2, n - 4000), rows = sh.getRange(from, 1, n - from + 1, 8).getDisplayValues().filter(function (r) { return last8_(r[1]) === tel; }).slice(-30);
+  if (!rows.length) return "";
+  var pub = rows.map(function (r) { return r[7]; }).filter(String).slice(-1)[0] || "";
+  return (pub ? "Pub d'origine : " + pub + "\n" : "") + rows.map(function (r) { return String(r[0]).slice(5, 16) + " " + (r[3] === "IN" ? "Client : " : "Boutique : ") + String(r[4]).slice(0, 300); }).join("\n");
+}
 function agentDevineData_(tel0) {
   var tel = last8_(tel0), sh = msgSheet_(), n = sh.getLastRow(); if (!tel || n < 2) return null;
   var from = Math.max(2, n - 4000), rows = sh.getRange(from, 1, n - from + 1, 8).getDisplayValues().filter(function (r) { return last8_(r[1]) === tel; }).slice(-30);
@@ -450,6 +458,8 @@ function agentCerveau_(txt, vocal) {
   var dur = (vocal && txt.length > 160) || nMont >= 3 || txt.length > 350 || /ecart|bilan|mise au point|nouveau depart/.test(noAcc_(txt));
   var msg = (AGENT_CITE_ ? "[Il répond en citant ton message : « " + AGENT_CITE_.slice(0, 400).replace(/\n/g, " ") + " »]\n" : "") + (vocal ? "[Vocal transcrit] " : "") + txt;
   var ctx = agentReglesTxt_() + agentCtx_() + (pq ? "\n\nQUESTION EN ATTENTE (posée par toi) : " + pq.t.replace(/\n/g, " ") + (pq.cli ? " [client : " + pq.cli.who + ", tél " + last8_(pq.cli.t) + "]" : "") : "\n\nAucune question en attente.");
+  var telQ = pq ? (pq.cli && pq.cli.t) || (pq.row ? ((agentRows_().filter(function (x) { return String(x.row) === String(pq.row); })[0] || [])[6]) : "") : "";
+  if (telQ) { var cvq = ""; try { cvq = agentConvTel_(telQ); } catch (e) {} ctx += "\n\nDISCUSSION WHATSAPP AVEC LE CLIENT DE LA QUESTION EN ATTENTE (" + (pq.cli && pq.cli.who || "") + ", tél " + last8_(telQ) + ") :\n" + (cvq || "aucun message trouvé"); }
   var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
   var t1 = Date.now();
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), cerveau: { msg: msg, ctx: ctx, catalogue: cat, dur: dur } }) });
