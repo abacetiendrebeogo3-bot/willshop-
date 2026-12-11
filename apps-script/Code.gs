@@ -352,6 +352,21 @@ function agentDevine_(wx) {
   agentReply_((vu ? "🛒 *" + who + "* : " + vu + "\n" : "") + (!p ? "❓ Quel produit veut *" + who + "* ?" : "📍 Quel quartier pour *" + who + "* ?"));
   return true;
 }
+// Une question en attente est-elle PÉRIMÉE ? (déjà réglée dans le Sheet : produit et prix notés, commande livrée, annulée, validée…) → on ne la repose jamais.
+function agentQPerime_(q) {
+  if (!q) return true;
+  try {
+    var row = q.fix || q.row; if (!row || /^(deja|xtr|ec|dev)/.test(q.key)) return false;
+    var r = agentRows_().filter(function (x) { return String(x.row) === String(row); })[0];
+    if (!r) return true;
+    if (/^(annul|echec|échec)/i.test(r[8])) return true;
+    if (/^(mpp|mver)/.test(q.key) && !agentNoProd_(r[1]) && prix_(r)) return true;
+    if (/^(liv|mliv|mrdl|call|mcmd|mia)/.test(q.key) && /^livr/i.test(r[8])) return true;
+    if (/^mia/.test(q.key) && !iaWait_(r)) return true;
+    if (/^veil/.test(q.key) && q.cli) return false;
+  } catch (e) {}
+  return false;
+}
 // Deux messages envoyés vite (« lui il a commandé… » puis « green mask il a payé… ») : on les traite L'UN APRÈS L'AUTRE, sinon le 2e ne voit pas ce que le 1er a fait.
 function agentUnParUn_(fn) {
   var c = CacheService.getScriptCache(), t0 = Date.now();
@@ -583,8 +598,11 @@ function agentMsg_(d, gjid, owner) {
       if (agentMatinOn_() || agentFocusOn_()) { agentAsk_(null, info || res); return; } pq1 = null; } }
   if (self && ligne && !agentPending_() && agentDejaQ_()) { agentAsk_(null, info || res); return; } // paiement noté après le compte de caisse : Cédric demande tout de suite s'il l'ajoute // : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
   if (self) agentReply_(info || res);
-  if (pq1) { if (/^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
-    if (low.length >= 25 || /\d/.test(low)) { pq1.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pq1)); // la question en cours revient tout de suite, sans « On reprend ? »
+  if (pq1 && /^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
+  if (pq1 && agentQPerime_(pq1)) { agentSkip_(pq1.key); PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); pq1 = null; } // déjà réglée : on passe à la suite, sans la reposer
+  if (pq1 && pq1.rv && Date.now() - pq1.rv < 4 * 60000) pq1 = null; // déjà ramenée il y a moins de 4 min : pas de « On revient à ça » en double
+  if (pq1) {
+    if (low.length >= 25 || /\d/.test(low)) { pq1.at = Date.now(); pq1.rv = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pq1)); // la question en cours revient tout de suite, sans « On reprend ? »
       agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq1)); } } // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 // Vocal d'une discussion client → « [Vocal] texte » ; « [Vocal pas clair] … » si la transcription n'est pas sûre (mooré, bruit) : Cédric demande alors à Wilfried.
