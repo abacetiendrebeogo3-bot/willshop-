@@ -445,15 +445,17 @@ function agentCbTout_(acts) {
 }
 // Le cerveau : contexte complet → IA (Haiku, ou Sonnet si c'est dur) → réponse + actions
 function agentCerveau_(txt, vocal) {
-  var pr = PropertiesService.getScriptProperties(), pq = agentPending_();
+  var t0 = Date.now(), pr = PropertiesService.getScriptProperties(), pq = agentPending_();
   var nMont = (noAcc_(txt).replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1").match(/\d{3,7}/g) || []).length;
   var dur = (vocal && txt.length > 160) || nMont >= 3 || txt.length > 350 || /ecart|bilan|mise au point|nouveau depart/.test(noAcc_(txt));
   var msg = (AGENT_CITE_ ? "[Il répond en citant ton message : « " + AGENT_CITE_.slice(0, 400).replace(/\n/g, " ") + " »]\n" : "") + (vocal ? "[Vocal transcrit] " : "") + txt;
   var ctx = agentReglesTxt_() + agentCtx_() + (pq ? "\n\nQUESTION EN ATTENTE (posée par toi) : " + pq.t.replace(/\n/g, " ") + (pq.cli ? " [client : " + pq.cli.who + ", tél " + last8_(pq.cli.t) + "]" : "") : "\n\nAucune question en attente.");
   var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
+  var t1 = Date.now();
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), cerveau: { msg: msg, ctx: ctx, catalogue: cat, dur: dur } }) });
   var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
   if (r.getResponseCode() !== 200 || j.error) { agentLog_("Wilfried", txt, "🧠 erreur : " + (j.error || r.getResponseCode()) + " " + (j.detail || "")); return false; } // l'ancienne façon prend le relais
+  if (AGENT_DRY_) AGENT_DRY_.push("[⏱ contexte " + Math.round((t1 - t0) / 100) / 10 + " s · IA " + Math.round((Date.now() - t1) / 100) / 10 + " s · " + (j.model || "?") + "]");
   var acts = j.actions || [], reply = String(j.reply || "").trim(), now = [], argent = [], ferme = false, quest = null, sujet = "";
   acts.forEach(function (a) {
     if (a.name === "fermer_question") ferme = true;
@@ -476,7 +478,8 @@ function agentCerveau_(txt, vocal) {
   if (sujet) { if (dire && dire !== "👍") agentReply_(dire); agentFocus_(sujet); return true; }
   if (dire) agentReply_(dire); else agentReply_("👍");
   if (!pq && (agentMatinOn_() || agentFocusOn_() || agentDejaQ_())) { agentAsk_(null, ""); return true; }
-  if (pq && !ferme && !(pq.rv && Date.now() - pq.rv < 4 * 60000) && Date.now() - (pq.at || 0) > 60000 && !agentQPerime_(pq)) { pq.at = Date.now(); pq.rv = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(pq)); agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq)); }
+  var parleDe = pq && pq.cli && pq.cli.who && dire.toLowerCase().indexOf(String(pq.cli.who).toLowerCase()) >= 0; // il vient de parler de ce client : pas besoin de reposer la question tout de suite
+  if (pq && !ferme && !parleDe && !(pq.rv && Date.now() - pq.rv < 4 * 60000) && Date.now() - (pq.at || 0) > 60000 && !agentQPerime_(pq)) { pq.at = Date.now(); pq.rv = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(pq)); agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq)); }
   else if (pq && agentQPerime_(pq)) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); }
   return true;
 }
