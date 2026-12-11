@@ -419,11 +419,12 @@ function agentMsg_(d, gjid, owner) {
     if (/^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low)) { agentReprise_("💪 On reprend là où on s'était arrêtés."); return; }
     agentBonjour_(); return;
   }
-  if (self && !m && low.length < 160 && /(financ|argent|caisse|compta|comptes|depenses)/.test(low) && /(ordre|on (commence|fait|regarde|va|travaille)|d'?abord|commencons|faisons|point|regl|organis|mettre a jour)/.test(low) && !/\?\s*$/.test(low)) { // « on met de l'ordre dans les finances d'abord » : le mode argent démarre VRAIMENT
+  var sujet0 = self && !m ? agentDemande_(txt) : "";
+  if (sujet0) { // « on fait X » : la demande du boss passe AVANT le parcours ; Cédric fait X jusqu'au bout, puis reprend
     var dfo = String(d.key.id || ""), cfo = CacheService.getScriptCache();
     if (dfo && cfo.get("ag_" + dfo)) return;
     if (dfo) cfo.put("ag_" + dfo, "1", 21600);
-    if (agentWho_(d, owner)) { agentLog_("Wilfried", txt, "💰 Mode argent"); agentFocus_("argent"); }
+    if (agentWho_(d, owner)) { agentLog_("Wilfried", txt, "🎯 Sujet : " + sujet0); agentFocus_(sujet0); }
     return;
   }
   if (self && !m && /(je te consacre|on (travaille|bosse)|mode travail|au travail|on se met au travail|travaillons)/.test(low) && low.length < 120) { // mode travail, à toute heure
@@ -1210,13 +1211,25 @@ function agentVeille_(rows) {
 // Une réponse écrite est attendue (détails d'une commande, montant…) depuis moins de 30 min
 // Mode argent (« on met de l'ordre dans les finances ») : seulement les questions d'argent et de stock, aucune question client, jusqu'au bout.
 function agentFocusOn_() { try { var f = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_FOCUS") || "null"); return f && Date.now() - f.at < 3 * 3600000 ? f : null; } catch (e) { return null; } }
+var AGENT_SUJETS_ = { argent: { ph: 1, re: /financ|argent|caisse|compta|\bcomptes?\b|depense|\bstock/, go: "💰 OK, on met de l'ordre dans l'argent.", fin: "✅ *L'argent est en ordre !*" },
+  relances: { ph: 2, re: /relanc|prospect/, go: "💬 OK, on fait les relances.", fin: "✅ *Relances finies !*" },
+  commandes: { ph: 3, re: /commande|livraison|livr|expedi|colis/, go: "🛵 OK, on s'occupe des commandes et livraisons.", fin: "✅ *Commandes et livraisons en ordre !*" },
+  rdv: { ph: 4, re: /rendez|\brdv\b/, go: "📅 OK, on regarde les rendez-vous.", fin: "✅ *Rendez-vous vus !*" } };
+// « on fait les relances », « occupons-nous des livraisons », « d'abord les finances » → le sujet demandé (sinon "")
+function agentDemande_(txt) {
+  var low = noAcc_(txt);
+  if (low.length > 160 || /\?\s*$/.test(low) || /\d{3}/.test(low) || agentProd_(txt)) return ""; // une question, ou une commande / un montant : pas un changement de sujet
+  return /(ordre|on (commence|fait|regarde|va|travaille|passe|s'?occupe|gere)|d'?abord|commencons|faisons|passons|occupons|point|regl|organis|mettre a jour|fais|gere|lance)/.test(low) ? agentSujet_(low) : "";
+}
+function agentSujet_(low) { for (var k in AGENT_SUJETS_) if (AGENT_SUJETS_[k].re.test(low)) return k; return ""; }
 function agentFocus_(sujet) {
-  var pr = PropertiesService.getScriptProperties(), o = {};
+  var pr = PropertiesService.getScriptProperties(), o = {}, S = AGENT_SUJETS_[sujet] || AGENT_SUJETS_.argent;
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
-  if (o.k) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); } // on refait tout le point argent
-  pr.setProperty("AGENT_FOCUS", JSON.stringify({ s: sujet, at: Date.now() }));
+  if (o.k && S.ph === 1) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); } // on refait tout le point argent
+  if (o.k) { o.k = o.k.filter(function (k) { return k !== "mgo" + S.ph; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
+  pr.setProperty("AGENT_FOCUS", JSON.stringify({ s: sujet, ph: S.ph, at: Date.now() }));
   pr.deleteProperty("AGENT_Q"); pr.deleteProperty("AGENT_WAIT");
-  agentAsk_(null, "💰 OK, on met de l'ordre dans l'argent. Rien d'autre tant que ce n'est pas fini.");
+  agentAsk_(null, S.go + " Rien d'autre tant que ce n'est pas fini.");
 }
 function agentWaitOn_() { var w = null; try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {} return !!(w && Date.now() - w.at < 30 * 60000); }
 // Le matin : tant que le point argent n'est pas fait, aucune autre question (après 7 h). Lance le bonjour s'il n'est pas encore parti.
@@ -1275,8 +1288,8 @@ function agentSkip_(key) {
 // Pose la prochaine question (ou rien). again = clé de la question déjà posée, qu'on peut reposer.
 function agentAsk_(again, prefix) {
   var pr = PropertiesService.getScriptProperties(), matin = agentMatinOn_(), q = null, foc = agentFocusOn_(); try { q = agentDejaQ_(); } catch (e) {}
-  if (!q && foc) { q = agentMatinList_().filter(function (x) { return x.ph === 1; })[0] || null;
-    if (!q) { pr.deleteProperty("AGENT_FOCUS"); pr.deleteProperty("AGENT_Q"); agentReply_((prefix ? prefix + "\n\n" : "") + "✅ *L'argent est en ordre !*" + (matin ? "" : "\nÉcris *point* quand tu veux qu'on passe aux commandes.")); if (!matin) return; prefix = ""; } }
+  if (!q && foc) { var fph = foc.ph || 1; q = agentMatinList_().filter(function (x) { return x.ph === fph && !x.gate; })[0] || null;
+    if (!q) { pr.deleteProperty("AGENT_FOCUS"); pr.deleteProperty("AGENT_Q"); agentReply_((prefix ? prefix + "\n\n" : "") + (AGENT_SUJETS_[foc.s] || AGENT_SUJETS_.argent).fin + (matin ? "\n↩️ On reprend la routine." : "\nÉcris *point* quand tu veux qu'on continue.")); if (!matin) return; prefix = ""; } }
   if (!q) q = matin ? agentMatinQ_() : agentNextQ_();
   if (!q && matin) {
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: false }));
@@ -1306,6 +1319,7 @@ function agentAnswer_(txt) {
   var q = agentPending_(); if (!q) return false;
   var low = noAcc_(txt).trim(), k = (low.match(/^([1-5])(️?⃣)?[\s.,;:!)]*$/) || [])[1], extra = "";
   if (!k && /^ok+\s*(merci|mrc|thanks)\b/.test(low)) return false; // « ok merci » : politesse, pas un « oui »
+  if (agentDemande_(txt)) return false; // « on fait les relances » : un changement de sujet, pas une réponse
   if (agentXtrOk_(txt)) return false; // « Non, j'ai 15 000 en caisse, essence 1000… » : c'est une mise à jour, pas la réponse
   if (!k && low.length < 50 && /\bdeja\b/.test(low)) q.o.forEach(function (x, i) { if (!k && /d[ée]j[àa]/i.test(x.l)) k = String(i + 1); }); // « c'est déjà créé »
   if (!k && /^(oui|ok|yes|ouais|c'?est fait|fait|envoye|c fait|done|pret|on y va|vas[ -]y|go)\b/.test(low)) k = "1";
