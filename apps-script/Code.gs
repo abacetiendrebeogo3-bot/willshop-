@@ -302,6 +302,29 @@ function agentRun_(kw, txt) {
   catch (e) { if (/^(cmd|commande)$/.test(kw) && /pas reconnu|manque le prix/i.test(String(e && e.message))) { var c = agentChat_("Crée cette commande : " + body); return { res: c.res, info: c.info, row: c.row || "" }; } throw e; } // l'IA comprend les commandes mal écrites
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
 }
+// Message cité (il glisse sur un message pour y répondre) : le texte du message cité, ou "".
+var AGENT_CITE_ = "";
+function agentCite_(d) {
+  var m = d.message || {}, ci = d.contextInfo || null;
+  if (m.ephemeralMessage) m = m.ephemeralMessage.message || m;
+  Object.keys(m).forEach(function (k) { if (!ci && m[k] && m[k].contextInfo && m[k].contextInfo.quotedMessage) ci = m[k].contextInfo; });
+  var q = ci && ci.quotedMessage; if (!q) return "";
+  var w = waText_(q); return w ? String(w.t || "") : "";
+}
+// La commande en cours d'un client (par son numéro), ou null
+function agentCliRow_(tel) {
+  var t = last8_(tel); if (!t) return null;
+  return agentRows_().filter(function (r) { return last8_(r[6]) === t && !/^(livr|annul|echec|échec)/i.test(r[8]); }).slice(-1)[0] || null;
+}
+// Il répond en citant une question de Cédric sur un client (« Tu parles avec *Fils* (62 65 33 47) ») : cette question redevient la question en cours
+function agentCiteQ_(cite) {
+  var mt = String(cite).match(/\((\d{2} \d{2} \d{2} \d{2})\)/); if (!mt) return;
+  var tel = mt[1].replace(/\D/g, ""), pq = agentPending_(); if (pq && pq.cli && last8_(pq.cli.t) === tel) return;
+  var found = null; agentVeilleQs_(function (q) { if (!found && q.cli && last8_(q.cli.t) === tel) found = q; });
+  if (!found) { var nm = (String(cite).match(/\*([^*]+)\*/) || [])[1] || telTxt_(tel); found = { key: "cite" + tel, t: "👀 " + nm + " (" + telTxt_(tel) + ")", cli: { t: tel, who: nm }, o: [{ l: "Oui", a: { say: "👍" } }, { l: "Non", a: { say: "👌" } }] }; }
+  found.at = Date.now(); if (pq && !/^(veil|cite)/.test(pq.key)) found.prev = pq;
+  PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(found));
+}
 // Deux messages envoyés vite (« lui il a commandé… » puis « green mask il a payé… ») : on les traite L'UN APRÈS L'AUTRE, sinon le 2e ne voit pas ce que le 1er a fait.
 function agentUnParUn_(fn) {
   var c = CacheService.getScriptCache(), t0 = Date.now();
@@ -322,6 +345,8 @@ function agentMsg_(d, gjid, owner) {
     d = { key: { fromMe: d.key.fromMe, id: did + "_txt" }, message: { conversation: txt } };
     low = noAcc_(txt);
   }
+  AGENT_CITE_ = self ? agentCite_(d) : "";
+  if (self && AGENT_CITE_ && /^🤖/.test(txt) === false) { try { agentCiteQ_(AGENT_CITE_); } catch (e) {} }
   if (!txt || /^🤖/.test(txt)) return; // nos propres réponses : jamais retraitées (évite une boucle)
   var m = low.match(AGENT_KW_);
   if (self && !m && AGENT_MAP_RE_.test(low) || self && !m && /en main|caisse/.test(low) && /\d{3}/.test(low) && /compris|inclus|dedans|deja (compte|dans)/.test(low)) { // « mise au point » : photo de la caisse + du stock + commandes déjà livrées
@@ -342,7 +367,7 @@ function agentMsg_(d, gjid, owner) {
   }
   if (self && !m && !AGENT_NOQ_ && agentLate_(txt, vocal, d, owner)) return; // détail ajouté juste après un « 1 » (écrit ou vocal) : « je l'ai déjà livrée, payé OM »
   var pq0 = self && !m && !AGENT_NOQ_ ? agentPending_() : null;
-  if (pq0 && (pq0.fix || pq0.row || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt) || /^\s*([1-5](\ufe0f?\u20e3)?(?=[\s.,;:!)\-])|oui\b|non\b|ouais\b|pas encore\b)/i.test(low))) { // pq0.fix : il peut écrire la correction (produit, prix)
+  if (pq0 && (pq0.fix || pq0.row || pq0.cli || /^\s*([1-5](\ufe0f?\u20e3)?|oui|non|ok|ouais|pas encore)\s*\S{0,10}$/i.test(txt) || /^\s*([1-5](\ufe0f?\u20e3)?(?=[\s.,;:!)\-])|oui\b|non\b|ouais\b|pas encore\b)/i.test(low))) { // pq0.fix : il peut écrire la correction (produit, prix)
     var did0 = String(d.key.id || ""), c1 = CacheService.getScriptCache();
     if (did0 && c1.get("ag_" + did0)) return;
     var me0 = agentWho_(d, owner);
@@ -589,7 +614,7 @@ function agentChat_(txt) {
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), ask: (pq && pq.cli ? "[Il répond à ta question sur le client " + pq.cli.who + " (tél " + last8_(pq.cli.t) + ") : « lui », « elle », « il a payé »… = CE client. Cherche sa commande par ce numéro.] " : "") + txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
+    payload: JSON.stringify({ k: waKey_(), ask: (AGENT_CITE_ ? "[Il répond en citant ce message : « " + AGENT_CITE_.slice(0, 300).replace(/\n/g, " ") + " ». « ça », « lui », « celle-là » = ce message.] " : "") + (pq && pq.cli ? "[Il répond à ta question sur le client " + pq.cli.who + " (tél " + last8_(pq.cli.t) + ") : « lui », « elle », « il a payé »… = CE client. Cherche sa commande par ce numéro.] " : "") + txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() !== 200) throw new Error(j.error || "L'IA ne répond pas pour le moment.");
   var reply = String(j.reply || "").trim(), cmd = String(j.cmd || "").trim(), out = { res: "💬 " + reply, info: reply, row: "" };
@@ -1371,6 +1396,7 @@ function agentVeilleQs_(add, ph) {
   v.filter(function (x) { return Date.now() - x.at < 86400000; }).forEach(function (x) {
     var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?", cli: { t: x.t, who: who },
       o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\n_(le produit, le prix, le quartier, le jour)_" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille.", lbl: [x.full.length > 8 ? x.full : x.t, ["À relancer"], []] } }, { l: "Déjà notée", a: { say: "👌" } }] };
+    try { var orw = agentCliRow_(x.t); if (orw) q.row = orw.row; } catch (e) {} // il a déjà une commande : une réponse en phrase (« annulée », « livrée »…) s'applique à elle
     if (ph !== undefined) q.ph = ph; add(q); });
 }
 // Commandes créées par l'IA : Wilfried valide une par une. Puis, si besoin, produit + prix.
@@ -1456,6 +1482,8 @@ function agentAnswer_(txt) {
       else { k = k2; extra = ex2.replace(/^(et|puis|aussi)\s+/i, ""); } }
     else if (!/^(oui|ok|ouais)\s+(merci|d'?accord)\b/i.test(noAcc_(txt))) extra = mx[1].trim().replace(/^(et|puis|aussi|mais)\s+/i, ""); }
   if (!k && q.fix && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var fx = agentFix_(q.fix, txt); if (fx) { agentSkip_(q.key); agentLog_("Wilfried", txt, fx); agentAsk_(null, fx); return true; } }
+  if (!k && q.cli && !q.row && /an+ul+|pas (une )?commande|laisse (tomber|ca)|oublie|c'?est rien|(ne )?veut plus|pas interess|plus interess/.test(low)) { agentSkip_(q.key); agentLog_("Wilfried", txt, "Pas de commande : " + q.cli.who); agentAsk_(null, "👌 Noté : pas de commande pour *" + q.cli.who + "*."); return true; } // « commande annulée » sur un client sans commande : ce n'est pas une commande
+  if (!k && q.row) txt = String(txt).replace(/\ban+ul+(e|er|ee|é|ée)?\b/gi, "annulée"); // « anuller » (faute) = annulée
   if (!k && q.row && !/\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}/.test(txt)) { var mo; try { mo = agentModif_("ligne " + q.row + " " + txt); } catch (e) { mo = null; } // réponse écrite : « c'était pas une commande », « reportée jeudi », « prix 6000 »…
     if (mo) { agentSkip_(q.key); agentLog_("Wilfried", txt, mo.res); agentAsk_(null, mo.msg); return true; } }
   if (!k || !q.o[k - 1]) return false;
