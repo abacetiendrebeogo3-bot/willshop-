@@ -364,7 +364,7 @@ function agentMsg_(d, gjid, owner) {
         pw0.deleteProperty("AGENT_WAIT");
         var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "* : écart de *" + fmtF_(Math.abs(cn0.now - mt0)) + "* " + (mt0 < cn0.now ? "en moins" : "en plus") + ". Une dépense oubliée ?") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
         agentLog_("Wilfried", "Caisse : " + txt, sc);
-        if (agentMatinOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
+        if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
     var autreNum = wt && wt.w === "cmd" && wt.x ? (function () { var mn = txt.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/); return mn && last8_(mn[1]) !== last8_(wt.x.t) ? mn[1] : ""; })() : "";
     if (autreNum) { pw0.deleteProperty("AGENT_WAIT"); wt = null; } // un autre numéro : c'est un AUTRE client, pas la réponse à la question d'avant
@@ -393,13 +393,13 @@ function agentMsg_(d, gjid, owner) {
         AGENT_CRED_ = {}; AGENT_ME_ = me3;
         try { api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (wt.w === "pubj" ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: mt3, campagne: "Total (agent)" }); sp = "✅ Pub " + (wt.w === "pubj" ? "d'aujourd'hui" : "d'hier") + " notée : *" + fmtF_(mt3) + "*"; }
         catch (e) { sp = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
-        pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Pub : " + txt, sp); if (agentMatinOn_()) agentAsk_(null, sp); else agentReply_(sp); return; }
+        pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Pub : " + txt, sp); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, sp); else agentReply_(sp); return; }
     }
     if (wt && (wt.w === "stock" || wt.w === "inv") && Date.now() - wt.at < 2 * 3600000) {
       var me2 = agentWho_(d, owner);
       if (me2) { AGENT_CRED_ = {}; AGENT_ME_ = me2; var so = "";
         try { so = agentStockIn_(txt, wt.w === "inv"); } catch (e) { so = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
-        if (so) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); if (agentMatinOn_()) agentAsk_(null, so); else agentReply_(so); return; } }
+        if (so) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, so); else agentReply_(so); return; } }
     }
   }
   if (self && !m && /^\s*(le\s+)?coach(\s+du\s+soir)?\s*[!.?]*\s*$/.test(low)) { // « coach » : le coach du soir tout de suite
@@ -475,14 +475,12 @@ function agentMsg_(d, gjid, owner) {
   try { agentSheet_().appendRow([new Date().toISOString(), me ? me.nom : "?", txt.slice(0, 500), res.slice(0, 300), ligne, id]); }
   finally { lock.releaseLock(); }
   if (self && mj) { try { PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); } catch (e) {} }
-  if (self && mj && (mj.skip || (agentMatinOn_() && !agentPending_()))) { agentAsk_(null, info); return; }
+  if (self && mj && (mj.skip || ((agentMatinOn_() || agentFocusOn_()) && !agentPending_()))) { agentAsk_(null, info); return; }
   var pq1 = self ? agentPending_() : null; // en pleine routine : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
   if (self) agentReply_(info || res);
   if (pq1) { if (/^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
-    var gate = { key: "back" + Date.now(), t: "↩️ On reprend " + (/^mrel/.test(pq1.key) ? "les relances" : /^(mia|mliv|mcmd|mexp|mexs|mexr|mver|mpp)/.test(pq1.key) ? "les commandes" : "") + " ?", o: [{ l: "Oui", a: { back: pq1 } }, { l: "Plus tard", a: { pause: 1 } }], at: Date.now() };
-    gate.t = gate.t.replace("  ?", " ?");
-    PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(gate));
-    agentReply_(gate.t + "\n1️⃣ Oui  2️⃣ Plus tard"); } // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
+    if (low.length >= 25 || /\d/.test(low)) { pq1.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pq1)); // la question en cours revient tout de suite, sans « On reprend ? »
+      agentReply_("↩️ On revient à ça 👇\n\n" + pq1.t + "\n\n" + pq1.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"][i] + " " + x.l; }).join("\n")); } } // réponse directe dans « Message à moi-même » seulement (la transcription du vocal reste dans l'onglet Agent)
 }
 // Vocal d'une discussion client → « [Vocal] texte » ; « [Vocal pas clair] … » si la transcription n'est pas sûre (mooré, bruit) : Cédric demande alors à Wilfried.
 function waVocal_(d, jid) {
@@ -1008,7 +1006,7 @@ function agentMatinList_() {
   if (!pubOk) add({ ph: 1, key: "mpub", t: "📣 Combien tu as dépensé en pub hier (en F) ?", o: [{ l: "Je te dis", a: { wait: "pub", say: "👍 Écris juste le montant en F.\n_(juste le montant)_" } }, { l: "Pas de pub hier", a: { say: "👌" } }] });
   add({ ph: 1, key: "mdep", t: "💸 Tes dépenses depuis le dernier compte ?\n_(tout, même petit : essence, crédit, manger…)_", o: [{ l: "Je te dis", a: { wait: "dep", say: "👍 Dis-les toutes (écrit ou vocal)." } }, { l: "Rien dépensé", a: { say: "👌" } }] });
   var cprev = {}; try { cprev = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-  add({ ph: 1, key: "mcash", t: "💵 Combien tu as en main ce matin (cash + Orange Money) ?" + (cprev.m !== undefined ? "\n_Dernier compte (" + cprev.j + ") : " + fmtF_(cprev.m) + "_" : ""), o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant.\n_(juste le montant)_" } }, { l: "Plus tard", a: { say: "👌" } }] });
+  add({ ph: 1, key: "mcash", t: "💵 Combien tu as en main " + (Number(Utilities.formatDate(new Date(), "GMT", "H")) < 12 ? "ce matin" : "maintenant") + " (cash + Orange Money) ?" + (cprev.m !== undefined ? "\n_Dernier compte (" + cprev.j + ") : " + fmtF_(cprev.m) + "_" : ""), o: [{ l: "Je te dis", a: { wait: "caisse", say: "👍 Écris juste le montant.\n_(juste le montant)_" } }, { l: "Plus tard", a: { say: "👌" } }] });
   var skp = agentSkip_();
   if (skp.indexOf("mcash") >= 0 && (skp.indexOf("minv") >= 0 || !st.length)) { var cnb = agentCaisseNow_(), bas2 = stockRows_().filter(function (x) { return x.stock <= x.seuil; });
     add({ ph: 1, key: "mbase", t: "🌅 *Base " + (Number(Utilities.formatDate(new Date(), "GMT", "H")) >= 16 ? "de ce soir" : "du jour") + "*\n💵 En main : *" + fmtF_(cnb ? cnb.now : 0) + "*\n📦 " + stockRows_().map(function (x) { return x.produit + " " + x.stock; }).join(" · ") + (bas2.length ? "\n🛒 À racheter : " + bas2.map(function (x) { return x.produit; }).join(", ") : ""), o: [{ l: "OK 👍", a: { say: "👌" } }, { l: "Non, je corrige", a: { wait: 1, say: "👍 Dis-moi ce qui est faux." } }] }); }
@@ -1142,8 +1140,8 @@ function agentMaj_(txt, pq) {
   var cai = "", pub = "";
   // 1) la question en cours décide : pub en cours → le montant est la pub ; caisse en cours → la caisse (sauf si « pub » est écrit)
   var autreSujet = /manger|nourriture|pris|retire|enleve|encaiss|perso|achete|transport|loyer|famille|willy|wilty|client|stock|combien|\?/.test(lt);
-  if ((pubQ || pubW) && unMontant && !motCai && !prodIn && !autreSujet) pub = unMontant;
-  else if (cashQ && unMontant && !motPub && !depense && !prodIn && !autreSujet) cai = unMontant;
+  if ((pubQ || pubW) && montant && !motCai && !prodIn && !autreSujet) pub = montant[1]; // la question en cours ne décide que pour un montant SEUL (« essence 1000 » n'est pas la pub)
+  else if (cashQ && montant && !motPub && !depense && !prodIn && !autreSujet) cai = montant[1];
   // 2) sinon, les mots décident
   if (!pub && (m = lt.match(/\bpubs?\D{0,25}?(\d{2,9})|(\d{2,9})\s*(?:f|fcfa|francs?)?\s*(?:en|de|pour la|pour|dans la|sur la) (?:pubs?|publicite|facebook|fb)/))) pub = m[1] || m[2];
   if (!cai && !depense && (m = lt.match(/caisse\D{0,20}?(\d{2,9})|(\d{2,9})\s*\w{0,3}\s*(?:f|fcfa|francs?)?\s*(?:dans la |en )caisse/))) cai = m[1] || m[2];
@@ -1219,7 +1217,7 @@ var AGENT_SUJETS_ = { argent: { ph: 1, re: /financ|argent|caisse|compta|\bcompte
 function agentDemande_(txt) {
   var low = noAcc_(txt);
   if (low.length > 160 || /\?\s*$/.test(low) || /\d{3}/.test(low) || agentProd_(txt)) return ""; // une question, ou une commande / un montant : pas un changement de sujet
-  return /(ordre|on (commence|fait|regarde|va|travaille|passe|s'?occupe|gere)|d'?abord|commencons|faisons|passons|occupons|point|regl|organis|mettre a jour|fais|gere|lance)/.test(low) ? agentSujet_(low) : "";
+  return /(ordre|on (commence|fait|regarde|va|passe|s'?occupe|gere|se concentre)|travaill|bosse|d'?abord|commenc|faisons|passons|occupons|occupe|concentr|point|regl|organis|mettre a jour|fais|gere|lance|vo(ir|ie|yons)|regarde|je veux qu.?on)/.test(low) ? agentSujet_(low) : "";
 }
 function agentSujet_(low) { for (var k in AGENT_SUJETS_) if (AGENT_SUJETS_[k].re.test(low)) return k; return ""; }
 function agentFocus_(sujet) {
@@ -1227,6 +1225,7 @@ function agentFocus_(sujet) {
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
   if (o.k && S.ph === 1) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); } // on refait tout le point argent
   if (o.k) { o.k = o.k.filter(function (k) { return k !== "mgo" + S.ph; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
+  if (!agentMatinList_().some(function (x) { return x.ph === S.ph && !x.gate; })) { agentReply_("👌 Rien en attente pour " + (sujet === "argent" ? "l'argent" : sujet === "rdv" ? "les rendez-vous" : "les " + sujet) + " en ce moment."); return; }
   pr.setProperty("AGENT_FOCUS", JSON.stringify({ s: sujet, ph: S.ph, at: Date.now() }));
   pr.deleteProperty("AGENT_Q"); pr.deleteProperty("AGENT_WAIT");
   agentAsk_(null, S.go + " Rien d'autre tant que ce n'est pas fini.");
