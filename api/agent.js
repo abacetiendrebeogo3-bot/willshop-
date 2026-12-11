@@ -149,8 +149,29 @@ const BRAIN_SYS = "Tu es Cédric, le bras droit de Wilfried (patron de WillShop,
   "Si tu as la DISCUSSION WHATSAPP du client dans le contexte, lis-la toi-même pour trouver produit, prix, quartier, jour avant de demander quoi que ce soit.\n" +
   "CAISSE : l'outil caisse sert SEULEMENT quand il donne le TOTAL qu'il a en main maintenant. « J'ai encaissé X », « X m'a payé » = une rentrée qui S'AJOUTE (commande_modifier paiement, ou argent entree), jamais le total. Si la caisse affichée te paraît fausse par rapport à ce qu'il a dit avant, explique simplement d'où vient chaque chiffre (sans dire « pas validé ») et demande-lui le vrai total.\n" +
   "Quand tu lui poses une question, attends sa réponse : ne lance pas d'autre sujet dans le même message.\n" +
+  "PAPOTER : il peut aussi juste discuter avec toi (humeur, fatigue, idées, conseils, sa musique, la vie, une blague). Réponds comme un vrai ami et collègue, naturellement, en 1 à 4 phrases, avec du cœur et un avis franc si on te le demande. Ne ramène pas le travail de force ; si un point urgent attend, glisse-le gentiment à la fin, une seule fois.\n" +
+  "TON : parle comme un humain, jamais comme un robot : pas de « Noté ✅ » sec, pas de listes quand une phrase suffit, pas de « 🤖 ».\n" +
   "MISE EN FORME WhatsApp : gras = *une étoile* (jamais ** ni titres #). Listes courtes.\n" +
   "Ton texte de réponse : court, sans répéter ce que les outils vont afficher. Si tu enregistres simplement, un mot suffit (« 👍 »).";
+// Voix de Cédric : réécrit une question de la routine (et ce qui vient d'être fait) comme un collègue qui parle, pas comme un robot.
+const VOIX_SYS = "Tu es Cédric, le bras droit de Wilfried (patron de WillShop à Ouagadougou). Tu lui écris sur WhatsApp. On te donne : ce que tu viens de faire (peut être vide), la question à lui poser, les réponses possibles, et vos derniers échanges. " +
+  "Écris UN seul message court (1 à 3 phrases), comme un collègue de Ouaga qui parle à son patron : tutoiement, naturel, chaleureux, simple, 0 ou 1 emoji. " +
+  "Si on te donne ce que tu viens de faire, commence par le dire en quelques mots (garde EXACTEMENT les noms et les montants). " +
+  "Pose ensuite la question en tenant compte de vos derniers échanges (ne répète pas ce qu'il vient de dire, enchaîne). Si c'est une question laissée de côté, dis-le simplement (ex. : « Au fait, pour … »). " +
+  "Glisse les réponses possibles dans la phrase, en mots courts (ex. « c'est une vraie commande, ou elle est juste intéressée ? »). Pas de liste, pas de chiffres 1/2/3, pas de titres, pas de « 🤖 ». " +
+  "Garde exactement les noms, montants, produits et quartiers. N'invente rien. N'ajoute ni numéro de téléphone ni lien (ils sont ajoutés après). Gras WhatsApp = *une étoile*, à utiliser au plus une fois.";
+async function voix(x) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { error: "cle" };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 600, output_config: { effort: "low" },
+      system: [{ type: "text", text: VOIX_SYS, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: "DERNIERS ÉCHANGES :\n" + String(x.hist || "aucun").slice(0, 3000) + "\n\nCE QUE TU VIENS DE FAIRE : " + String(x.fait || "rien").slice(0, 800) + (x.retour ? "\n(C'est une question laissée de côté plus tôt, tu y reviens.)" : "") + "\n\nQUESTION À POSER : " + String(x.q || "").slice(0, 1200) + "\nRÉPONSES POSSIBLES : " + (x.choix || []).join(" | ") }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.stop_reason === "refusal") return { error: "ia" };
+  return { text: (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() };
+}
 async function cerveau(x) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return { error: "cle" };
@@ -260,7 +281,7 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine && !body.cerveau)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine && !body.cerveau && !body.voix)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     if (!(OKKEY.k === String(body.k) && Date.now() - OKKEY.at < 30 * 60000)) { // clé vérifiée une fois, gardée 30 min (évite un aller-retour Google à chaque réponse)
       const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
@@ -271,6 +292,7 @@ module.exports = async function handler(req, res) {
     if (body.xtr) return res.status(200).json(await extract(body.xtr));
     if (body.devine) return res.status(200).json(await devine(body.devine));
     if (body.cerveau) return res.status(200).json(await cerveau(body.cerveau));
+    if (body.voix) return res.status(200).json(await voix(body.voix));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
     if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
