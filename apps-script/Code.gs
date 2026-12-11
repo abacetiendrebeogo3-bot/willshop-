@@ -180,7 +180,7 @@ function waWebhook_(e) {
     var jid = String(d.key.remoteJid || "");
     if (/@g\.us$/.test(jid)) { agentMsg_(d, jid, owner); return; } // groupes : seul le groupe Agent est lu
     if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
-    if (owner && d.key.fromMe && last8_(jid.split("@")[0].split(":")[0]) === owner) { agentMsg_(d, "moi", owner); return; } // « Message à moi-même » = agent
+    if (owner && d.key.fromMe && last8_(jid.split("@")[0].split(":")[0]) === owner) { agentUnParUn_(function () { agentMsg_(d, "moi", owner); }); return; } // « Message à moi-même » = agent
     if (!/@s\.whatsapp\.net$/.test(jid)) return; // groupes, statuts, chaînes : ignorés
     var tel = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
     if (tel.length < 8) return;
@@ -301,6 +301,13 @@ function agentRun_(kw, txt) {
   try { r = kw === "cmd" || kw === "commande" ? (function () { try { return agentCmd_(body); } catch (e) { if (!e.dup) throw e; var mj = agentMajCmd_(e.dup, body); if (!mj) throw e; return { res: mj, msg: mj, row: e.dup }; } })() : agentPaye_(body); }
   catch (e) { if (/^(cmd|commande)$/.test(kw) && /pas reconnu|manque le prix/i.test(String(e && e.message))) { var c = agentChat_("Crée cette commande : " + body); return { res: c.res, info: c.info, row: c.row || "" }; } throw e; } // l'IA comprend les commandes mal écrites
   return { res: r.res, info: r.msg || r.res, row: r.row || "" };
+}
+// Deux messages envoyés vite (« lui il a commandé… » puis « green mask il a payé… ») : on les traite L'UN APRÈS L'AUTRE, sinon le 2e ne voit pas ce que le 1er a fait.
+function agentUnParUn_(fn) {
+  var c = CacheService.getScriptCache(), t0 = Date.now();
+  while (c.get("ag_busy") && Date.now() - t0 < 45000) Utilities.sleep(700);
+  c.put("ag_busy", "1", 60);
+  try { fn(); } finally { c.remove("ag_busy"); }
 }
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message), self = gjid === "moi";
@@ -513,7 +520,11 @@ function agentMsg_(d, gjid, owner) {
   finally { lock.releaseLock(); }
   if (self && mj) { try { PropertiesService.getScriptProperties().deleteProperty("AGENT_WAIT"); } catch (e) {} }
   if (self && mj && (mj.skip || ((agentMatinOn_() || agentFocusOn_()) && !agentPending_()))) { agentAsk_(null, info); return; }
-  var pq1 = self ? agentPending_() : null; // en pleine routine : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
+  var pq1 = self ? agentPending_() : null; // en pleine routine
+  if (pq1 && pq1.cli && ligne) { var rw1 = agentRows_().filter(function (r) { return String(r.row) === String(ligne); })[0];
+    if (rw1 && last8_(rw1[6]) === last8_(pq1.cli.t)) { // il a répondu en phrase sur CE client et c'est fait : la question est close, on ne la repose pas
+      agentSkip_(pq1.key); PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); PropertiesService.getScriptProperties().setProperty("AGENT_LAST", JSON.stringify({ row: rw1.row, at: Date.now() }));
+      if (agentMatinOn_() || agentFocusOn_()) { agentAsk_(null, info || res); return; } pq1 = null; } } // : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
   if (self) agentReply_(info || res);
   if (pq1) { if (/^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
     if (low.length >= 25 || /\d/.test(low)) { pq1.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pq1)); // la question en cours revient tout de suite, sans « On reprend ? »
@@ -577,7 +588,7 @@ function agentChat_(txt) {
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
+    payload: JSON.stringify({ k: waKey_(), ask: (pq && pq.cli ? "[Il répond à ta question sur le client " + pq.cli.who + " (tél " + last8_(pq.cli.t) + ") : « lui », « elle », « il a payé »… = CE client. Cherche sa commande par ce numéro.] " : "") + txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() !== 200) throw new Error(j.error || "L'IA ne répond pas pour le moment.");
   var reply = String(j.reply || "").trim(), cmd = String(j.cmd || "").trim(), out = { res: "💬 " + reply, info: reply, row: "" };
@@ -1357,7 +1368,7 @@ function agentAvantMatin_() {
 function agentVeilleQs_(add, ph) {
   var v = []; try { v = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_VEILLE") || "[]"); } catch (e) {}
   v.filter(function (x) { return Date.now() - x.at < 86400000; }).forEach(function (x) {
-    var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?",
+    var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?", cli: { t: x.t, who: who },
       o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\n_(le produit, le prix, le quartier, le jour)_" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille.", lbl: [x.full.length > 8 ? x.full : x.t, ["À relancer"], []] } }, { l: "Déjà notée", a: { say: "👌" } }] };
     if (ph !== undefined) q.ph = ph; add(q); });
 }
@@ -1588,7 +1599,7 @@ function agentNextQ_() {
   Object.keys(last).forEach(function (t) {
     var L = last[t], who = L.nom ? L.nom.split(" ")[0] : telTxt_(t);
     if (L.inAt && L.inAt > iso(86400000) && !openTel[t] && /(livr|command|je (le |la )?(veux|prends)|combien|prix|quartier|envoy|disponible|dispo\b|payer)/i.test(L.inTxt))
-      add({ key: "cmdp" + t, t: "🛒 *" + who + "* a écrit :\n_« " + L.inTxt.trim().slice(-80) + " »_\nC'est une commande ?",
+      add({ key: "cmdp" + t, t: "🛒 *" + who + "* a écrit :\n_« " + L.inTxt.trim().slice(-80) + " »_\nC'est une commande ?", cli: { t: t, who: who },
         o: [{ l: "Oui", a: { wait: 1, say: "👍 Dis-moi le produit, le prix et le quartier de " + who + " (" + telTxt_(t) + ")." } }, { l: "Non", a: { say: "👌 OK." } }] });
     if (L.sens === "IN" && L.at < iso(30 * 60000) && !/^\s*(ok|okay|merci|d.?accord|dac|bien re[cç]u|👍|🙏|❤️)[\s!.]*\S{0,12}\s*$/i.test(L.lastIn || "")) attend.push(who);
     if (L.sens === "OUT" && L.at < iso(4 * 3600000) && L.at > iso(3 * 86400000))
