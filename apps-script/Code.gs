@@ -351,6 +351,19 @@ function agentMsg_(d, gjid, owner) {
         try { scl = agentMaj_(txt, { key: "clocash" }); if (!scl) { var si = agentStockIn_(txt, true); if (si) scl = { msg: si }; } } catch (e) { scl = { msg: "❌ " + String(e && e.message || e) }; } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
         if (scl) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Clôture : " + txt, scl.msg); agentReply_(scl.msg); return; } }
     }
+    if (wt && /^ec(dep|ent)$/.test(wt.w) && wt.x && Date.now() - wt.at < 2 * 3600000) { // explication d'un écart de caisse
+      var mex2 = agentWho_(d, owner);
+      if (mex2) { AGENT_CRED_ = {}; AGENT_ME_ = mex2; var sx = "", av = 0;
+        try { var lt0 = noAcc_(txt).replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1"); (lt0.match(/\d{2,9}/g) || []).forEach(function (n) { av += Number(n); });
+          sx = agentArgent_((wt.w === "ecdep" ? "sortie " : "entree ") + txt); } catch (e) { sx = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+        pw0.deleteProperty("AGENT_WAIT");
+        var cc0 = {}; try { cc0 = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {} cc0.at = Date.now() + 1000; pw0.setProperty("AGENT_CAISSE", JSON.stringify(cc0)); // l'explication est AVANT le compte : elle ne le change pas
+        var reste = wt.x.e + (wt.w === "ecdep" ? av : -av); // e < 0 : il manque de l'argent ; une dépense oubliée le comble
+        agentLog_("Wilfried", "Écart : " + txt, sx);
+        if (Math.abs(reste) >= 100) { agentEcartQ_(reste, sx.split("\n💵")[0]); return; }
+        var fin0 = sx.split("\n💵")[0] + "\n✅ *Écart expliqué !*";
+        if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, fin0); else agentReply_(fin0); return; }
+    }
     if (wt && wt.w === "dep" && Date.now() - wt.at < 2 * 3600000) {
       var mdp = agentWho_(d, owner);
       if (mdp) { AGENT_CRED_ = {}; AGENT_ME_ = mdp; var sdp = "";
@@ -362,8 +375,9 @@ function agentMsg_(d, gjid, owner) {
       if (mm) { var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {} var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
         pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
         pw0.deleteProperty("AGENT_WAIT");
-        var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "* : écart de *" + fmtF_(Math.abs(cn0.now - mt0)) + "* " + (mt0 < cn0.now ? "en moins" : "en plus") + ". Une dépense oubliée ?") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
+        var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "*.") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
         agentLog_("Wilfried", "Caisse : " + txt, sc);
+        if (cn0 && !cn0.old && Math.abs(cn0.now - mt0) >= 100) { agentEcartQ_(mt0 - cn0.now, sc); return; } // un écart : Cédric cherche à comprendre avant de continuer
         if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
     var autreNum = wt && wt.w === "cmd" && wt.x ? (function () { var mn = txt.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/); return mn && last8_(mn[1]) !== last8_(wt.x.t) ? mn[1] : ""; })() : "";
@@ -398,7 +412,13 @@ function agentMsg_(d, gjid, owner) {
     if (wt && (wt.w === "stock" || wt.w === "inv") && Date.now() - wt.at < 2 * 3600000) {
       var me2 = agentWho_(d, owner);
       if (me2) { AGENT_CRED_ = {}; AGENT_ME_ = me2; var so = "";
+        STK_ECART_ = [];
         try { so = agentStockIn_(txt, wt.w === "inv"); } catch (e) { so = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+        if (so && STK_ECART_.length) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); var ec = STK_ECART_[0], dif = ec.apres - ec.avant; // un écart de stock : Cédric cherche à comprendre
+          var qs = { key: "secart" + Date.now(), at: Date.now(), t: "🔎 *" + ec.p + "* : l'app disait " + ec.avant + ", tu en as " + ec.apres + " → " + (dif < 0 ? "il en manque " + (-dif) : "il y en a " + dif + " en plus") + ".\nÇa vient d'où ?",
+            o: dif < 0 ? [{ l: "Vendu, pas noté", a: { say: "👍 Écris-moi la vente : le nom, le numéro, le prix. Je l'enregistre." } }, { l: "Donné / cadeau / essai", a: { say: "👌 Noté : donné." } }, { l: "Abîmé ou perdu", a: { say: "👌 Noté : perte." } }, { l: "Je ne sais pas", a: { say: "📝 Je le note, on regarde à la clôture." } }]
+              : [{ l: "Marchandise reçue pas notée", a: { say: "👌 Noté : entrée de stock." } }, { l: "Une vente annulée / retour", a: { say: "👍 Dis-moi laquelle (le nom), je la corrige." } }, { l: "Je ne sais pas", a: { say: "📝 Je le note, on regarde à la clôture." } }] };
+          pw0.setProperty("AGENT_Q", JSON.stringify(qs)); agentReply_(so + "\n\n" + qs.t + "\n\n" + qs.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣"][i] + " " + x.l; }).join("\n")); return; }
         if (so) { pw0.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", txt, so); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, so); else agentReply_(so); return; } }
     }
   }
@@ -1211,6 +1231,15 @@ function agentVeille_(rows) {
   if (agentAvantMatin_()) return; // le matin commence par l'argent : la question viendra dans la routine
   agentAsk_(null, "");
 }
+// Écart entre le compte de Wilfried et le calcul de Cédric : il cherche à comprendre, une question à la fois. e < 0 = il manque, e > 0 = surplus.
+function agentEcartQ_(e, prefix) {
+  var moins = e < 0, v = fmtF_(Math.abs(e));
+  var q = { key: "ecart" + Date.now(), at: Date.now(), t: "🔎 Il " + (moins ? "manque" : "y a") + " *" + v + "*" + (moins ? "" : " en plus") + " par rapport à mon calcul. On cherche ensemble.\n" + (moins ? "Ça vient d'où ?" : "Cet argent vient d'où ?"),
+    o: moins ? [{ l: "Une dépense oubliée", a: { wait: "ecdep", x: { e: e }, say: "👍 Laquelle ? (quoi et combien)" } }, { l: "Une vente notée payée mais pas encaissée", a: { say: "👍 Dis-moi laquelle (le nom), je la remets en attente de paiement." } }, { l: "Je ne sais pas", a: { ecnote: e } }, { l: "Mon compte est juste, on garde", a: { say: "👌 On garde ton chiffre." } }]
+      : [{ l: "Une vente payée pas notée", a: { say: "👍 Dis-moi qui a payé (le nom ou la commande) et combien." } }, { l: "Argent reçu d'ailleurs", a: { wait: "ecent", x: { e: e }, say: "👍 C'est quoi ? (quoi et combien)" } }, { l: "Je ne sais pas", a: { ecnote: e } }, { l: "Mon compte est juste, on garde", a: { say: "👌 On garde ton chiffre." } }] };
+  PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(q));
+  agentReply_((prefix ? prefix + "\n\n" : "") + q.t + "\n\n" + q.o.map(function (x, i) { return ["1️⃣", "2️⃣", "3️⃣", "4️⃣"][i] + " " + x.l; }).join("\n"));
+}
 // Une réponse écrite est attendue (détails d'une commande, montant…) depuis moins de 30 min
 // Mode argent (« on met de l'ordre dans les finances ») : seulement les questions d'argent et de stock, aucune question client, jusqu'au bout.
 function agentFocusOn_() { try { var f = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_FOCUS") || "null"); return f && Date.now() - f.at < 3 * 3600000 ? f : null; } catch (e) { return null; } }
@@ -1271,14 +1300,13 @@ function agentIaQs_(all, add, ph) {
 }
 function agentMatinQ_() { return agentMatinList_()[0] || null; }
 // Réponse à « 📦 Écris ce que tu as reçu » : « 10 Kit Minceur, 5 Green Mask » → entrées de stock
+var STK_ECART_ = [];
 function agentStockIn_(txt, inv) {
-  var lt = noAcc_(txt), res = [];
-  stockRows_().forEach(function (s) {
-    var w = noAcc_(s.produit).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").split(/\s+/).join("\\s*");
-    var m = lt.match(new RegExp("(\\d{1,4})\\s*(?:x\\s*)?" + w + "|" + w + "\\s*(?:x|:)?\\s*(\\d{1,4})"));
-    if (!m) return;
-    var q = Number(m[1] || m[2]); if (q > 500) return;
-    if (inv && q >= 0) { var r0 = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "inventaire", note: "Agent WhatsApp (compté)" }); res.push("✏️ " + s.produit + " → " + r0.stock); }
+  var res = [], vu = {};
+  String(txt).split(/[\n,;]+|\bet\b/i).forEach(function (seg) { // « 2 green mask, kit barbe 3 » : chaque morceau = un produit et son nombre
+    var s = agentProd_(seg), m = noAcc_(seg).match(/(?:^|\D)(\d{1,4})(?!\d)/); if (!s || !m || vu[s.produit]) return; vu[s.produit] = 1;
+    var q = Number(m[1]); if (q > 500) return;
+    if (inv && q >= 0) { var r0 = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "inventaire", note: "Agent WhatsApp (compté)" }); res.push("✏️ " + s.produit + " → " + r0.stock); if (q !== s.stock) STK_ECART_.push({ p: s.produit, avant: s.stock, apres: q }); }
     else if (q > 0) { var r = api("stockMove", AGENT_CRED_, { produit: s.produit, qte: q, type: "entree", note: "Agent WhatsApp" }); res.push("➕ " + q + " " + s.produit + " → " + r.stock); }
   });
   return res.length ? "✅ Stock mis à jour\n" + res.join("\n") : "";
@@ -1411,6 +1439,7 @@ function agentDo_(a, q) {
   if (!a) return "👍";
   if (a.xtr) return agentXtrApply_(a.xtr);
   if (a.lbl) LBL_TODO_.push(a.lbl);
+  if (a.ecnote) { agentLog_("🔎 Écart", "Écart de caisse non expliqué : " + fmtF_(a.ecnote), "à revoir à la clôture"); return "📝 Je le note. On le recherche ensemble à la clôture du soir."; }
   if (a.caiPlus) { var pc = PropertiesService.getScriptProperties(), cc = {}; try { cc = JSON.parse(pc.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
     if (cc.m !== undefined) { cc.m += Number(a.caiPlus) || 0; pc.setProperty("AGENT_CAISSE", JSON.stringify(cc)); }
     var nc = agentCaisseNow_(); return "👍 Ajouté." + (nc && !nc.old ? "\n💵 En main : *" + fmtF_(nc.now) + "*" : ""); }
