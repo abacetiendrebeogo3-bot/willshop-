@@ -327,19 +327,24 @@ function agentCiteQ_(cite) {
 }
 // « Oui, c'est une commande » : Cédric lit la discussion du client (et la pub d'origine) et propose produit · prix · quartier · jour.
 // Tout est trouvé → « C'est juste ? » ; sinon il demande UNE chose qui manque. Renvoie true s'il a pris la main.
-function agentDevine_(wx) {
-  var tel = last8_(wx.t), sh = msgSheet_(), n = sh.getLastRow(); if (!tel || n < 2) return false;
+function agentDevineData_(tel0) {
+  var tel = last8_(tel0), sh = msgSheet_(), n = sh.getLastRow(); if (!tel || n < 2) return null;
   var from = Math.max(2, n - 4000), rows = sh.getRange(from, 1, n - from + 1, 8).getDisplayValues().filter(function (r) { return last8_(r[1]) === tel; }).slice(-30);
-  if (!rows.length) return false;
+  if (!rows.length) return null;
   var pub = rows.map(function (r) { return r[7]; }).filter(String).slice(-1)[0] || "";
   var conv = (pub ? "Pub d'origine : " + pub + "\n" : "") + rows.map(function (r) { return (r[3] === "IN" ? "Client : " : "Boutique : ") + r[4]; }).join("\n");
   var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), devine: { conv: conv, catalogue: cat } }) });
   var j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
-  var x = j.data; if (!x) return false;
+  var x = j.data; if (!x) return null;
   var p = x.produit ? agentProd_(x.produit) : null, qte = Math.max(1, Math.round(Number(x.quantite) || 1));
   var prix = Math.round(Number(x.prix) || 0); if (!prix && p && p.vente) prix = p.vente * qte;
-  var quart = String(x.quartier || "").trim(), jour = String(x.jour || "").trim(), who = wx.who || telTxt_(tel);
+  var quart = String(x.quartier || "").trim(), jour = String(x.jour || "").trim();
+  return { p: p, qte: qte, prix: prix, quart: quart, jour: jour };
+}
+function agentDevine_(wx) {
+  var tel = last8_(wx.t), dv = agentDevineData_(tel); if (!dv) return false;
+  var p = dv.p, qte = dv.qte, prix = dv.prix, quart = dv.quart, jour = dv.jour, who = wx.who || telTxt_(tel);
   var pre = [p ? (qte > 1 ? qte + " " : "") + p.produit : "", prix ? String(prix) : "", quart, jour].filter(String).join(" ");
   var vu = [p ? (qte > 1 ? qte + " " : "") + p.produit : "", prix ? fmtF_(prix) : "", quart ? "📍 " + quart : "", jour ? "🗓 " + jour : ""].filter(String).join(" · ");
   var pr = PropertiesService.getScriptProperties();
@@ -737,8 +742,19 @@ function agentUnMontant_(txt) {
 }
 function agentWaitFin_(w) { var q = agentPending_(); if (q && q.o && q.o[0] && q.o[0].a && q.o[0].a.wait === w) { agentSkip_(q.key); PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); } }
 // Texte d'une question. Question « montant » : pas de bouton « Je te dis », il répond directement (écrit ou vocal, comme il veut).
+// Numéro + lien de la discussion, pour toute question sur un client (il peut aller vérifier). Reste dans son chat privé.
+function agentQTel_(q) {
+  if (/wshop-r|wa\.me/.test(q.t)) return "";
+  var tel = q.cli && q.cli.t;
+  var rw = q.row || q.fix || ((q.o || []).filter(function (x) { return x.a && x.a.row; })[0] || { a: {} }).a.row || (String(q.key).match(/^(?:liv|pay|call|mpp|mia|mliv|mrdl|mcmd|mexp|mexr|mexs|mver)(\d+)$/) || [])[1];
+  if (!tel && rw) try { var r = agentRows_().filter(function (x) { return String(x.row) === String(rw); })[0]; if (r) tel = r[6]; } catch (e) {}
+  tel = last8_(tel || ""); if (!tel) return "";
+  var lk = ""; try { lk = lienCourt_(tel, ""); } catch (e) {}
+  if (q.t.indexOf(telTxt_(tel)) >= 0) return lk ? "\n💬 " + lk : "";
+  return "\n📱 " + telTxt_(tel) + (lk ? " · 💬 " + lk : "");
+}
 function agentQTxt_(q) {
-  var o0 = q.o && q.o[0];
+  var o0 = q.o && q.o[0], tl = agentQTel_(q); if (tl) q = JSON.parse(JSON.stringify(q)), q.t = q.t + tl;
   if (o0 && o0.l === "Je te dis" && o0.a && typeof o0.a.wait === "string") {
     PropertiesService.getScriptProperties().setProperty("AGENT_WAIT", JSON.stringify({ w: o0.a.wait, at: Date.now() }));
     return q.t + "\n\n✍️ Réponds comme tu veux, écrit ou vocal." + (q.o[1] ? "\n_(ou 2 = " + q.o[1].l.toLowerCase() + ")_" : "");
@@ -1499,6 +1515,11 @@ function agentAsk_(again, prefix) {
   if (matin && q.ph) { var mo = agentMatinDay_() || {}; if (q.ph !== mo.ph) {
     if (AGENT_PH_[q.ph]) prefix = (prefix ? prefix + "\n\n" : "") + AGENT_PH_[q.ph];
     pr.setProperty("AGENT_MATIN", JSON.stringify({ d: agentToday_(), on: true, ph: q.ph })); } }
+  if (/^mpp/.test(q.key) && q.fix) try { // produit/prix manquants : Cédric lit d'abord la discussion et propose
+    var rq = agentRows_().filter(function (x) { return String(x.row) === String(q.fix); })[0], dq = rq ? agentDevineData_(rq[6]) : null;
+    if (dq && dq.p && dq.prix) { var pre0 = (dq.qte > 1 ? dq.qte + " " : "") + dq.p.produit + " " + dq.prix + (dq.quart ? " " + dq.quart : "");
+      q.t = "📦 *" + (cli_(rq) || telTxt_(last8_(rq[6]))) + "* : d'après la discussion, *" + (dq.qte > 1 ? dq.qte + " " : "") + dq.p.produit + "* à *" + fmtF_(dq.prix) + "*" + (dq.quart ? " · 📍 " + dq.quart : "") + ".\nC'est juste ? _(sinon dis-moi le bon produit et le prix)_";
+      q.o = [{ l: "Oui, c'est ça", a: { fixtxt: pre0 } }, { l: "Je ne sais pas encore", a: { say: "👌 Je te redemande plus tard." } }]; } } catch (e) {}
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
   if (prefix) agentReply_(prefix); // la réponse d'abord, seule ; la question suivante dans un 2e message
@@ -1606,6 +1627,7 @@ function agentLate_(txt, vocal, d, owner) {
 function agentDo_(a, q) {
   if (!a) return "👍";
   if (a.xtr) return agentXtrApply_(a.xtr);
+  if (a.fixtxt && q && q.fix) return agentFix_(q.fix, a.fixtxt); // « Oui, c'est ça » : le produit et le prix trouvés dans la discussion
   if (a.lbl) LBL_TODO_.push(a.lbl);
   if (a.regle) { var lr = agentReglesList_(); lr.push(String(a.regle).slice(0, 300)); PropertiesService.getScriptProperties().setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + "). Écris *#règles* pour les voir."; }
   if (a.ecnote) { agentLog_("🔎 Écart", "Écart de caisse non expliqué : " + fmtF_(a.ecnote), "à revoir à la clôture"); return "📝 Je le note. On le recherche ensemble à la clôture du soir."; }
