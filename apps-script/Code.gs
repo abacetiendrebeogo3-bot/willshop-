@@ -397,7 +397,7 @@ function agentDeterministe_(txt, low) {
 }
 var AGENT_ARGENT_OUTILS_ = { caisse: 1, argent: 1, pub: 1 };
 function agentCbArgent_(a) { var i = a.input || {}; return !!AGENT_ARGENT_OUTILS_[a.name] || (a.name === "commande_modifier" && (i.paiement || /annul|livr|refus/.test(i.statut || "") || Number(i.prix) > 0)) || (a.name === "commande_nouvelle" && (i.deja_livree || (i.paiement && i.paiement !== "aucun"))); }
-function agentCbNom_(ligne) { try { var r = agentRows_().filter(function (x) { return String(x.row) === String(ligne); })[0]; return r ? (cli_(r) || telTxt_(last8_(r[6]))) : "?"; } catch (e) { return "?"; } }
+function agentCbNom_(ligne) { try { var r = agentRows_().filter(function (x) { return String(x.row) === String(ligne); })[0]; if (!r) return "?"; var n = cli_(r); return n && !/^client\b/i.test(n) ? n : telTxt_(last8_(r[6])); } catch (e) { return "?"; } }
 function agentCbTxt_(a) {
   var i = a.input || {}, P = { cash: "cash", om: "Orange Money", moov: "Moov Money" };
   if (a.name === "caisse") return "💵 En main : *" + fmtF_(i.montant) + "*" + agentCashTxt_({ om: Number(i.om) || null, cash: Number(i.cash) || null });
@@ -482,6 +482,15 @@ function agentCerveau_(txt, vocal) {
   if (pq && !ferme && !parleDe && !(pq.rv && Date.now() - pq.rv < 4 * 60000) && Date.now() - (pq.at || 0) > 60000 && !agentQPerime_(pq)) { pq.at = Date.now(); pq.rv = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(pq)); agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq)); }
   else if (pq && agentQPerime_(pq)) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); }
   return true;
+}
+// Mesure ce qui ralentit le contexte du cerveau (à lancer depuis l'éditeur).
+function agentTestCtx() {
+  AGENT_CRED_ = {}; AGENT_ME_ = team_().filter(function (m) { return m.actif && roleOf_(m.role) === "ceo"; })[0] || null;
+  var out = [], f = { rows: function () { agentRows_(); }, rows2: function () { agentRows_(); }, caisse: function () { agentCaisseNow_(); }, fin: function () { agentFin_("jour"); agentFin_("semaine"); agentFin_("mois"); },
+    jour: function () { agentJour_(); }, mois: function () { agentMois_(); }, stats: function () { agentStats_(); }, stock: function () { agentStock_(); }, discus: function () { agentDiscus_(); }, tout: function () { agentCtx_(); } };
+  try { for (var k in f) { var t0 = Date.now(), e = ""; try { f[k](); } catch (x) { e = " ❌ " + x; } out.push(k + " : " + (Date.now() - t0) + " ms" + e); } }
+  finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+  Logger.log(out.join("\n")); return out.join("\n");
 }
 // ESSAI À BLANC du cerveau sur les conversations ratées du 11/12. À lancer depuis l'éditeur (Exécuter → agentTestCerveau), lire le journal.
 // Rien n'est envoyé sur WhatsApp, rien n'est écrit dans le Sheet ; l'état de Cédric est remis comme avant.
