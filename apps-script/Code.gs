@@ -281,7 +281,7 @@ function agentWho_(d, owner) {
   if (!tel) return null;
   return t.filter(function (m) { return last8_(m.tel) === tel; })[0] || null;
 }
-var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde|listes?|prix)\b/;
+var AGENT_KW_ = /^#\s*(cmd|commande|paye|payer|encaisse|agent|jour|stock|aide|relances?|modif|annule|annuler|argent|frais|sauvegarde|listes?|prix|regles?)\b/;
 // Exécute une commande # (déjà vérifiée) et renvoie { res (pour l'onglet Agent), info (réponse WhatsApp), row }
 function agentRun_(kw, txt) {
   var body = String(txt).replace(/^#\s*\S+\s*/, "");
@@ -290,6 +290,7 @@ function agentRun_(kw, txt) {
   if (kw === "aide") return { res: "✅ Aide envoyée", info: AGENT_AIDE_ };
   if (kw === "argent") { var ag = agentArgent_(body); return { res: ag, info: ag }; }
   if (kw === "frais") { var fs0 = agentFraisSet_(body); return { res: fs0, info: fs0 }; }
+  if (/^regle/.test(kw)) { var rg = agentRegles_(); return { res: "✅ Règles listées", info: rg }; }
   if (kw === "prix") { var px = agentPrix_(body); return { res: px, info: px }; }
   if (/^liste/.test(kw)) { var li = agentListes_(); return { res: "✅ Listes vérifiées", info: li }; }
   if (kw === "sauvegarde") { var u0 = agentSauvegarde_(); return { res: "✅ Sauvegarde faite", info: "💾 Sauvegarde faite : " + u0 }; }
@@ -440,6 +441,19 @@ function agentMsg_(d, gjid, owner) {
     if (/^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low)) { agentReprise_("💪 On reprend là où on s'était arrêtés."); return; }
     agentBonjour_(); return;
   }
+  if (self && !m && (/^\s*(desormais|dorenavant|a partir de maintenant|a l'?avenir|nouvelle regle|retiens (que|bien|ca)|regle\s*:)/.test(low) || /\b(desormais|dorenavant)\b/.test(low) && low.length < 400) || self && !m && /^\s*(oublie|supprime|retire|enleve) (la )?regle\s*(n°|numero|no)?\s*\d+/.test(low)) {
+    var drg = String(d.key.id || ""), crg = CacheService.getScriptCache();
+    if (drg && crg.get("ag_" + drg)) return;
+    if (drg) crg.put("ag_" + drg, "1", 21600);
+    if (!agentWho_(d, owner)) return;
+    var mo2 = low.match(/^\s*(?:oublie|supprime|retire|enleve) (?:la )?regle\s*(?:n°|numero|no)?\s*(\d+)/);
+    if (mo2) { var lr2 = agentReglesList_(), n2 = Number(mo2[1]); if (n2 >= 1 && n2 <= lr2.length) { var vieille = lr2.splice(n2 - 1, 1)[0]; PropertiesService.getScriptProperties().setProperty("AGENT_REGLES", JSON.stringify(lr2)); agentReply_("🗑️ Règle oubliée : « " + vieille + " »"); } else agentReply_("🤔 Je n'ai pas de règle " + n2 + ". Écris *#règles* pour voir la liste."); return; }
+    var regle = String(txt).replace(/^\s*(désormais|dorénavant|desormais|dorenavant|à partir de maintenant|a partir de maintenant|nouvelle règle|retiens( que| bien| ça)?|règle\s*:)\s*,?\s*/i, "").trim();
+    regle = regle.charAt(0).toUpperCase() + regle.slice(1);
+    var pq2 = agentPending_(), qr = { key: "regle" + Date.now(), at: Date.now(), t: "📘 Nouvelle règle :\n« " + regle.slice(0, 300) + " »\n\nJe la retiens pour toujours ?", o: [{ l: "Oui, retiens", a: { regle: regle } }, { l: "Non, laisse", a: { say: "👌 Pas retenu." } }] };
+    PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(qr)); agentLog_("Wilfried", txt, "📘 Règle proposée");
+    agentReply_(qr.t + "\n\n1️⃣ Oui, retiens\n2️⃣ Non, laisse"); return;
+  }
   var sujet0 = self && !m ? (/nouveau depart|nouveau debut|(on )?repar(t|tir|tons) (de|a) zero|remise a zero|on recommence (tout|a zero)/.test(low) ? "depart" : agentDemande_(txt)) : "";
   if (sujet0) { // « on fait X » : la demande du boss passe AVANT le parcours ; Cédric fait X jusqu'au bout, puis reprend
     var dfo = String(d.key.id || ""), cfo = CacheService.getScriptCache();
@@ -561,7 +575,7 @@ function agentChat_(txt) {
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + (function () { try { return agentStats_(); } catch (e) { return ""; } })() + "\n\n" + (function () { try { return agentMois_(); } catch (e) { return ""; } })() +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: ctx.slice(0, 32000) }) });
+    payload: JSON.stringify({ k: waKey_(), ask: txt.slice(0, 1500), context: (agentReglesTxt_() + ctx).slice(0, 32000) }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() !== 200) throw new Error(j.error || "L'IA ne répond pas pour le moment.");
   var reply = String(j.reply || "").trim(), cmd = String(j.cmd || "").trim(), out = { res: "💬 " + reply, info: reply, row: "" };
@@ -648,6 +662,10 @@ function agentXtrApply_(x) {
   else { var cn = agentCaisseNow_(); if (cn && !cn.old) out.push("💵 En main d'après moi : " + fmtF_(cn.now)); }
   return "✅ Enregistré\n" + out.join("\n");
 }
+// Règles apprises : « désormais, quand je dis X, fais Y ». Gardées dans AGENT_REGLES, données à l'IA à chaque message.
+function agentReglesList_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_REGLES") || "[]"); } catch (e) { return []; } }
+function agentReglesTxt_() { var l = agentReglesList_(); return l.length ? "RÈGLES DONNÉES PAR WILFRIED (à suivre TOUJOURS, elles passent avant tes habitudes) :\n" + l.map(function (r, i) { return (i + 1) + ". " + r; }).join("\n") + "\n\n" : ""; }
+function agentRegles_() { var l = agentReglesList_(); return l.length ? "📘 *Mes règles*\n" + l.map(function (r, i) { return (i + 1) + ". " + r; }).join("\n") + "\n\nPour en retirer une : *oublie la règle* et son numéro." : "📘 Pas encore de règle. Dis-moi « désormais… » et je retiens."; }
 // « #prix kit barbe 6500 » : change le prix de vente du catalogue (onglet Stock). Sans montant : la liste des prix.
 function agentPrix_(body) {
   var t = noAcc_(body).replace(/(\d)[\s.](?=\d{3}\b)/g, "$1"), m = t.match(/(\d{3,7})/), p = agentProd_(body);
@@ -1450,6 +1468,7 @@ function agentDo_(a, q) {
   if (!a) return "👍";
   if (a.xtr) return agentXtrApply_(a.xtr);
   if (a.lbl) LBL_TODO_.push(a.lbl);
+  if (a.regle) { var lr = agentReglesList_(); lr.push(String(a.regle).slice(0, 300)); PropertiesService.getScriptProperties().setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + "). Écris *#règles* pour les voir."; }
   if (a.ecnote) { agentLog_("🔎 Écart", "Écart de caisse non expliqué : " + fmtF_(a.ecnote), "à revoir à la clôture"); return "📝 Je le note. On le recherche ensemble à la clôture du soir."; }
   if (a.caiPlus) { var pc = PropertiesService.getScriptProperties(), cc = {}; try { cc = JSON.parse(pc.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
     if (cc.m !== undefined) { cc.m += Number(a.caiPlus) || 0; pc.setProperty("AGENT_CAISSE", JSON.stringify(cc)); }
