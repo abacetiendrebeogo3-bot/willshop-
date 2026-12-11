@@ -199,6 +199,7 @@ function waWebhook_(e) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var sh = msgSheet_(); if (sh.getRange(1, 8).getValue() !== "Pub") sh.getRange(1, 8).setValue("Pub"); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows); }
   finally { lock.releaseLock(); }
+  try { agentPointFixe_(); } catch (e) {} // 15 h, 17 h… : le déclencheur ne passe que toutes les 2 h, le premier message reçu après l'heure lance le point
   try { agentVeille_(rows); } catch (e) {}
   rows.forEach(function (r) { if (r[3] !== "IN") return; var dv = agentRdvDate_(r[4], r[0]), d0 = new Date(String(r[0]).slice(0, 10) + "T00:00:00Z").getTime();
     if (dv > d0) LBL_TODO_.push([r[1], [dv - d0 === 86400000 ? "Demain" : "RDV"], []]); }); // « je prends demain » / « jeudi »
@@ -840,15 +841,20 @@ function agentRelance_() {
 // ---------- Tour de l'agent (09/12) : UNE question à la fois, réponses par chiffre (1, 2, 3) ----------
 // Toutes les 2 h de 8 h à 21 h (déclencheur agentTour). Règles simples, sans IA (gratuit).
 // Une question en attente est gardée dans la propriété AGENT_Q ; Wilfried répond « 1 », « 2 »… et la suivante arrive tout de suite.
+// Points argent + stock à heures fixes (choix de Wilfried, 11/12) : 12 h, 15 h, 17 h, 20 h. Appelé par le tour ET à chaque message reçu.
+function agentPointFixe_() {
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), q = agentPending_();
+  var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
+  if ([12, 15, 17, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
+  pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return true;
+}
 function agentTour() {
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
   try { agentGarde_(h); } catch (e) {}
   if (h < 8 || h > 21) return;
   var q = agentPending_();
   // Points argent + stock à heures fixes (choix de Wilfried, 11/12) : 12 h, 15 h, 17 h, 20 h. Déclencheur agentTour : TOUTES LES HEURES.
-  var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
-  if ([12, 15, 17, 20].indexOf(h) >= 0 && pr0.getProperty("AGENT_FINH") !== cle && agentMatinDay_() && !agentWaitOn_() && !(q && Date.now() - q.at < 10 * 60000)) {
-    pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return; }
+  if (agentPointFixe_()) return;
   if (h % 2) return; // les autres tours : heures paires seulement
   if (q && Date.now() - q.at < 2 * 3600000) return; // il n'a pas encore répondu : on n'en rajoute pas
   if (agentWaitOn_()) return;
