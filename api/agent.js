@@ -8,7 +8,7 @@ const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1
 // Mode discussion : l'IA lit le contexte (envoyé par le Sheet) et répond court. Elle peut choisir UNE commande #,
 // que le Sheet exécute ensuite avec ses propres vérifications. Elle ne peut rien envoyer aux clients.
 const MODEL = process.env.ANTHROPIC_MODEL_QUICK || process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
-const TOOL = { name: "executer", description: "Exécute UNE commande de l'agent WillShop. Syntaxes : `#argent sortie|entree MONTANT quoi [willy|wilty|caisse]` — plusieurs dépenses dans UN SEUL #argent, avec CHAQUE montant et son objet : `#argent sortie wifi 750, café 150, arachide 100, eau 50` (n'en oublie aucune) ou `#argent point [semaine|mois]` (argent perso du boss) ; `#cmd Nom, 70123456, Produit, Lieu, Prix[, demain]` (nouvelle commande, numéro à 8 chiffres obligatoire) ; `#payé ligne N [om|moov]` (commande livrée et payée, espèces par défaut ; ajoute le montant s'il est différent) ; `#modif ligne N …` (modifier une commande existante : `annulée`, `reportée demain` ou `reportée jeudi`, `prix 6500`, `lieu Tanghin`, `livrée` [om], `payée` [om], `confirmée`, `injoignable`, `en livraison`, `note …` ; on peut en combiner) ; `#relance` (liste des clients à relancer avec liens) ; `#jour` ; `#stock` ; `#frais livraison MONTANT` ou `#frais expedition MONTANT` (ce que coûte une livraison payée au livreur / une expédition par car) ; `#sauvegarde` (copie du Sheet). Refus ou retour : `#modif ligne N refusée motif …` (stock remis si elle était livrée, caisse corrigée si remboursé).",
+const TOOL = { name: "executer", description: "Exécute UNE commande de l'agent WillShop. Syntaxes : `#argent sortie|entree MONTANT quoi [willy|wilty|caisse]` — plusieurs dépenses dans UN SEUL #argent, avec CHAQUE montant et son objet : `#argent sortie wifi 750, café 150, arachide 100, eau 50` (n'en oublie aucune) ou `#argent point [semaine|mois]` (argent perso du boss) ; `#cmd Nom, 70123456, Produit, Lieu, Prix[, demain]` (nouvelle commande, numéro à 8 chiffres obligatoire) ; `#payé ligne N [om|moov]` (commande livrée et payée, espèces par défaut ; ajoute le montant s'il est différent) ; `#modif ligne N …` (modifier une commande existante : `annulée`, `reportée demain` ou `reportée jeudi`, `prix 6500`, `lieu Tanghin`, `livrée` [om], `payée` [om], `confirmée`, `injoignable`, `en livraison`, `note …` ; on peut en combiner) ; `#relance` (liste des clients à relancer avec liens) ; `#jour` ; `#stock` ; `#frais livraison MONTANT` ou `#frais expedition MONTANT` (ce que coûte une livraison payée au livreur / une expédition par car) ; `#sauvegarde` (copie du Sheet) ; `#prix Produit MONTANT` (changer le prix de vente du catalogue, ex. s'il dit « le kit barbe c'est 6500 ») ou `#prix` seul (voir les prix). Refus ou retour : `#modif ligne N refusée motif …` (stock remis si elle était livrée, caisse corrigée si remboursé).",
   input_schema: { type: "object", properties: { commande: { type: "string", description: "La commande exacte, qui commence par #" } }, required: ["commande"] } };
 // Note vocale : Evolution donne l'audio (base64), puis Groq Whisper (gratuit dans la limite du forfait gratuit) ou OpenAI le transcrit.
 async function listen(a) {
@@ -66,6 +66,31 @@ async function think(ask, context) {
   const reply = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
   const t = (j.content || []).find(c => c.type === "tool_use" && c.name === "executer");
   return { reply, cmd: t && t.input && typeof t.input.commande === "string" ? t.input.commande.slice(0, 300) : "" };
+}
+
+// Message « fourre-tout » du boss (souvent un vocal) : caisse, dépenses, pub, stock… → données structurées, que Cédric lui fait confirmer.
+const XTR_TOOL = { name: "noter", description: "Tout ce que Wilfried dit dans son message, rangé.",
+  input_schema: { type: "object", properties: {
+    caisse: { type: "number", description: "Argent qu'il a en main MAINTENANT (cash + Orange Money), s'il le dit. Sinon 0." },
+    pub: { type: "array", items: { type: "object", properties: { montant: { type: "number" }, jour: { type: "string", enum: ["hier", "aujourdhui"] } }, required: ["montant", "jour"] }, description: "Argent mis dans la publicité Facebook/TikTok." },
+    depenses: { type: "array", items: { type: "object", properties: { montant: { type: "number" }, objet: { type: "string", description: "1 à 3 mots : essence, connexion, dîner, gym, Nescafé…" }, activite: { type: "string", enum: ["Perso", "WillShop", "Willy Tiendre", "Wilty"] }, plus_tard: { type: "boolean", description: "true s'il dit que ce n'est pas encore payé / à payer plus tard" } }, required: ["montant", "objet"] }, description: "TOUTES les dépenses citées, une par ligne, sans en oublier aucune (sauf la pub)." },
+    entrees: { type: "array", items: { type: "object", properties: { montant: { type: "number" }, objet: { type: "string" }, activite: { type: "string", enum: ["Perso", "WillShop", "Willy Tiendre", "Wilty"] } }, required: ["montant", "objet"] }, description: "Argent reçu qui n'est PAS une vente WillShop (formation, cachet, cadeau…)." },
+    stock: { type: "array", items: { type: "object", properties: { produit: { type: "string", description: "Nom EXACT pris dans la liste des produits" }, qte: { type: "number" } }, required: ["produit", "qte"] }, description: "Nombre de pièces qu'il A en ce moment (compté), par produit." },
+    autre: { type: "string", description: "Ce qui n'entre dans aucune case (question, commande client, etc.), en une phrase. Vide sinon." } },
+    required: ["depenses"] } };
+async function extract(x) {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return { error: "cle" };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 1200, output_config: { effort: "low" }, tool_choice: { type: "tool", name: "noter" }, tools: [XTR_TOOL],
+      system: "Tu ranges ce que dit Wilfried (patron de WillShop à Ouagadougou) à son assistant. Son message vient souvent d'un vocal transcrit : fautes possibles, nombres en lettres (« mille » = 1000, « deux mille cinq cents » = 2500, « 15.000 » = 15000). " +
+        "N'invente rien, n'oublie aucune dépense. « unités » et « mégas » = crédit téléphone/connexion. « J'ai X en caisse » = caisse. « J'ai 4 green mask » = stock compté. Produits : " + String(x.produits || "").slice(0, 500),
+      messages: [{ role: "user", content: String(x.text || "").slice(0, 3000) }] }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return { error: "ia" };
+  const t = (j.content || []).find(c => c.type === "tool_use");
+  return { data: t ? t.input : null };
 }
 
 // Coach du soir : relit les discussions clients du jour et dit à Wilfried ce qui aurait pu être mieux fait.
@@ -159,12 +184,13 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
     if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Clé refusée" });
     if (body.relmsg) return res.status(200).json(await relmsg(body.relmsg));
     if (body.label) return res.status(200).json(await labels(body.label));
+    if (body.xtr) return res.status(200).json(await extract(body.xtr));
     if (convs) return res.status(200).json(await coach(convs));
     if (ask) return res.status(200).json(await think(ask, String(body.context || "").slice(0, 32000)));
     if (body.audio) { try { const t = await listen(body.audio); return res.status(200).json(typeof t === "string" ? { text: t } : t); } catch (e) { return res.status(e.code || 502).json({ error: e.message }); } }
