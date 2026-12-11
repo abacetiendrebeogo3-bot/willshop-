@@ -825,6 +825,11 @@ function agentTour() {
   try { agentGarde_(h); } catch (e) {}
   if (h < 8 || h > 21) return;
   var q = agentPending_();
+  // Points argent + stock à heures fixes (choix de Wilfried, 11/12) : 12 h, 15 h, 17 h, 20 h. Déclencheur agentTour : TOUTES LES HEURES.
+  var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
+  if ([12, 15, 17, 20].indexOf(h) >= 0 && pr0.getProperty("AGENT_FINH") !== cle && agentMatinDay_() && !agentWaitOn_() && !(q && Date.now() - q.at < 10 * 60000)) {
+    pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return; }
+  if (h % 2) return; // les autres tours : heures paires seulement
   if (q && Date.now() - q.at < 2 * 3600000) return; // il n'a pas encore répondu : on n'en rajoute pas
   if (agentWaitOn_()) return;
   if (h >= 9 && !agentMatinDay_()) { agentMatin(); return; }
@@ -1220,15 +1225,18 @@ function agentDemande_(txt) {
   return /(ordre|on (commence|fait|regarde|va|passe|s'?occupe|gere|se concentre)|travaill|bosse|d'?abord|commenc|faisons|passons|occupons|occupe|concentr|point|regl|organis|mettre a jour|fais|gere|lance|vo(ir|ie|yons)|regarde|je veux qu.?on)/.test(low) ? agentSujet_(low) : "";
 }
 function agentSujet_(low) { for (var k in AGENT_SUJETS_) if (AGENT_SUJETS_[k].re.test(low)) return k; return ""; }
-function agentFocus_(sujet) {
+function agentFocus_(sujet, intro, court) {
   var pr = PropertiesService.getScriptProperties(), o = {}, S = AGENT_SUJETS_[sujet] || AGENT_SUJETS_.argent;
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
-  if (o.k && S.ph === 1) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); } // on refait tout le point argent
+  if (o.d !== agentToday_()) o = { d: agentToday_(), k: [] };
+  if (S.ph === 1) { o.k = o.k.filter(function (k) { return ["mcai", "mpub", "mdep", "mcash", "mstk", "minv", "mbase"].indexOf(k) < 0; }); // on refait tout le point argent
+    if (court) o.k.push("mcai", "mpub"); // point de la journée : pas besoin de reparler d'hier
+    pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
   if (o.k) { o.k = o.k.filter(function (k) { return k !== "mgo" + S.ph; }); pr.setProperty("AGENT_SKIP", JSON.stringify(o)); }
   if (!agentMatinList_().some(function (x) { return x.ph === S.ph && !x.gate; })) { agentReply_("👌 Rien en attente pour " + (sujet === "argent" ? "l'argent" : sujet === "rdv" ? "les rendez-vous" : "les " + sujet) + " en ce moment."); return; }
   pr.setProperty("AGENT_FOCUS", JSON.stringify({ s: sujet, ph: S.ph, at: Date.now() }));
   pr.deleteProperty("AGENT_Q"); pr.deleteProperty("AGENT_WAIT");
-  agentAsk_(null, S.go + " Rien d'autre tant que ce n'est pas fini.");
+  agentAsk_(null, intro || S.go + " Rien d'autre tant que ce n'est pas fini.");
 }
 function agentWaitOn_() { var w = null; try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {} return !!(w && Date.now() - w.at < 30 * 60000); }
 // Le matin : tant que le point argent n'est pas fait, aucune autre question (après 7 h). Lance le bonjour s'il n'est pas encore parti.
