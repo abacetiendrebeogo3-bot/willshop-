@@ -524,7 +524,8 @@ function agentMsg_(d, gjid, owner) {
   if (pq1 && pq1.cli && ligne) { var rw1 = agentRows_().filter(function (r) { return String(r.row) === String(ligne); })[0];
     if (rw1 && last8_(rw1[6]) === last8_(pq1.cli.t)) { // il a répondu en phrase sur CE client et c'est fait : la question est close, on ne la repose pas
       agentSkip_(pq1.key); PropertiesService.getScriptProperties().deleteProperty("AGENT_Q"); PropertiesService.getScriptProperties().setProperty("AGENT_LAST", JSON.stringify({ row: rw1.row, at: Date.now() }));
-      if (agentMatinOn_() || agentFocusOn_()) { agentAsk_(null, info || res); return; } pq1 = null; } } // : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
+      if (agentMatinOn_() || agentFocusOn_()) { agentAsk_(null, info || res); return; } pq1 = null; } }
+  if (self && ligne && !agentPending_() && agentDejaQ_()) { agentAsk_(null, info || res); return; } // paiement noté après le compte de caisse : Cédric demande tout de suite s'il l'ajoute // : on répond COURT, puis un 2e petit message « On reprend ? » (la fiche revient seulement après « oui »)
   if (self) agentReply_(info || res);
   if (pq1) { if (/^back/.test(pq1.key)) pq1 = pq1.o[0].a.back;
     if (low.length >= 25 || /\d/.test(low)) { pq1.at = Date.now(); PropertiesService.getScriptProperties().setProperty("AGENT_Q", JSON.stringify(pq1)); // la question en cours revient tout de suite, sans « On reprend ? »
@@ -1520,7 +1521,7 @@ function agentLate_(txt, vocal, d, owner) {
   if (/Livr/.test(dt)) agentSkip_("liv" + la.row); if (/[Pp]ay/.test(dt)) agentSkip_("pay" + la.row);
   agentLog_("Wilfried", "Détail : " + txt, dt);
   var pq = agentPending_();
-  if (pq && pq.row === la.row) agentAsk_(null, "➕ " + dt); else agentReply_("➕ " + dt);
+  if ((pq && pq.row === la.row) || (!pq && agentDejaQ_())) agentAsk_(null, "➕ " + dt); else agentReply_("➕ " + dt); // un paiement après le compte de caisse : « j'ajoute, ou c'est déjà dedans ? »
   return true;
 }
 function agentDo_(a, q) {
