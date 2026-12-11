@@ -400,7 +400,7 @@ function agentDeterministe_(txt, low) {
   if (/^(bonjour|bonsoir|salut|slt|bjr|bsr|hello|coucou|yo)\b[\s\S]{0,25}$/.test(low)) return true;
   if (/^\s*(pause|stop|on reprend|reprenons|point|fais le point|matin|coach|on travaille|je te consacre)\b/.test(low)) return true;
   if (/desormais|dorenavant|retiens (bien )?que|nouvelle regle|oublie la regle|mise au point|nouveau depart|nouveau debut/.test(low)) return true;
-  try { if (agentDemande_(txt)) return true; } catch (e) {}
+  try { if (low.split(/\s+/).length <= 6 && !/\bpas\b|\btu\b|pourquoi|deja|encore/.test(low) && agentDemande_(txt)) return true; } catch (e) {} // « on fait les relances » ; une plainte (« tu me parles de relance ») va au cerveau
   return false;
 }
 var AGENT_ARGENT_OUTILS_ = { caisse: 1, argent: 1, pub: 1 };
@@ -488,7 +488,7 @@ function agentCerveau_(txt, vocal) {
   if (sujet) { if (dire && dire !== "👍") agentReply_(dire); agentFocus_(sujet); return true; }
   if (dire) agentReply_(dire); else agentReply_("👍");
   if (!pq && (agentMatinOn_() || agentFocusOn_() || agentDejaQ_())) { agentAsk_(null, ""); return true; }
-  var parleDe = pq && pq.cli && pq.cli.who && dire.toLowerCase().indexOf(String(pq.cli.who).toLowerCase()) >= 0; // il vient de parler de ce client : pas besoin de reposer la question tout de suite
+  var parleDe = pq && pq.cli && pq.cli.who && dire.toLowerCase().indexOf(String(pq.cli.who).toLowerCase()) >= 0 || /\?\s*\S{0,4}\s*$|dis[ -](le[ -])?moi|confirme|redis/i.test(dire); // il vient de parler de ce client, ou il attend SA réponse : on ne pose rien d'autre // il vient de parler de ce client : pas besoin de reposer la question tout de suite
   if (pq && !ferme && !parleDe && !(pq.rv && Date.now() - pq.rv < 4 * 60000) && Date.now() - (pq.at || 0) > 60000 && !agentQPerime_(pq)) { pq.at = Date.now(); pq.rv = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(pq)); agentReply_("↩️ On revient à ça 👇\n\n" + agentQTxt_(pq)); }
   else if (pq && agentQPerime_(pq)) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); }
   return true;
@@ -909,7 +909,7 @@ function waLabel_(tel, add, del) {
 function agentCashParse_(txt, force) {
   var t = noAcc_(String(txt)).toLowerCase().replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1");
   if (/^\s*#/.test(t) || /\?/.test(t) || agentProd_(txt) || /(?:\+?226[\s.]*)?\b\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2}\b/.test(String(txt))) return null;
-  if (/\b(depense|depenses|achete|paye|payer|pris|mis|envoye|donne|pubs?|publicite|retire|stock|vendu|encaisse)\b/.test(t)) return null;
+  if (/\b(depense|depenses|achete|paye|payer|pris|mis|envoye|donne|pubs?|publicite|retire|stock|vendu)\b|encaiss|recu\b|gagne/.test(t)) return null; // « je viens d'encaisser 6500 » = une rentrée, JAMAIS le compte de caisse
   var all = (t.match(/\d{2,9}/g) || []).filter(function (v) { return Number(v) >= 50; });
   if (!all.length || all.length > 3) return null; // trop de chiffres : l'IA s'en charge (récap « J'ai compris »)
   if (!force && !/caisse|en main|en tout|au total|total|orange|\bom\b|mobile money|moov|\bcash\b|liquide|espece/.test(t)) return null;
