@@ -990,7 +990,9 @@ function agentDit_(q, fait, retour) {
   var brut = agentQTxt_(q); // fixe aussi l'attente d'une réponse écrite si besoin
   if (agentArgentQ_(q) || !agentCerveauOn_()) return (fait ? fait + "\n\n" : "") + (retour ? "Au fait, on revient à ça 👇\n\n" : "") + brut;
   try {
-    var tl = agentQTel_(q) || "", qt = String(q.t || "").replace(/\n?📱[^\n]*/g, "").replace(/^🤖\s*/, "");
+    var t0 = String(q.t || ""), mt = t0.match(/📱\s*([\d ]{8,14})/), ml = t0.match(/https:\/\/(?:wshop-r\.vercel\.app|wa\.me)\/\S+/);
+    var tl = mt || ml ? "\n📱 " + (mt ? mt[1].trim() : "") + (ml ? (mt ? " · " : "") + "💬 " + ml[0] : "") : (agentQTel_(q) || "");
+    var qt = t0.replace(/\n?📱[^\n]*/g, "").replace(/\n?💬\s*https?:\/\/\S+/g, "").replace(/^🤖\s*/, "");
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ k: waKey_(), voix: { q: qt, choix: (q.o || []).map(function (o) { return o.l; }), fait: fait || "", retour: !!retour, hist: agentHist_(6) } }) });
     var j = JSON.parse(r.getContentText() || "{}");
