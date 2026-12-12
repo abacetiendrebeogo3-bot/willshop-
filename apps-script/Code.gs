@@ -173,6 +173,7 @@ function waWebhook_(e) {
   var ev = String(body.event || "").toLowerCase().replace(/_/g, ".");
   if (ev && ev !== "messages.upsert" && ev !== "send.message") return { ok: true, ignored: ev };
   try { agentRappels_(); } catch (e) {}
+  try { agentTunnelChk_(); } catch (e) {}
   if (String(e.parameter.i || "") === "cedric") return waCedric_(body); // puce de Cédric : seuls les messages du boss sont lus
   var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
   var rows = [], cache = CacheService.getScriptCache();
@@ -245,6 +246,7 @@ function waLink_(t, k, c, p) {
     : k === "c" ? bj + "Je reviens vers toi pour ton " + p + " 😊\nTu as une question ? Je suis là pour t'aider 🙏"
     : k === "x" ? bj + "Pour t'envoyer ton " + p + ", fais le dépôt Orange Money (produit + 1 000 F d'expédition) et on expédie aujourd'hui même 🚌\nTu es dans quelle ville ?"
     : k === "e" ? bj + "Ton " + p + " est parti 🚌 Tu as pu récupérer ton colis à la gare ? 😊"
+    : k === "t" ? bj + "Tu as laissé ton numéro sur notre page pour le " + p + " 😊\nIl ne reste plus qu'à valider ta commande. On te livre aujourd'hui ? 🛵"
     : k === "m" ? bj + "Comme on avait dit, je reviens vers toi pour le " + p + " 😊\nOn te le livre aujourd'hui ?"
     : bj + "Tu as regardé le " + p + " sur notre page.\nTu as une question ? On peut te livrer aujourd'hui même 🛵";
   return lienCourt_(d, msg);
@@ -345,6 +347,72 @@ function agentCartes_() {
   } else rows = rows.filter(function (r) { return o.k.indexOf(key(r)) < 0; });
   rows.slice(0, 5).forEach(function (r) { agentReply_(agentCarte_(r)); o.k.push(key(r)); });
   o.k = o.k.slice(-300); pr.setProperty("AGENT_CARTES", JSON.stringify(o));
+}
+// ---------- Tunnel chat → Cédric (12/12, choix de Wilfried : A + B + C) ----------
+// A. Commande du tunnel : Cédric prévient tout de suite (produit, quartier, jour, prix, lien). Wilfried appelle puis dit « confirmée », « injoignable » ou « annulée ».
+//    Confirmée → elle part dans les cartes « 📦 Livraison à faire ». Pas de réponse → rappel 1 h après (3 fois au plus).
+// B. Numéro laissé sans commander : alerte 2 min après (le temps de voir s'il finit), avec un message de relance prêt.
+// C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
+// Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
+var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} }
+function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
+  if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
+  ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
+}
+function agentTunnelRows_(nb) { // les dernières lignes de Commandes venues d'un tunnel (colonne M « Session » remplie, Source vide ou « Tunnel »)
+  var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow(); if (n < 2) return [];
+  var from = Math.max(2, n - (nb || 80) + 1), v = cm.getRange(from, 1, n - from + 1, 26).getValues(), dv = cm.getRange(from, 1, n - from + 1, 26).getDisplayValues();
+  return dv.map(function (r, i) { r.row = from + i; r.at = v[i][0] instanceof Date ? v[i][0].getTime() : new Date(String(r[0]).replace(" ", "T")).getTime() || 0; return r; })
+    .filter(function (r) { return r[12] && !/^MANUEL/i.test(r[12]) && (!r[21] || /tunnel/i.test(r[21])) && last8_(r[6]); });
+}
+function agentTunnelChk_(force) {
+  if (AGENT_DRY_) return;
+  var c = CacheService.getScriptCache(); if (!force && c.get("tun_chk")) return; c.put("tun_chk", "1", 40);
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")); if (h < 7 || h >= 22) return; // la nuit : on garde pour 7 h
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    var pr = PropertiesService.getScriptProperties(), o = null, now = Date.now(), M = 60000;
+    try { o = JSON.parse(pr.getProperty("AGENT_TUN") || "null"); } catch (e) {}
+    var rows = agentTunnelRows_(80);
+    if (!o) { o = { c: {}, p: {} }; rows.forEach(function (r) { if (now - r.at > 30 * M) { o.c[r.row] = [now, 9]; o.p[r.row] = 1; } }); } // 1re fois : pas tout l'historique
+    var nm = function (r) { return cli_(r) || "Client du tunnel"; };
+    var info = function (r) { var p = prix_(r); return r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · " + fmtF_(p) : "") + (r[5] ? "\n📍 " + r[5] : r[4] ? "\n📍 " + r[4] : "") + (r[7] ? " · 📅 " + r[7] : ""); };
+    var envoye = 0;
+    rows.forEach(function (r) {
+      if (envoye >= 3 || now - r.at > 12 * 3600000) return;
+      var tel = last8_(r[6]), st = String(r[8]);
+      if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
+        var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
+        var rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
+          "\n👉 " + waLink_(tel, "n", cli_(r), r[1]) + "\n\n📞 Appelle pour confirmer, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
+        agentReply_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
+        if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
+          o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }] };
+          if (pq && !/^tun/.test(pq.key)) q.prev = pq; pr.setProperty("AGENT_Q", JSON.stringify(q)); }
+        agentLog_("🛒 Tunnel", "Commande L" + r.row + " " + r[1] + " " + tel, txt);
+      } else if (/^prosp/i.test(st) && !o.p[r.row] && now - r.at >= TUN_ATTENTE_MIN_ * M) { // ----- B. numéro laissé sans commander -----
+        var tx2 = "📲 *Numéro laissé sans commander*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) + "\nIl s'est arrêté avant « Commander », il y a " + Math.round((now - r.at) / M) + " min." +
+          "\n👉 " + waLink_(tel, "t", cli_(r), r[1]) + "\n\n🔥 Écris-lui vite, le message est déjà prêt.";
+        agentReply_(tx2); envoye++; o.p[r.row] = 1; agentLog_("📲 Tunnel", "Prospect L" + r.row + " " + r[1] + " " + tel, tx2);
+      }
+    });
+    var keep = {}; rows.forEach(function (r) { keep[r.row] = 1; }); // on oublie les vieilles lignes
+    Object.keys(o.c).forEach(function (k) { if (!keep[k]) delete o.c[k]; }); Object.keys(o.p).forEach(function (k) { if (!keep[k]) delete o.p[k]; });
+    pr.setProperty("AGENT_TUN", JSON.stringify(o));
+  } finally { lock.releaseLock(); }
+}
+// C. « 🌐 Tunnel aujourd'hui : 40 visites · 6 numéros · 3 commandes (Green Mask 2, Kit Barbe 1) »
+function agentTunnelChiffres_() {
+  var ss = ss_(), d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), jour = function (v) { return v instanceof Date && Utilities.formatDate(v, "GMT", "yyyyMMdd") === d; };
+  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0, vis = 0;
+  if (vn >= 2) vs.getRange(Math.max(2, vn - 600), 1, vn - Math.max(2, vn - 600) + 1, 1).getValues().forEach(function (r) { if (jour(r[0])) vis++; });
+  var num = 0, cmd = 0, par = {};
+  agentTunnelRows_(150).forEach(function (r) { if (Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") !== d) return; num++;
+    if (!/^prosp/i.test(r[8])) { cmd++; par[r[1]] = (par[r[1]] || 0) + 1; } });
+  if (!vis && !num) return "🌐 Tunnel aujourd'hui : personne pour l'instant.";
+  return "🌐 Tunnel aujourd'hui : *" + vis + "* visite" + (vis > 1 ? "s" : "") + " · *" + num + "* numéro" + (num > 1 ? "s" : "") + " · *" + cmd + "* commande" + (cmd > 1 ? "s" : "") +
+    (cmd ? " (" + Object.keys(par).map(function (k) { return k + " " + par[k]; }).join(", ") + ")" : "") + (vis ? " · " + Math.round(cmd * 100 / vis) + " % achètent" : "");
 }
 function agentCiteQ_(cite) {
   var mt = String(cite).match(/\((\d{2} \d{2} \d{2} \d{2})\)/); if (!mt) return;
@@ -1333,7 +1401,8 @@ function agentPointFixe_() {
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), q = agentPending_();
   var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
   if ([12, 15, 17, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
-  pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return true;
+  pr0.setProperty("AGENT_FINH", cle); var tch = ""; try { tch = "\n" + agentTunnelChiffres_(); } catch (e) {}
+  agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*" + tch, true); return true;
 }
 // Rappels posés par le cerveau : vérifiés à chaque message WhatsApp reçu (les clients écrivent souvent) et à chaque tour.
 function agentRappels_() {
@@ -1345,6 +1414,8 @@ function agentRappels_() {
 }
 function agentTour() {
   try { agentRappels_(); } catch (e) {}
+  try { if (!PropertiesService.getScriptProperties().getProperty("TUN_TRIG")) { installerTunnel(); PropertiesService.getScriptProperties().setProperty("TUN_TRIG", "1"); } } catch (e) {}
+  try { agentTunnelChk_(true); } catch (e) {}
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
   try { agentGarde_(h); } catch (e) {}
   if (h < 8 || h > 21) return;
