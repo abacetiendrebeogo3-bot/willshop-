@@ -773,9 +773,9 @@ function agentMsg_(d, gjid, owner) {
     if (dg) cg.put("ag_" + dg, "1", 21600);
     if (!agentWho_(d, owner)) return;
     agentLog_("Wilfried", txt, "👋");
-    if (/^\s*(pause|stop|on (arrete|stop|fait une pause)|je (dois|vais) (aller|partir|livrer)|je reviens)/.test(low)) { agentPause_(); agentReply_("⏸️ OK, pause. Bonne route 🛵\nÉcris *on reprend* quand tu reviens : on continue au même endroit."); return; }
+    if (/^\s*(pause|stop|on (arrete|stop|fait une pause)|je (dois|vais) (aller|partir|livrer)|je reviens)/.test(low)) { agentPause_(); agentReply_(agentNat_("Pause notée. Quand il revient, il te dit qu'on reprend et on continue au même endroit.", txt) || "⏸️ OK, pause. Bonne route 🛵\nÉcris *on reprend* quand tu reviens : on continue au même endroit."); return; }
     if (/^\s*(on (reprend|continue)|reprenons|continuons|je suis (la|de retour)|me revoila|on peut continuer)/.test(low)) { agentReprise_("💪 On reprend là où on s'était arrêtés."); return; }
-    agentBonjour_(); return;
+    agentBonjour_(txt); return;
   }
   if (self && !m && (/^\s*(desormais|dorenavant|a partir de maintenant|a l'?avenir|nouvelle regle|retiens (que|bien|ca)|regle\s*:)/.test(low) || /\b(desormais|dorenavant)\b/.test(low) && low.length < 400) || self && !m && /^\s*(oublie|supprime|retire|enleve) (la )?regle\s*(n°|numero|no)?\s*\d+/.test(low)) {
     var drg = String(d.key.id || ""), crg = CacheService.getScriptCache();
@@ -1042,15 +1042,15 @@ function agentQTel_(q) {
 // Voix de Cédric : la question (et ce qu'il vient de faire) réécrite par l'IA comme un collègue qui parle. Menus 1/2/3 gardés seulement pour l'argent.
 function agentArgentQ_(q) { return /^(cb|mcash|tenc|clocash|caj|deja|mcai|mpub|mdep|tpub|ecart|ec)/.test(q.key || "") || /💰|💵|caisse|en main|encaiss|j'ajoute|dépense|depense/i.test(q.t || ""); }
 function agentHist_(n) { try { var sh = agentSheet_(), m = sh.getLastRow(); if (m < 2) return ""; return sh.getRange(Math.max(2, m - n + 1), 2, Math.min(n, m - 1), 3).getDisplayValues().filter(function (h) { return !/Essai/.test(h[0]); }).map(function (h) { return /Question|Coach/.test(h[0]) ? "Toi (Cédric) : " + String(h[2]).replace(/^💬\s*/, "").slice(0, 300) : "Wilfried : " + String(h[1]).slice(0, 300) + "\nToi (Cédric) : " + String(h[2]).slice(0, 300); }).join("\n"); } catch (e) { return ""; } }
-function agentDit_(q, fait, retour) {
+function agentDit_(q, fait, retour, dit, force) {
   var brut = agentQTxt_(q); // fixe aussi l'attente d'une réponse écrite si besoin
-  if (agentArgentQ_(q) || !agentCerveauOn_()) return (fait ? fait + "\n\n" : "") + (retour ? "Au fait, on revient à ça 👇\n\n" : "") + brut;
+  if ((agentArgentQ_(q) && !force) || !agentCerveauOn_()) return (fait ? fait + "\n\n" : "") + (retour ? "Au fait, on revient à ça 👇\n\n" : "") + brut;
   try {
     var t0 = String(q.t || ""), mt = t0.match(/📱\s*([\d ]{8,14})/), ml = t0.match(/https:\/\/(?:wshop-r\.vercel\.app|wa\.me)\/\S+/);
     var tl = mt || ml ? "\n📱 " + (mt ? mt[1].trim() : "") + (ml ? (mt ? " · " : "") + "💬 " + ml[0] : "") : (agentQTel_(q) || "");
     var qt = t0.replace(/\n?📱[^\n]*/g, "").replace(/\n?💬\s*https?:\/\/\S+/g, "").replace(/^🤖\s*/, "");
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-      payload: JSON.stringify({ k: waKey_(), voix: { q: qt, choix: (q.o || []).map(function (o) { return o.l; }), fait: fait || "", retour: !!retour, hist: agentHist_(6) } }) });
+      payload: JSON.stringify({ k: waKey_(), voix: { q: qt, choix: (q.o || []).map(function (o) { return o.l; }), fait: fait || "", retour: !!retour, hist: agentHist_(6), dit: dit || "" } }) });
     var j = JSON.parse(r.getContentText() || "{}");
     if (r.getResponseCode() === 200 && j.text) return j.text + tl;
   } catch (e) {}
@@ -1686,13 +1686,23 @@ function agentPause_() { var pr = PropertiesService.getScriptProperties(), o = a
 function agentReprise_(prefix) { var pr = PropertiesService.getScriptProperties(), o = agentMatinDay_() || { d: agentToday_(), ph: 0 }; o.on = true; o.pause = false; pr.setProperty("AGENT_MATIN", JSON.stringify(o)); agentAsk_(null, prefix); }
 function agentBoss_() { var b = ""; try { b = (team_().filter(function (m) { return /direct|ceo/i.test(m.role) && m.actif !== false; })[0] || {}).nom || ""; } catch (e) {} return String(b).split(" ")[0]; }
 // « Bonjour » : on salue, puis on démarre (ou on reprend) la routine, une question à la fois
-function agentBonjour_() {
+// Phrase simple dite avec la voix de Cédric (IA) quand le cerveau est allumé ; "" sinon (on garde alors le texte tout fait).
+function agentNat_(info, dit) {
+  if (!agentCerveauOn_()) return "";
+  try { var t = agentDit_({ key: "nat", t: info, o: [] }, "", false, dit || ""); return /\n1️⃣/.test(t) ? "" : t; } catch (e) { return ""; }
+}
+function agentBonjour_(dit) {
   var o = agentMatinDay_(), pr = PropertiesService.getScriptProperties(), b = agentBoss_();
   var q = o && (o.pause || o.on) ? { key: "hello", t: "👋 Re" + (b ? " " + b : "") + " ! On reprend là où on s'était arrêtés ?", o: [{ l: "Oui 💪", a: { go: 1 } }, { l: "Pas maintenant", a: { say: "👌 Écris *on reprend* quand tu es prêt." } }] }
     : o && !o.on && !o.pause && !o.wait ? null
     : { key: "hello", t: (Number(Utilities.formatDate(new Date(), "GMT", "H")) >= 16 ? "🌙 Bonsoir" + (b ? " " + b : "") + " ! On fait le point argent avant de continuer ?" : "☀️ Bonjour" + (b ? " " + b : "") + " ! C'est Cédric. Bien réveillé ? 😊"), o: [{ l: "Oui 💪", a: { go: 1, neuf: !o || !!o.wait } }, { l: "Pas encore 😴", a: { say: "😄 OK, écris-moi quand tu es prêt." } }] };
-  if (!q) { agentReply_("👋 Salut" + (b ? " " + b : "") + " ! La routine du jour est faite ✅\nÉcris *on travaille* si tu veux qu'on avance encore."); return; }
+  if (!q) { agentReply_(agentNat_("La routine du jour est déjà faite. S'il veut avancer encore (relances, commandes), tu es prêt.", dit) || "👋 Salut" + (b ? " " + b : "") + " ! La routine du jour est faite ✅\nÉcris *on travaille* si tu veux qu'on avance encore."); return; }
   q.at = Date.now(); pr.setProperty("AGENT_Q", JSON.stringify(q));
+  if (agentCerveauOn_()) { // Cédric naturel : il répond au salut et dit concrètement où on en est
+    var suite = ""; try { var l0 = agentMatinList_().filter(function (x) { return !x.gate; })[0]; if (l0) suite = String(l0.t || "").replace(/\n?📱[^\n]*/g, "").replace(/\n?💬\s*https?:\/\/\S+/g, "").slice(0, 300); } catch (e) {}
+    var q2 = JSON.parse(JSON.stringify(q)); if (suite && (o && (o.pause || o.on))) q2.t += " (La suite : " + suite + ")";
+    agentReply_(agentDit_(q2, "", false, dit, true)); return;
+  }
   agentReply_(q.t + "\n\n" + q.o.map(function (x, i) { return ["1️⃣", "2️⃣"][i] + " " + x.l; }).join("\n"));
 }
 // Cédric suit les discussions en direct : une commande possible → il demande tout de suite à Wilfried (une fois par client et par jour)

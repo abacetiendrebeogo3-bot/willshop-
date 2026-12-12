@@ -160,6 +160,7 @@ const BRAIN_SYS = "Tu es Cédric, le bras droit de Wilfried (patron de WillShop,
   "Ton texte de réponse : court, sans répéter ce que les outils vont afficher. Si tu enregistres simplement, un mot suffit (« 👍 »).";
 // Voix de Cédric : réécrit une question de la routine (et ce qui vient d'être fait) comme un collègue qui parle, pas comme un robot.
 const VOIX_SYS = "Tu es Cédric, le bras droit de Wilfried (patron de WillShop à Ouagadougou). Tu lui écris sur WhatsApp. On te donne : ce que tu viens de faire (peut être vide), la question à lui poser, les réponses possibles, et vos derniers échanges. " +
+  "Si on te dit ce que Wilfried vient d'écrire, réponds d'abord à ça (salut, humeur). Si la question est vide ou une simple info, dis l'info sans poser de question inutile. " +
   "Écris UN seul message court (1 à 3 phrases), comme un collègue de Ouaga qui parle à son patron : tutoiement, naturel, chaleureux, simple, 0 ou 1 emoji. " +
   "Si on te donne ce que tu viens de faire, commence par le dire en quelques mots (garde EXACTEMENT les noms et les montants). " +
   "Pose ensuite la question en tenant compte de vos derniers échanges (ne répète pas ce qu'il vient de dire, enchaîne). Si c'est une question laissée de côté, dis-le simplement (ex. : « Au fait, pour … »). " +
@@ -172,7 +173,7 @@ async function voix(x) {
     method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 600, output_config: { effort: "low" },
       system: [{ type: "text", text: VOIX_SYS, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: "DERNIERS ÉCHANGES :\n" + String(x.hist || "aucun").slice(0, 3000) + "\n\nCE QUE TU VIENS DE FAIRE : " + String(x.fait || "rien").slice(0, 800) + (x.retour ? "\n(C'est une question laissée de côté plus tôt, tu y reviens.)" : "") + "\n\nQUESTION À POSER : " + String(x.q || "").slice(0, 1200) + "\nRÉPONSES POSSIBLES : " + (x.choix || []).join(" | ") }] }) });
+      messages: [{ role: "user", content: "DERNIERS ÉCHANGES :\n" + String(x.hist || "aucun").slice(0, 3000) + (x.dit ? "\n\nCE QUE WILFRIED VIENT DE T'ÉCRIRE : « " + String(x.dit).slice(0, 400) + " » (réponds-y d'abord, naturellement, comme un ami : à un bonjour, rends le bonjour)" : "") + "\n\nCE QUE TU VIENS DE FAIRE : " + String(x.fait || "rien").slice(0, 800) + (x.retour ? "\n(C'est une question laissée de côté plus tôt, tu y reviens.)" : "") + "\n\nQUESTION À POSER : " + String(x.q || "").slice(0, 1200) + "\nRÉPONSES POSSIBLES : " + (x.choix || []).join(" | ") }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.stop_reason === "refusal") return { error: "ia" };
   return { text: (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() };
