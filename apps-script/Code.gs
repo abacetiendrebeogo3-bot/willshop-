@@ -96,6 +96,7 @@ function moveStock_(item, delta, type, by, note) {
 
 // ---------- Journal (suivi en direct) ----------
 function journal_(qui, action, row, client, detail) {
+  if (AGENT_CRED_) qui = "Cédric"; // tout ce que fait l'agent est signé Cédric (l'app le surligne)
   try { ss_().getSheetByName("Journal").appendRow([stamp_(), qui, action, row || "", client ? "'" + client : "", String(detail || "").slice(0, 200)]); } catch (e) {}
 }
 // ---------- Caisse : remises d'espèces des livreurs ----------
@@ -839,7 +840,7 @@ function agentMsg_(d, gjid, owner) {
     if (wt && (wt.w === "caisse" || wt.w === "clo") && Date.now() - wt.at < 2 * 3600000 || pqc && /^(mcash|tenc|clocash)/.test(pqc.key)) cpz = agentCashParse_(txt, true);
     if (cpz) { var mm = [0, String(cpz.m)];
       if (mm) { var cn0 = null; try { var fo0 = agentFocusOn_(); if (!(fo0 && fo0.s === "depart")) cn0 = agentCaisseNow_(); } catch (e) {} /* nouveau départ : pas d'écart, c'est la nouvelle base */ var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, om: cpz.om, cash: cpz.cash, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
+        pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, om: cpz.om, cash: cpz.cash, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] })); journal_("Cédric", "Caisse comptée : " + fmtF_(mt0), "", "", "");
         pw0.deleteProperty("AGENT_WAIT"); agentSkip_("mcash"); if (pqc && /^(mcash|tenc|clocash)/.test(pqc.key)) { agentSkip_(pqc.key); pw0.deleteProperty("AGENT_Q"); }
         var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + agentCashTxt_(cpz) + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "*.") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
         agentLog_("Wilfried", "Caisse : " + txt, sc);
@@ -1147,6 +1148,7 @@ function agentCashTxt_(c) { return c.om !== null && c.om !== undefined || c.cash
 function agentCashSet_(c) {
   var pr = PropertiesService.getScriptProperties();
   pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: c.m, om: c.om, cash: c.cash, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
+  journal_("Cédric", "Caisse comptée : " + fmtF_(c.m), "", "", "");
   agentSkip_("mcash"); return "✅ Noté : *" + fmtF_(c.m) + "* en main." + agentCashTxt_(c);
 }
 // Une question « montant » vient d'avoir sa réponse : on la range (plus de boutons « Je te dis » à cliquer)
@@ -2098,7 +2100,7 @@ function agentDo_(a, q) {
   if (a.regle) { var lr = agentReglesList_(); lr.push(String(a.regle).slice(0, 300)); PropertiesService.getScriptProperties().setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + "). Écris *#règles* pour les voir."; }
   if (a.ecnote) { agentLog_("🔎 Écart", "Écart de caisse non expliqué : " + fmtF_(a.ecnote), "à revoir à la clôture"); return "📝 Je le note. On le recherche ensemble à la clôture du soir."; }
   if (a.caiPlus) { var pc = PropertiesService.getScriptProperties(), cc = {}; try { cc = JSON.parse(pc.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
-    if (cc.m !== undefined) { cc.m += Number(a.caiPlus) || 0; pc.setProperty("AGENT_CAISSE", JSON.stringify(cc)); }
+    if (cc.m !== undefined) { cc.m += Number(a.caiPlus) || 0; cc.at = cc.at || Date.now(); pc.setProperty("AGENT_CAISSE", JSON.stringify(cc)); journal_("Cédric", "Caisse : + " + fmtF_(Number(a.caiPlus) || 0) + " ajoutés", "", "", ""); }
     var nc = agentCaisseNow_(); return "👍 Ajouté." + (nc && !nc.old ? "\n💵 En main : *" + fmtF_(nc.now) + "*" : ""); }
   if (a.deja) { var pd = PropertiesService.getScriptProperties(), dd = [], cd = {}; try { dd = JSON.parse(pd.getProperty("AGENT_DEJA") || "[]"); cd = JSON.parse(pd.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
     pd.setProperty("AGENT_DEJA", JSON.stringify(dd.filter(function (e) { return e.row !== a.deja; })));
@@ -2392,6 +2394,7 @@ function agentArgent_(body) {
   try { var sh = finSheet_(), d = "'" + Utilities.formatDate(now, "GMT", "dd/MM/yyyy");
     sh.getRange(sh.getLastRow() + 1, 1, items.length, 7).setValues(items.map(function (x) { return [d, x.entree ? "Entrée" : "Sortie", x.v, x.act, x.lab, caisse ? "Pris dans la caisse WillShop (sortie boss)" : "", now.toISOString()]; })); }
   finally { lock.releaseLock(); }
+  items.forEach(function (x) { if (caisse || x.act === "WillShop") journal_("Cédric", (x.entree ? "Entrée : " : "Dépense : ") + x.lab + " " + fmtF_(x.v), "", "", ""); }); // seulement l'argent WillShop (le perso reste privé)
   var sum = items.reduce(function (t, x) { return t + (x.entree ? x.v : -x.v); }, 0), lignes;
   if (items.length === 1) lignes = items[0].entree ? "✅ +" + fmtF_(items[0].v) + " · " + items[0].act : "✅ -" + fmtF_(items[0].v) + " · " + items[0].lab;
   else lignes = "✅ Noté (" + items.length + ") :\n" + items.map(function (x) { return (x.entree ? "➕ " : "➖ ") + x.lab + " " + fmtF_(x.v); }).join("\n") + "\n= *" + (sum < 0 ? "−" : "+") + fmtF_(Math.abs(sum)) + "*";
@@ -2463,6 +2466,11 @@ function api(action, cred, p) {
   if (action === "agentOk") return { ok: !!p && String(p.k || "") === waKey_() }; // pour api/agent.js
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
+  if (action === "ping") { // l'app demande toutes les 20 s : « quelque chose a changé ? » (lecture très légère)
+    var sg = [], ssp = ss_(); ["Journal", "Commandes", "Mouvements", "Caisse"].forEach(function (nm) { try { sg.push(ssp.getSheetByName(nm).getLastRow()); } catch (e) { sg.push(0); } });
+    try { sg.push(finSheet_().getLastRow()); } catch (e) {} try { sg.push((JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}").at) || 0); } catch (e) {}
+    return { sig: sg.join(".") };
+  }
 
   if (action === "data") {
     var ss = ss_(), sh = ss.getSheetByName("Commandes"), n = sh.getLastRow();
@@ -2678,6 +2686,7 @@ function api(action, cred, p) {
       var it = stockRows_().filter(function (x) { return x.produit === p.produit; })[0];
       if (!it) throw new Error("Produit introuvable");
       var q = Math.round(Number(p.qte) || 0);
+      journal_(me.nom, "Stock " + it.produit + " : " + (p.type === "entree" ? "+" + q + " reçus" : p.type === "perte" ? "−" + q + " (perte)" : "compté " + q), "", "", "");
       if (p.type === "entree") { if (q <= 0) throw new Error("Quantité invalide"); return { stock: moveStock_(it, q, "Entrée", me.nom, p.note) }; }
       if (p.type === "perte") { if (q <= 0) throw new Error("Quantité invalide"); return { stock: moveStock_(it, -q, "Perte / casse", me.nom, p.note) }; }
       if (p.type === "inventaire") { if (q < 0) throw new Error("Quantité invalide"); return { stock: moveStock_(it, q - it.stock, "Inventaire (compté : " + q + ")", me.nom, p.note) }; }
@@ -2746,6 +2755,7 @@ function api(action, cred, p) {
     var mt = Math.round(Number(p.montant));
     if (!(mt >= 0) || mt > 10000000) throw new Error("Montant invalide");
     var camp = String(p.campagne || "Kit Minceur").trim().slice(0, 60);
+    journal_(me.nom, "Pub du " + pd.slice(0, 5) + " : " + mt + " F", "", "", camp);
     var lk6 = LockService.getScriptLock(); lk6.waitLock(10000);
     try {
       var psh = pubSheet_(), rows = pubRows_(), at = -1;

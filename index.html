@@ -145,6 +145,10 @@ a.s-btn{text-decoration:none}a.s-btn svg{width:20px;height:20px}
 .simple .s-btn:not(.pri){margin-top:-10px}
 .s-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--bx);font:600 15px var(--sans);cursor:pointer}
 .db-alert{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:var(--warn-soft);border:1px solid var(--warn);border-radius:12px;padding:10px 12px;font:600 15px var(--sans);color:var(--ink);margin:8px 0 2px;cursor:pointer}.db-alert b{margin-left:auto;color:var(--warn)}
+.sync-bar{display:flex;align-items:center;gap:7px;margin:0 -2px 8px;padding:7px 12px;border-radius:12px;background:#E8F5EC;color:#1F6B3D;font:600 13px var(--sans)}.sync-bar i{width:8px;height:8px;border-radius:50%;background:#1F8A4C;flex:none;animation:syncp 1.6s infinite}.sync-bar.off{background:#FDECEA;color:#B3261E}.sync-bar.off i{background:#B3261E;animation:none}@keyframes syncp{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.sync-bar i{animation:none}}
+.ced-row{display:flex;gap:10px;padding:8px 6px;border-top:1px solid var(--line);font-size:14px}.ced-row:first-of-type{border-top:0}.ced-row .t{color:var(--mut);font-size:12px;flex:none;width:40px;padding-top:1px}.ced-row.new{background:#FFF6D6;border-radius:8px;border-top-color:transparent;animation:cedf 3s}@keyframes cedf{0%{background:#FFE27A}}
+.plus-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.plus-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:92px;padding:14px 12px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 15px var(--sans);text-align:left;cursor:pointer}.plus-grid button span{font:400 12.5px var(--sans);color:var(--mut)}.plus-grid .ic{font-size:22px}
+body.has-nav .wrap{padding-bottom:110px}
 .db-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--surface)}
 .db-card h2{font:600 13px var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}.db-card h2 span{color:var(--ink);text-transform:none;letter-spacing:0;font-weight:700}
 .db-money{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.db-money .m{background:var(--sunk);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}
@@ -645,6 +649,8 @@ const TEMPLATES_P = {
   14: "Dernier message 🙂 Si tu veux ton {produit}, réponds OUI et on te livre. Sinon pas de souci, bonne journée !"
 };
 const ICONS = {
+  s: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  plus: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
   orders: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
   clients: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.5 3.2-5 6-5s5.2 1.5 6 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.2 3 5"/>',
@@ -658,7 +664,7 @@ const ICONS = {
   wa: '<path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M9 10h.01M12.5 10h.01M16 10h.01"/>'
 };
 const ROLES = {
-  ceo:    [["home", "Accueil"], ["camp", "Campagne"], ["wa", "WhatsApp"], ["orders", "Commandes"], ["stock", "Stock"], ["team", "Équipe"], ["ai", "Assistant"]],
+  ceo:    [["s", "Aujourd'hui"], ["orders", "Commandes"], ["stock", "Argent·stock"], ["plus", "Plus"]],
   sales:  [["day", "Ma journée"], ["wa", "WhatsApp"], ["home", "Accueil"], ["orders", "Commandes"], ["clients", "Clients"], ["ai", "Assistant"]],
   driver: [["runs", "Livraisons"], ["history", "Historique"]]
 };
@@ -856,7 +862,7 @@ function applyData(d) {
     if (d.stock) stock = d.stock;
     if (d.moves) moves = d.moves;
     if (d.remises) remises = d.remises;
-    if (d.journal) journal = d.journal;
+    if (d.journal) { journal = d.journal; cedCheck(); }
     if (d.agent !== undefined) agentInfo = d.agent;
     if (d.tasks) tasks = d.tasks;
     if (d.pub) { pubRows = d.pub.map(r => ({ date: parseDate(r[0]), montant: Number(String(r[2]).replace(/\D/g, "")) || 0 })).filter(r => r.date); pubLoaded = true; }
@@ -1680,6 +1686,7 @@ function renderDash() {
   <section class="db-card"><h2>🛒 Commandes du jour <span>${tot}</span></h2>
     ${tot ? `<div class="db-bar">${ST.filter(x => x.n).map(x => `<i style="flex:${x.n};background:${x.s[3]}"></i>`).join("")}</div>` : ""}
     ${ST.map(x => row(`data-tabgo="orders" data-filter="${x.s[0]}"`, `<i class="dot" style="background:${x.s[3]}"></i>${x.s[1]}${x.s[2] && x.n ? ` <span class="x">${x.s[2]}</span>` : ""}`, x.n, !x.n)).join("")}</section>
+  ${cedFeedHtml(5)}
   <section class="db-card"><h2>📞 Relances</h2>
     ${row('data-tabgo="wa"', "💬 WhatsApp sans réponse", wa === null ? "…" : wa, wa === 0)}
     ${rel.map(r => row(`data-todo="${r[0]}"`, r[1], r[2], !r[2])).join("")}</section>
@@ -2491,6 +2498,11 @@ function bindCamp() {
   });
 }
 function renderStock() {
+  if (role === "ceo" && !stockOnly) return argentHtml() + renderStockOnly();
+  return renderStockOnly();
+}
+let stockOnly = false;
+function renderStockOnly() {
   const st = stockStats();
   const value = st.reduce((n, x) => n + Math.max(0, x.stock) * (x.achat || 0), 0);
   const card = x => {
@@ -3414,7 +3426,7 @@ async function loadSv(quiet) {
   svLoading = true; if (!quiet && tab === "wa") render();
   try { svData = await api("waData", { days: 14 }); svAt = Date.now(); svErr = ""; }
   catch (e) { svErr = e.message || "Erreur"; }
-  finally { svLoading = false; if (tab === "wa" || !quiet) render(); else renderTabs(); }
+  finally { svLoading = false; if (tab === "wa" || tab === "s" || tab === "stock" || tab === "plus" || !quiet) render(); else renderTabs(); } // la caisse de Cédric s'affiche dès qu'elle arrive
 }
 function svAlerts() { return svData ? svBuild(svData, orders).filter(a => !(svHidden[a.tel] && svHidden[a.tel] > Date.now())) : []; }
 function svBadge() { return svAlerts().filter(a => a.prio === "urgent").length; }
@@ -3607,13 +3619,61 @@ function bindSv() {
   });
 }
 
+/* ---------- Synchro avec Cédric (12/12) : l'app demande toutes les 20 s « quelque chose a changé ? » ---------- */
+let pingSig = null, pingOk = true, pingOff = false, cedSeen = null;
+async function pingTick() {
+  if (!cred || document.hidden || loading || (realRole || role) === "driver" || pingOff) return;
+  try {
+    const r = await api("ping", {}, 1); pingOk = true;
+    if (pingSig !== null && r.sig !== pingSig) { pingSig = r.sig; await load(true); } else pingSig = r.sig;
+  } catch (e) { if (/inconnue/i.test(e.message || "")) pingOff = true; else pingOk = false; }
+  syncTick();
+}
+setInterval(pingTick, 20000);
+setInterval(() => { if (pingOff && cred && !document.hidden && !loading) load(true); }, 60000); // ancien Apps Script : relecture chaque minute
+function syncAge() { if (!lastSync) return "…"; const s = Math.max(0, Math.round((Date.now() - lastSync.getTime()) / 1000)); return s < 60 ? "il y a " + s + " s" : "il y a " + Math.round(s / 60) + " min"; }
+function syncHtml() { return `<div class="sync-bar${pingOk ? "" : " off"}" id="syncBar"><i></i><span id="syncTxt">${pingOk ? "À jour avec Cédric · " + syncAge() : "Pas de réseau · dernière mise à jour " + syncAge()}</span></div>`; }
+function syncTick() { const b = document.getElementById("syncBar"); if (b) b.outerHTML = syncHtml(); }
+setInterval(syncTick, 5000);
+// Ce que Cédric a noté aujourd'hui (journal signé « Cédric »)
+const jKey = j => j[0] + "|" + j[2];
+function jTime(j) { const m = String(j[0]).match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/); return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0; }
+function cedEntries() { const t0 = today().getTime(); return journal.filter(j => /^c[ée]dric$/i.test(String(j[1]).trim()) && jTime(j) >= t0); }
+function cedCheck() {
+  const L = cedEntries();
+  if (cedSeen === null) { cedSeen = new Set(L.map(jKey)); return; }
+  const fresh = L.filter(j => !cedSeen.has(jKey(j)));
+  fresh.forEach(j => cedSeen.add(jKey(j)));
+  if (fresh.length && role === "ceo") toast("🤖 Cédric : " + String(fresh[0][2]).slice(0, 70) + (fresh.length > 1 ? " (+" + (fresh.length - 1) + ")" : ""));
+}
+function cedFeedHtml(max) {
+  const L = cedEntries(), now = Date.now();
+  return `<section class="db-card"><h2>🤖 Ce que Cédric vient de faire <span>${L.length || ""}</span></h2>
+    ${L.length ? L.slice(0, max || 5).map(j => `<div class="ced-row${now - jTime(j) < 15 * 60000 ? " new" : ""}"><span class="t">${esc(String(j[0]).slice(11, 16))}</span><span>${esc(j[2])}${j[5] ? ` <span class="x" style="color:var(--mut)">· ${esc(String(j[5]).slice(0, 60))}</span>` : ""}</span></div>`).join("")
+      : '<p class="db-note">Rien encore aujourd\'hui. Dès que Cédric note un paiement, une livraison, du stock ou la caisse, ça s\'affiche ici.</p>'}</section>`;
+}
+// Écran « Plus » : tout le reste, en grosses cases
+function renderPlus() {
+  const wa = svData ? svAlerts().length : 0;
+  const it = [["wa", "💬", "WhatsApp", wa ? wa + " sans réponse" : "Clients et connexion"], ["camp", "📣", "Campagne", "Pub et tunnel"], ["clients", "👥", "Clients", "Fidèles, à relancer"], ["team", "🧑‍🤝‍🧑", "Équipe", "Commerciale, livreur"], ["ai", "✨", "Assistant", "Pose une question"], ["home", "📋", "Ancien accueil", "Tâches et journal"]];
+  return `<h1>Plus</h1><div class="plus-grid">${it.map(x => `<button data-tabgo="${x[0]}"><span class="ic">${x[1]}</span>${esc(x[2])}<span>${esc(x[3])}</span></button>`).join("")}</div>`;
+}
+// Argent·stock : la caisse de Cédric (une seule caisse) puis le stock
+function argentHtml() {
+  const c = svData && svData.caisse;
+  const top = c && !c.old ? `<section class="db-card" style="margin-top:0"><h2>💵 En main maintenant</h2><div class="db-money"><div class="m main" style="flex:1;max-width:none;width:100%"><b>${nF(c.now)}</b><span>compté avec Cédric (${esc(c.j)})</span></div></div>
+    <p class="db-note">Base ${nF(c.base)}${c.enc ? " + ventes " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}. Pour corriger, dis-le à Cédric.</p></section>`
+    : `<section class="db-card" style="margin-top:0"><h2>💵 En main</h2><p class="db-note">Cédric n'a pas encore compté la caisse aujourd'hui. Écris-lui « j'ai … en main ».</p></section>`;
+  return `<h1>Argent et stock</h1>${top}<div style="margin-top:12px">${moneyHtml()}</div>`;
+}
+
 /* ---------- Rendu principal ---------- */
 function renderTabs() {
   const due = loaded ? salesBuckets() : null;
   const badge = { wa: svData ? svBadge() : 0, day: due ? Object.values(due).reduce((n, l) => n + l.length, 0) : 0, runs: loaded ? driverOrders().filter(o => isToDeliver(o) && (deliveryDate(o) || 0) < today().getTime() + DAY).length : 0 };
   document.getElementById("tabs").classList.toggle("n7", ROLES[role].length > 6);
-  document.getElementById("tabs").innerHTML = ROLES[role].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
+  document.getElementById("tabs").innerHTML = ROLES[role].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k || (k === "plus" && !ROLES[role].some(r => r[0] === tab) && tab !== "ov") || (k === "s" && tab === "ov")}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab === "s") { sGroup = null; } store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
 }
 function render() {
@@ -3621,18 +3681,18 @@ function render() {
   renderTabs();
   const fab = document.getElementById("fabAdd");
   if (fab) {
-    fab.hidden = !cred || role === "driver" || tab === "camp";
+    fab.hidden = !cred || role === "driver" || tab === "camp" || tab === "plus";
     fab.onclick = () => openOrderModal(filter === "promesses" ? "promesse" : "commande");
   }
   if (!cred) return renderLogin("");
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
   const simple = tab === "s";
-  document.getElementById("nav").hidden = true; document.body.classList.toggle("is-simple", simple);
+  const ceoNav = role === "ceo"; document.getElementById("nav").hidden = !ceoNav; document.body.classList.toggle("is-simple", simple); document.body.classList.toggle("has-nav", ceoNav);
   if (fab && (simple || tab === "ov")) fab.hidden = true;
   const y = window.scrollY;
-  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
-  view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
+  const R = { plus: renderPlus, s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
+  view.innerHTML = (role === "ceo" ? syncHtml() : "") + (simple || tab === "ov" || role === "ceo" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3847,7 +3907,7 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
-const APP_V = 77; // même numéro que willshop-vN dans sw.js
+const APP_V = 114; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -3995,7 +4055,7 @@ function dailyHtml() {
   const pub = pubFor(t0) || 0, reste = encaisse - pub - cout;
   const bilan = `<article class="card" style="margin-bottom:16px"><div class="eyebrow">📊 Bilan du jour</div>
     <div class="meta" style="color:var(--ink);font-size:15px;line-height:1.7;margin-top:6px">Commandes reçues : <b>${recues.length}</b> · Livrées : <b>${livrees.length}</b><br>Encaissé : <b>${F(encaisse)}</b>${realRole === "ceo" ? `<br>Pub : ${pubFor(t0) === null ? "pas saisie" : F(pub)}${cout ? " · Coût produits : " + F(cout) : ""}<br>Il reste : <b>${F(reste)}</b>` : ""}</div></article>`;
-  return iaHtml + eveHtml + bilan + (realRole === "ceo" ? moneyHtml() : "");
+  return iaHtml + eveHtml + bilan;
 }
 /* ---------- Argent (direction seulement, gardé dans CE téléphone : rien dans le Sheet) ---------- */
 const MONEY_DEF = { caisse: 0, at: "", pub: 3600, frais: 0, env: [{ nom: "Moi", type: "%", val: 40 }, { nom: "Épargne", type: "%", val: 30 }, { nom: "Réserve stock", type: "%", val: 30 }], valide: "" };
@@ -4015,12 +4075,14 @@ function moneyPlan(m) {
   return { oblig, reparti, trou, total: m.caisse };
 }
 function moneyHtml() {
-  const m = money(), pl = moneyPlan(m);
+  const m = money(), ced = svData && svData.caisse && !svData.caisse.old ? svData.caisse : null;
+  if (ced) m.caisse = Math.max(0, Math.round(ced.now)); // une seule caisse : celle de Cédric
+  const pl = moneyPlan(m);
   const line = x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span>${esc(x.nom)}</span><b>${F(x.montant)}</b></div>`;
   const envRows = m.env.map((e, i) => `<div style="display:flex;gap:6px;margin:5px 0;align-items:center"><input class="field" data-envn="${i}" value="${esc(e.nom)}" style="flex:2;min-width:0"><input class="field" data-envv="${i}" type="number" inputmode="numeric" value="${esc(e.val)}" style="flex:1;min-width:0"><select class="field" data-envt="${i}" style="flex:0 0 64px"><option ${e.type === "%" ? "selected" : ""}>%</option><option ${e.type === "F" ? "selected" : ""}>F</option></select><button class="btn small ghost" data-envdel="${i}" aria-label="Supprimer">✕</button></div>`).join("");
   return `<article class="card" style="margin-bottom:16px"><div class="eyebrow">💰 Mon argent</div>
-    <div style="display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="meta">J'ai sur moi :</span><input class="field" id="mCaisse" type="number" inputmode="numeric" value="${m.caisse || ""}" placeholder="Ex : 15000" style="flex:1;min-width:110px"><button class="btn small pri" id="mSave">OK</button></div>
-    ${m.at ? `<div class="meta">Mis à jour ${esc(m.at)}</div>` : ""}
+    ${ced ? `<div class="meta" style="margin:6px 0">Partage des <b>${F(m.caisse)}</b> en main (chiffre de Cédric).</div>` : `<div style="display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="meta">J'ai sur moi :</span><input class="field" id="mCaisse" type="number" inputmode="numeric" value="${m.caisse || ""}" placeholder="Ex : 15000" style="flex:1;min-width:110px"><button class="btn small pri" id="mSave">OK</button></div>`}
+    ${m.at && !ced ? `<div class="meta">Mis à jour ${esc(m.at)}</div>` : ""}
     ${m.caisse ? `<div style="margin-top:10px"><div class="meta" style="font-weight:600">1. D'abord l'obligatoire</div>${pl.oblig.map(line).join("") || '<div class="meta">Rien</div>'}
       ${pl.trou < 0 ? `<div class="banner warn" style="margin-top:6px">Il manque ${F(-pl.trou)} pour l'obligatoire. Baisse la pub ou attends les encaissements.</div>` : `<div class="meta" style="font-weight:600;margin-top:8px">2. Le reste (${F(pl.trou)}) dans tes enveloppes</div>${pl.reparti.map(line).join("")}`}
       <div class="actions" style="margin-top:8px"><button class="btn small pri" id="mOk">${m.valide ? "✅ Validé " + esc(m.valide) + " · revalider" : "✅ Valider ce partage"}</button></div></div>` : ""}
