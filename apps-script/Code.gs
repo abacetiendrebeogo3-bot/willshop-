@@ -184,7 +184,7 @@ function waWebhook_(e) {
     var jid = String(d.key.remoteJid || "");
     if (/@g\.us$/.test(jid)) { agentMsg_(d, jid, owner); return; } // groupes : seul le groupe Agent est lu
     if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
-    if (owner && d.key.fromMe && last8_(jid.split("@")[0].split(":")[0]) === owner) { agentUnParUn_(function () { agentMsg_(d, "moi", owner); }); return; } // « Message à moi-même » = agent
+    if (owner && d.key.fromMe && last8_(jid.split("@")[0].split(":")[0]) === owner) { agentUnParUn_(function () { agentMsg_(d, "moi", owner); try { agentCartes_(); } catch (e) {} }); return; } // « Message à moi-même » = agent
     if (!/@s\.whatsapp\.net$/.test(jid)) return; // groupes, statuts, chaînes : ignorés
     var tel = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
     if (tel.length < 8) return;
@@ -324,6 +324,28 @@ function agentCliRow_(tel) {
   return agentRows_().filter(function (r) { return last8_(r[6]) === t && !/^(livr|annul|echec|échec)/i.test(r[8]); }).slice(-1)[0] || null;
 }
 // Il répond en citant une question de Cédric sur un client (« Tu parles avec *Fils* (62 65 33 47) ») : cette question redevient la question en cours
+// Carte « Livraison à faire » : une par commande confirmée, envoyée dans la discussion avec Cédric.
+// Wilfried glisse la carte et dit « livré payé » : la citation (nom + numéro) dit à Cédric de quel client il s'agit.
+function agentCarte_(r) {
+  var nm = cli_(r) || "Client", tel = last8_(r[6]), p = prix_(r);
+  return "📦 *Livraison à faire*\n*" + nm + "*" + (tel ? " (" + telTxt_(tel) + ")" : "") + "\n" + r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · " + p.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " F" : "") +
+    (r[5] ? "\n📍 " + r[5] : "") + (r[7] ? " · 📅 " + r[7] : "") + "\n\n↩️ Quand c'est fait, glisse ce message et dis-moi « livré payé » (ou ce qui s'est passé).";
+}
+function agentCartes_() {
+  if (AGENT_DRY_) return;
+  var pr = PropertiesService.getScriptProperties(), o = null;
+  try { o = JSON.parse(pr.getProperty("AGENT_CARTES") || "null"); } catch (e) {}
+  var rows = agentRows_().filter(function (r) { return /^(confirm|en cours|en livr|a livrer|à livrer|exp)/i.test(r[8]) && !iaWait_(r) && last8_(r[6]); });
+  var key = function (r) { return r.row + ":" + last8_(r[6]); };
+  if (!o) { // première fois : seulement les commandes des 3 derniers jours (5 au plus), pas tout l'historique
+    var lim = Date.now() - 3 * 86400000;
+    var recent = rows.filter(function (r) { var d = new Date(String(r[0]).replace(" ", "T")); return !isNaN(d) && d.getTime() > lim; }).slice(-5);
+    o = { k: rows.filter(function (r) { return recent.indexOf(r) < 0; }).map(key) };
+    rows = recent;
+  } else rows = rows.filter(function (r) { return o.k.indexOf(key(r)) < 0; });
+  rows.slice(0, 5).forEach(function (r) { agentReply_(agentCarte_(r)); o.k.push(key(r)); });
+  o.k = o.k.slice(-300); pr.setProperty("AGENT_CARTES", JSON.stringify(o));
+}
 function agentCiteQ_(cite) {
   var mt = String(cite).match(/\((\d{2} \d{2} \d{2} \d{2})\)/); if (!mt) return;
   var tel = mt[1].replace(/\D/g, ""), pq = agentPending_(); if (pq && pq.cli && last8_(pq.cli.t) === tel) return;
@@ -618,7 +640,7 @@ function waCedric_(body) {
     if (id && c.get("cd_" + id)) return;
     if (id) c.put("cd_" + id, "1", 21600);
     d._boss = true; AGENT_SRC_ = "cedric"; n++;
-    agentUnParUn_(function () { agentMsg_(d, "moi", boss); });
+    agentUnParUn_(function () { agentMsg_(d, "moi", boss); try { agentCartes_(); } catch (e) {} });
   });
   return { ok: true, cedric: n };
 }
