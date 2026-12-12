@@ -172,6 +172,7 @@ function waWebhook_(e) {
   var body = JSON.parse((e.postData && e.postData.contents) || "{}");
   var ev = String(body.event || "").toLowerCase().replace(/_/g, ".");
   if (ev && ev !== "messages.upsert" && ev !== "send.message") return { ok: true, ignored: ev };
+  try { agentRappels_(); } catch (e) {}
   var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
   var rows = [], cache = CacheService.getScriptCache();
   var owner = last8_(String(body.sender || "").split("@")[0].split(":")[0]); // numéro branché
@@ -416,6 +417,7 @@ function agentCbTxt_(a) {
   if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
   if (a.name === "prix_produit") return "🏷 " + i.produit + " : " + fmtF_(i.prix);
   if (a.name === "regle") return "📘 Règle : " + i.texte;
+  if (a.name === "rappel") return "⏰ Rappel : " + i.texte + " (" + i.quand + ")";
   return "";
 }
 // Exécute UNE action. Renvoie le texte du résultat.
@@ -442,6 +444,10 @@ function agentCbFait_(a) {
   if (a.name === "stock") { var p = agentProd_(i.produit); if (!p) return "❓ Produit pas reconnu : " + i.produit;
     var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Math.round(Number(i.quantite) || 0), type: i.type === "recu" ? "entree" : "inventaire", note: "Agent (cerveau)" }); return "📦 " + p.produit + " : " + r.stock; }
   if (a.name === "prix_produit") return agentPrix_(i.produit + " " + Math.round(Number(i.prix) || 0));
+  if (a.name === "rappel") { var lr0 = []; try { lr0 = JSON.parse(pr.getProperty("AGENT_RAPPELS") || "[]"); } catch (e) {}
+    var mq = String(i.quand || "").match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/); if (!mq) return "❓ Je n'ai pas compris l'heure du rappel.";
+    var at = Date.UTC(+mq[1], +mq[2] - 1, +mq[3], +mq[4], +mq[5]); lr0.push({ at: at, t: String(i.texte).slice(0, 300) }); pr.setProperty("AGENT_RAPPELS", JSON.stringify(lr0.slice(-50)));
+    return "⏰ Je te le rappelle le " + mq[3] + "/" + mq[2] + " à " + mq[4] + "h" + mq[5] + "."; }
   if (a.name === "regle") { var lr = agentReglesList_(); lr.push(String(i.texte).slice(0, 300)); pr.setProperty("AGENT_REGLES", JSON.stringify(lr.slice(-40))); return "📘 Retenu (règle " + lr.length + ")"; }
   return "";
 }
@@ -1257,7 +1263,16 @@ function agentPointFixe_() {
   if ([12, 15, 17, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
   pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return true;
 }
+// Rappels posés par le cerveau : vérifiés à chaque message WhatsApp reçu (les clients écrivent souvent) et à chaque tour.
+function agentRappels_() {
+  var pr = PropertiesService.getScriptProperties(), l = []; try { l = JSON.parse(pr.getProperty("AGENT_RAPPELS") || "[]"); } catch (e) {}
+  if (!l.length) return; var now = Date.now(), dus = l.filter(function (r) { return r.at <= now; }); if (!dus.length) return;
+  var c = CacheService.getScriptCache(); if (c.get("rap_busy")) return; c.put("rap_busy", "1", 30);
+  pr.setProperty("AGENT_RAPPELS", JSON.stringify(l.filter(function (r) { return r.at > now; })));
+  dus.forEach(function (r) { agentReply_("⏰ " + r.t); });
+}
 function agentTour() {
+  try { agentRappels_(); } catch (e) {}
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
   try { agentGarde_(h); } catch (e) {}
   if (h < 8 || h > 21) return;
