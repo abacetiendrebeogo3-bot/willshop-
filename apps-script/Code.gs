@@ -402,6 +402,44 @@ function agentTunnelChk_(force) {
     pr.setProperty("AGENT_TUN", JSON.stringify(o));
   } finally { lock.releaseLock(); }
 }
+// Point tunnel toutes les 2 h (10, 12, 14, 16, 18 h) et bilan du soir à 20 h (demande de Wilfried, 12/12).
+// Visiteurs, étape où l'on décroche le plus, numéros laissés sans arriver sur WhatsApp, commandes ; le soir : ventes tunnel / WhatsApp.
+var TUN_CHAINE_ = [["Arrivée", "ouvrent la page"], ["Veut le produit", "disent oui"], ["Ville", "choisissent la ville"], ["Quartier", "donnent le quartier"], ["Jour", "choisissent le jour"], ["Numéro donné", "laissent leur numéro"], ["Commande", "appuient sur Commander"]];
+var TUN_ORDRE_ = ["Arrivée", "Question", "Étape 1", "Étape 2", "Étape 3", "Étape 4", "Étape 5", "Étape 6", "Raccourci commande", "Veut le produit", "Ville", "Quartier", "Jour", "Numéro donné", "Offre vue", "Commande"];
+function agentTunnelRapport_(soir) {
+  var ss = ss_(), D = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), d1 = Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"), d2 = Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy");
+  var auj = function (v) { return v instanceof Date ? Utilities.formatDate(v, "GMT", "yyyyMMdd") === D : String(v).indexOf(d1) >= 0 || String(v).indexOf(d2) >= 0; };
+  // 1. Visiteurs et décrochage (onglet Visites : une ligne par visiteur, D = étape la plus avancée)
+  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0, steps = [];
+  if (vn >= 2) { var f = Math.max(2, vn - 800); vs.getRange(f, 1, vn - f + 1, 4).getValues().forEach(function (r) { if (auj(r[0])) steps.push(TUN_ORDRE_.indexOf(String(r[3]))); }); }
+  var reach = TUN_CHAINE_.map(function (c) { var i = TUN_ORDRE_.indexOf(c[0]); return steps.filter(function (s) { return s >= i; }).length; });
+  // 2. Numéros et commandes du tunnel ; qui a vraiment écrit sur WhatsApp aujourd'hui
+  var rows = agentTunnelRows_(200).filter(function (r) { return Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") === D; });
+  var ecrit = {}; try { var ms = msgSheet_(), mn = ms.getLastRow(); if (mn >= 2) { var g = Math.max(2, mn - 3000); ms.getRange(g, 1, mn - g + 1, 4).getDisplayValues().forEach(function (m) { if (m[3] === "IN" && auj(m[0])) ecrit[last8_(m[1])] = 1; }); } } catch (e) {}
+  var cmd = rows.filter(function (r) { return !/^prosp/i.test(r[8]); }), pros = rows.filter(function (r) { return /^prosp/i.test(r[8]); });
+  var sansWa = rows.filter(function (r) { return !ecrit[last8_(r[6])]; });
+  if (!steps.length && !rows.length && !soir) return "";
+  var nNum = Math.max(reach[5], rows.length), court = { "Arrivée": "visiteurs", "Veut le produit": "oui", "Ville": "ville", "Quartier": "quartier", "Jour": "jour", "Numéro donné": "numéros", "Commande": "commandes" };
+  var t = (soir ? "🌙 *Tunnel du jour*" : "🌐 *Tunnel " + Utilities.formatDate(new Date(), "GMT", "H") + " h*") + "\n👀 " + steps.length + " visiteur" + (steps.length > 1 ? "s" : "") +
+    " → " + reach[1] + " oui → " + nNum + " numéro" + (nNum > 1 ? "s" : "") + " → *" + cmd.length + "* commande" + (cmd.length > 1 ? "s" : "");
+  var pire = -1, perte = 0; for (var i = 1; i < reach.length; i++) if (reach[i - 1] - reach[i] > perte) { perte = reach[i - 1] - reach[i]; pire = i; }
+  if (pire > 0) t += "\n📉 Ils décrochent avant « " + court[TUN_CHAINE_[pire][0]] + " » (" + perte + " sur " + reach[pire - 1] + ")";
+  if (sansWa.length) t += "\n⚠️ " + sansWa.length + " pas venu" + (sansWa.length > 1 ? "s" : "") + " sur WhatsApp : " + sansWa.slice(0, 3).map(function (r) { return telTxt_(last8_(r[6])); }).join(", ") + (sansWa.length > 3 ? "…" : "");
+  if (soir) { // ventes du jour : tunnel contre WhatsApp (les autres commandes : WhatsApp direct, notées par l'IA, à la main)
+    var tun = {}; agentTunnelRows_(400).forEach(function (r) { tun[r.row] = 1; });
+    var all = agentRows_(), c = { t: 0, w: 0 }, l = { t: 0, w: 0, tf: 0, wf: 0 };
+    all.forEach(function (r) { var k = tun[r.row] ? "t" : "w";
+      if (auj(r[0]) && !/^(prosp|annul|promesse)/i.test(r[8]) && !iaWait_(r)) c[k]++;
+      if (/^livr/i.test(r[8]) && auj(r[16])) { l[k]++; l[k + "f"] += prix_(r); } });
+    t += "\n💰 Ventes : 🌐 tunnel " + c.t + " (" + l.t + " livrée" + (l.t > 1 ? "s" : "") + ") · 💬 WhatsApp " + c.w + " (" + l.w + " livrée" + (l.w > 1 ? "s" : "") + ")";
+  }
+  return t;
+}
+function agentTunnelPoint_(h) {
+  if (AGENT_DRY_ || [10, 12, 14, 16, 18, 20].indexOf(h) < 0) return;
+  var pr = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h; if (pr.getProperty("TUN_RAP") === cle) return;
+  pr.setProperty("TUN_RAP", cle); var t = agentTunnelRapport_(h === 20); if (t) { agentReply_(t); agentLog_("🌐 Tunnel", "Point " + h + " h", t); }
+}
 // C. « 🌐 Tunnel aujourd'hui : 40 visites · 6 numéros · 3 commandes (Green Mask 2, Kit Barbe 1) »
 function agentTunnelChiffres_() {
   var ss = ss_(), d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), jour = function (v) { return v instanceof Date && Utilities.formatDate(v, "GMT", "yyyyMMdd") === d; };
@@ -1401,8 +1439,7 @@ function agentPointFixe_() {
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), q = agentPending_();
   var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
   if ([12, 15, 17, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
-  pr0.setProperty("AGENT_FINH", cle); var tch = ""; try { tch = "\n" + agentTunnelChiffres_(); } catch (e) {}
-  agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*" + tch, true); return true;
+  pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return true; // les chiffres du tunnel : point séparé toutes les 2 h (agentTunnelPoint_)
 }
 // Rappels posés par le cerveau : vérifiés à chaque message WhatsApp reçu (les clients écrivent souvent) et à chaque tour.
 function agentRappels_() {
@@ -1419,6 +1456,7 @@ function agentTour() {
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
   try { agentGarde_(h); } catch (e) {}
   if (h < 8 || h > 21) return;
+  try { agentTunnelPoint_(h); } catch (e) {} // point tunnel toutes les 2 h, bilan du soir à 20 h
   var q = agentPending_();
   // Points argent + stock à heures fixes (choix de Wilfried, 11/12) : 12 h, 15 h, 17 h, 20 h. Déclencheur agentTour : TOUTES LES HEURES.
   if (agentPointFixe_()) return;
