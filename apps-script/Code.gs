@@ -419,6 +419,7 @@ function agentCbTxt_(a) {
   if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
   if (a.name === "prix_produit") return "🏷 " + i.produit + " : " + fmtF_(i.prix);
   if (a.name === "regle") return "📘 Règle : " + i.texte;
+  if (a.name === "profil") return "📒 " + i.sujet + " : " + i.texte;
   if (a.name === "rappel") return "⏰ Rappel : " + i.texte + " (" + i.quand + ")";
   return "";
 }
@@ -447,6 +448,8 @@ function agentCbFait_(a) {
   if (a.name === "stock") { var p = agentProd_(i.produit); if (!p) return "❓ Produit pas reconnu : " + i.produit;
     var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Math.round(Number(i.quantite) || 0), type: i.type === "recu" ? "entree" : "inventaire", note: "Agent (cerveau)" }); return "📦 " + p.produit + " : " + r.stock; }
   if (a.name === "prix_produit") return agentPrix_(i.produit + " " + Math.round(Number(i.prix) || 0));
+  if (a.name === "profil") { var pf = {}; try { pf = JSON.parse(pr.getProperty("AGENT_PROFIL") || "{}"); } catch (e) {}
+    pf[String(i.sujet || "divers").toLowerCase().slice(0, 30)] = String(i.texte || "").slice(0, 500); pr.setProperty("AGENT_PROFIL", JSON.stringify(pf)); return "📒 Retenu (" + i.sujet + ")"; }
   if (a.name === "rappel") { var lr0 = []; try { lr0 = JSON.parse(pr.getProperty("AGENT_RAPPELS") || "[]"); } catch (e) {}
     var mq = String(i.quand || "").match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})/); if (!mq) return "❓ Je n'ai pas compris l'heure du rappel.";
     var at = Date.UTC(+mq[1], +mq[2] - 1, +mq[3], +mq[4], +mq[5]); lr0.push({ at: at, t: String(i.texte).slice(0, 300) }); pr.setProperty("AGENT_RAPPELS", JSON.stringify(lr0.slice(-50)));
@@ -466,7 +469,7 @@ function agentCerveau_(txt, vocal) {
   var nMont = (noAcc_(txt).replace(/(\d)[\s.](?=\d{3}(?!\d))/g, "$1").match(/\d{3,7}/g) || []).length;
   var dur = (vocal && txt.length > 160) || nMont >= 3 || txt.length > 350 || /ecart|bilan|mise au point|nouveau depart/.test(noAcc_(txt));
   var msg = (AGENT_CITE_ ? "[Il répond en citant ton message : « " + AGENT_CITE_.slice(0, 400).replace(/\n/g, " ") + " »]\n" : "") + (vocal ? "[Vocal transcrit] " : "") + txt;
-  var ctx = agentReglesTxt_() + agentCtx_() + (pq ? "\n\nQUESTION EN ATTENTE (posée par toi) : " + pq.t.replace(/\n/g, " ") + (pq.cli ? " [client : " + pq.cli.who + ", tél " + last8_(pq.cli.t) + "]" : "") : "\n\nAucune question en attente.");
+  var ctx = agentProfilTxt_() + agentReglesTxt_() + agentCtx_() + agentAttenteTxt_() + (pq ? "\n\nQUESTION EN ATTENTE (posée par toi) : " + pq.t.replace(/\n/g, " ") + (pq.cli ? " [client : " + pq.cli.who + ", tél " + last8_(pq.cli.t) + "]" : "") : "\n\nAucune question en attente.");
   var telQ = pq ? (pq.cli && pq.cli.t) || (pq.row ? ((agentRows_().filter(function (x) { return String(x.row) === String(pq.row); })[0] || [])[6]) : "") : "";
   if (telQ) { var cvq = ""; try { cvq = agentConvTel_(telQ); } catch (e) {} ctx += "\n\nDISCUSSION WHATSAPP AVEC LE CLIENT DE LA QUESTION EN ATTENTE (" + (pq.cli && pq.cli.who || "") + ", tél " + last8_(telQ) + ") :\n" + (cvq || "aucun message trouvé"); }
   var cat = stockRows_().map(function (s) { return s.produit + (s.vente ? " : " + s.vente + " F" : ""); }).join(" ; ");
@@ -483,6 +486,7 @@ function agentCerveau_(txt, vocal) {
     else if (agentCbArgent_(a)) argent.push(a); else now.push(a);
   });
   var fait = now.length ? agentCbTout_(now) : "";
+  if (ferme) { var wf = null; try { wf = JSON.parse(pr.getProperty("AGENT_WAIT") || "null"); } catch (e) {} if (wf && wf.w === "cmd") pr.deleteProperty("AGENT_WAIT"); }
   if (ferme && pq) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); pq = null; }
   agentLog_("Wilfried", txt, "🧠 " + (j.model || "") + " · " + (reply || "") + (acts.length ? " | " + acts.map(function (a) { return a.name; }).join(", ") : ""));
   var dire = [reply, fait].filter(String).join("\n");
@@ -888,6 +892,18 @@ function agentCtxRefresh_() { // après la réponse : on remet à jour ce qui a 
   var c = CacheService.getScriptCache();
   for (var k in AGENT_CTX_SLOW_) { var v = null; try { v = JSON.parse(c.get("ctx_" + k) || "null"); } catch (e) {} if (!v || Date.now() - v.at > 8 * 60000) agentCtxRefresh1_(k); }
 }
+// Profil de départ (12/12) : ce qu'on sait déjà. Wilfried le complète en parlant à Cédric (outil profil).
+function agentProfilSeed() {
+  var pr = PropertiesService.getScriptProperties(), pf = {}; try { pf = JSON.parse(pr.getProperty("AGENT_PROFIL") || "{}"); } catch (e) {}
+  var base = { "qui": "Wilfried Tiendrébeogo, entrepreneur à Ouagadougou. 4 casquettes : WillShop (e-commerce bien-être et cosmétique depuis 2021), Willy Tiendre (media buyer et formateur en marketing digital), Wilty (artiste afrobeat/RnB, chante aussi en orchestre dans les maquis), vibe coding (apps et SaaS avec l'IA).",
+    "willshop": "Vente par pubs Facebook vers WhatsApp, paiement à la livraison à Ouaga, expéditions en province. Produits : Green Mask 3 500 F, Kit Barbe 6 500 F, Kit Minceur, Kit Maca. Green Mask : marge ~2 500 F, viser ≤ 1 000 F de pub par vente livrée.",
+    "priorites": "Plan du 11/12 : 1) rendre Cédric fiable, 2) relancer les ventes avec le tunnel chat, 3) recruter une commerciale et un livreur. Objectif : redonner vie à WillShop. Il lance beaucoup d'idées à la fois : l'aider à prioriser ce qui rapporte vite.",
+    "argent": "Moyens limités, un seul porte-monnaie (perso et WillShop mélangés). Suivre chaque dépense." };
+  for (var k in base) if (!pf[k]) pf[k] = base[k];
+  pr.setProperty("AGENT_PROFIL", JSON.stringify(pf)); Logger.log(JSON.stringify(pf));
+}
+function agentProfilTxt_() { var pf = {}; try { pf = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_PROFIL") || "{}"); } catch (e) {} var k = Object.keys(pf); return "PROFIL DE WILFRIED (ce que tu sais de lui, pour le coacher) :\n" + (k.length ? k.map(function (x) { return "- " + x + " : " + pf[x]; }).join("\n") : "vide pour l'instant") + "\n\n"; }
+function agentAttenteTxt_() { var w = null; try { w = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_WAIT") || "null"); } catch (e) {} if (!w || Date.now() - w.at > 30 * 60000) return ""; return w.w === "cmd" && w.x ? "\n\nEN ATTENTE : tu attends les détails de la commande de " + (w.x.who || "?") + " (produit, prix, quartier, jour). AUCUNE commande n'est encore créée pour ce client. S'il dit que ce n'est pas une commande : fermer_question suffit." : ""; }
 function agentCtx_() {
   var open = agentRows_().filter(function (r) { return !/^(livr|annul|echec|échec)/i.test(r[8]) || isToday_(r[16]); }).slice(-60);
   var lignes = open.map(function (r) { return "L" + r.row + " | " + (cli_(r) || "?") + " | " + last8_(r[6]) + " | " + r[1] + " x" + r[2] + " | " + prix_(r) + " F | " + r[5] + " | " + (iaWait_(r) ? "À CONFIRMER (vue par l'IA, PAS validée par Wilfried, ne pas compter)" : r[8]) + " | jour: " + r[7] + (r[14] ? " | livreur: " + r[14] : "") + (r[15] ? " | payé: " + r[15] : "") + " | créée: " + String(r[0]).slice(0, 10); });
