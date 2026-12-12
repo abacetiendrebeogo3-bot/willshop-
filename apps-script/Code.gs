@@ -389,6 +389,8 @@ function agentCerveauOn_() { return PropertiesService.getScriptProperties().getP
 // Les cas simples restent au code (rapides, sans IA) : un chiffre de réponse, un montant attendu, bonjour, pause, point, règles…
 function agentDeterministe_(txt, low) {
   low = String(low || "").trim();
+  var bq = Number(PropertiesService.getScriptProperties().getProperty("AGENT_BRAINQ") || 0);
+  if (bq && Date.now() - bq < 10 * 60000 && !/^\s*[1-5](️?⃣)?\s*$/.test(low)) return false; // Cédric (le cerveau) vient de lui poser une question : sa réponse (« oui 35500f ») va au cerveau, pas à une vieille question
   if (/^\s*([1-5](️?⃣)?|oui|non|ok|okay|ouais|pas encore|plus tard|c'?est fait|fait|envoye|go|vas[ -]y|pret|deja|merci)\b[\s\S]{0,14}$/i.test(low)) return true;
   if (/^\s*[1-5](️?⃣)?[\s.,;:!)\-]/.test(low)) return true; // « 1, déjà livrée » : le choix + détails
   var pr = PropertiesService.getScriptProperties(), wt = null; try { wt = JSON.parse(pr.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
@@ -411,7 +413,7 @@ function agentCbTxt_(a) {
   var i = a.input || {}, P = { cash: "cash", om: "Orange Money", moov: "Moov Money" };
   if (a.name === "caisse") return "💵 En main : *" + fmtF_(i.montant) + "*" + agentCashTxt_({ om: Number(i.om) || null, cash: Number(i.cash) || null });
   if (a.name === "argent") return (i.sens === "entree" ? "➕ " : "➖ ") + i.objet + " " + fmtF_(i.montant) + (i.activite && i.activite !== "Perso" ? " · " + i.activite : "");
-  if (a.name === "pub") return "📣 Pub " + (i.jour === "aujourdhui" ? "d'aujourd'hui" : "d'hier") + " : " + fmtF_(i.montant);
+  if (a.name === "pub") { var cn = null; try { cn = agentCaisseNow_(); } catch (e) {} return "📣 Pub " + (i.jour === "aujourdhui" ? "d'aujourd'hui" : "d'hier") + " : " + fmtF_(i.montant) + (i.jour === "aujourdhui" && cn ? "\n💵 Elle sort de la caisse : " + fmtF_(cn.now) + " → *" + fmtF_(cn.now - Math.round(Number(i.montant) || 0)) + "*" : ""); }
   if (a.name === "commande_nouvelle") return "🛒 Nouvelle commande : *" + i.nom + "* · " + (Number(i.quantite) > 1 ? i.quantite + " " : "") + i.produit + (i.prix ? " · " + fmtF_(i.prix) : "") + (i.quartier ? " · 📍 " + i.quartier : "") + (i.jour ? " · 🗓 " + i.jour : "") + (i.deja_livree ? " · ✅ livrée" : "") + (i.paiement && i.paiement !== "aucun" ? " · 💰 payée " + P[i.paiement] : "");
   if (a.name === "commande_modifier") return "✏️ *" + agentCbNom_(i.ligne) + "* : " + [i.statut ? ({ confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée" + (i.jour ? " à " + i.jour : ""), injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" })[i.statut] : "", i.paiement ? "payée " + P[i.paiement] : "", i.produit ? i.produit : "", Number(i.prix) > 0 ? fmtF_(i.prix) : "", i.quartier ? "📍 " + i.quartier : "", i.note ? "📝 " + i.note : ""].filter(String).join(" · ");
   if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
@@ -428,6 +430,7 @@ function agentCbFait_(a) {
     if (cn0 && !cn0.old && Math.abs(cn0.now - c.m) >= 100) pr.setProperty("AGENT_ECART_PENDING", JSON.stringify({ e: c.m - cn0.now, at: Date.now() }));
     return t; }
   if (a.name === "argent") return agentArgent_((i.sens === "entree" ? "entree " : "sortie ") + Math.round(Number(i.montant) || 0) + " " + (i.activite && i.activite !== "Perso" ? i.activite + " " : "") + i.objet).split("\n💵")[0];
+  if (a.name === "pub" && i.jour === "aujourdhui" && !i._fin) { i._fin = 1; try { agentArgent_("sortie " + Math.round(Number(i.montant) || 0) + " WillShop pub Facebook"); } catch (e) {} } // la pub payée maintenant sort de la caisse
   if (a.name === "pub") { var auj = i.jour === "aujourdhui"; api("pubSet", AGENT_CRED_, { date: Utilities.formatDate(new Date(Date.now() - (auj ? 0 : 86400000)), "GMT", "dd/MM/yyyy"), montant: Math.round(Number(i.montant) || 0), campagne: "Total (agent)" }); agentSkip_(auj ? "tpub" : "mpub"); return "📣 Pub notée : " + fmtF_(i.montant); }
   if (a.name === "commande_nouvelle") { var P = { cash: "payée cash", om: "payée om", moov: "payée moov" };
     var rc = agentCmd_([i.nom || "Client", i.tel || "", (Number(i.quantite) > 1 ? i.quantite + " " : "") + i.produit + (i.prix ? " " + Math.round(i.prix) : "") + (i.quartier ? " " + i.quartier : "") + (i.jour ? " " + i.jour : "")].filter(String).join(", "));
@@ -483,8 +486,11 @@ function agentCerveau_(txt, vocal) {
   if (ferme && pq) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); pq = null; }
   agentLog_("Wilfried", txt, "🧠 " + (j.model || "") + " · " + (reply || "") + (acts.length ? " | " + acts.map(function (a) { return a.name; }).join(", ") : ""));
   var dire = [reply, fait].filter(String).join("\n");
+  if (/\?\s*\S{0,4}\s*$|dis[ -](le[ -])?moi|confirme|redis/i.test(reply) && !argent.length && !quest) pr.setProperty("AGENT_BRAINQ", String(Date.now())); else pr.deleteProperty("AGENT_BRAINQ");
   if (argent.length) { // l'argent : on montre avant d'écrire
-    var q = { key: "cb" + Date.now(), t: "📝 *Je note :*\n" + argent.map(agentCbTxt_).filter(String).join("\n") + "\n\nC'est juste ?", o: [{ l: "Oui", a: { cb: argent } }, { l: "Non, je corrige", a: { say: "👍 Redis-moi ce qui change." } }], at: Date.now() };
+    var dlt = 0, cnw = null; argent.forEach(function (a) { var ii = a.input || {}, v = Math.round(Number(ii.montant) || 0); if (a.name === "argent") dlt += ii.sens === "entree" ? v : -v; });
+    try { cnw = agentCaisseNow_(); } catch (e) {}
+    var q = { key: "cb" + Date.now(), t: "📝 *Je note :*\n" + argent.map(agentCbTxt_).filter(String).join("\n") + (dlt && cnw && !argent.some(function (a) { return a.name === "caisse"; }) ? "\n💵 Caisse : " + fmtF_(cnw.now) + " → *" + fmtF_(cnw.now + dlt) + "*" : "") + "\n\nC'est juste ?", o: [{ l: "Oui", a: { cb: argent } }, { l: "Non, je corrige", a: { say: "👍 Redis-moi ce qui change." } }], at: Date.now() };
     if (pq && !/^cb/.test(pq.key)) q.prev = pq;
     pr.setProperty("AGENT_Q", JSON.stringify(q)); if (dire && dire !== "👍") agentReply_(dire); agentReply_(agentQTxt_(q)); return true; }
   if (quest && quest.texte) {
@@ -1723,7 +1729,7 @@ function agentVeilleQs_(add, ph) {
   var v = []; try { v = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_VEILLE") || "[]"); } catch (e) {}
   v.filter(function (x) { return Date.now() - x.at < 86400000; }).forEach(function (x) {
     var who = x.who || telTxt_(x.t), q = { key: "veil" + x.t, t: "👀 Tu parles avec *" + who + "* (" + telTxt_(x.t) + ")\n" + (/^\[Vocal pas clair\]/.test(x.txt) ? "🎤 Il/elle a envoyé un vocal que je n'ai pas bien compris (mooré ?)" : (x.out ? "Tu as écrit" : "Il/elle a écrit") + " : « " + x.txt.replace(/^\[Vocal\]\s*/, "🎤 ") + " »") + "\n\nC'est une commande ?", cli: { t: x.t, who: who },
-      o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Quel produit, quel prix, quel quartier, et quand tu livres ?\n_(le produit, le prix, le quartier, le jour)_" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille.", lbl: [x.full.length > 8 ? x.full : x.t, ["À relancer"], []] } }, { l: "Déjà notée", a: { say: "👌" } }] };
+      o: [{ l: "Oui", a: { wait: "cmd", x: { t: x.full.length > 8 ? x.full : x.t, who: x.who }, say: "👍 Super ! Pour *" + (x.who || "ce client") + "*, c'est quel produit, à quel prix, dans quel quartier, et tu livres quand ?" } }, { l: "Non, pas encore", a: { say: "👌 Je surveille.", lbl: [x.full.length > 8 ? x.full : x.t, ["À relancer"], []] } }, { l: "Déjà notée", a: { say: "👌" } }] };
     try { var orw = agentCliRow_(x.t); if (orw) q.row = orw.row; } catch (e) {} // il a déjà une commande : une réponse en phrase (« annulée », « livrée »…) s'applique à elle
     if (ph !== undefined) q.ph = ph; add(q); });
 }
