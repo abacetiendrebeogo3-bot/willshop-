@@ -3464,8 +3464,8 @@ async function svAskAi(a, btn) {
   } catch (e) { banner("IA : " + esc(e.message)); }
   finally { svAiBusy = ""; render(); }
 }
-async function svWaCall(action) {
-  const r = await fetch("api/whatsapp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cred, action }) });
+async function svWaCall(action, inst) {
+  const r = await fetch("api/whatsapp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cred, action, inst: inst || "" }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Erreur");
   return j;
@@ -3485,6 +3485,37 @@ async function svWaDisconnect() {
   svWaBusy = true; render();
   try { svWa = await svWaCall("disconnect"); toast("WhatsApp déconnecté"); } catch (e) { banner(esc(e.message)); }
   finally { svWaBusy = false; render(); }
+}
+// Puce de Cédric : son propre WhatsApp, il n'écrit qu'à toi.
+let svCed = null, svCedQr = null, svCedBusy = false, svCedPoll = null;
+async function svCedStatus() { try { svCed = await svWaCall("status", "cedric"); } catch (e) { svCed = { state: "erreur", error: e.message }; } render(); }
+async function svCedConnect() {
+  svCedBusy = true; render();
+  try {
+    const j = await svWaCall("connect", "cedric"); svCed = j;
+    if (j.state === "attente") { svCedQr = { qr: j.qr, pairing: j.pairing }; clearInterval(svCedPoll); let n = 0;
+      svCedPoll = setInterval(async () => { n++; try { const s = await svWaCall("status", "cedric"); if (s.state === "connecte" || n > 40) { clearInterval(svCedPoll); svCedQr = null; svCed = s; if (s.state === "connecte") toast("Cédric est connecté ✓ Écris-lui « bonjour »"); render(); } } catch (e) {} }, 3000); }
+  } catch (e) { banner(esc(e.message)); }
+  finally { svCedBusy = false; render(); }
+}
+async function svCedDisconnect() {
+  if (!confirm("Déconnecter la puce de Cédric ? Il te répondra de nouveau dans « Message à moi-même ».")) return;
+  svCedBusy = true; render();
+  try { svCed = await svWaCall("disconnect", "cedric"); toast("Cédric déconnecté"); } catch (e) { banner(esc(e.message)); }
+  finally { svCedBusy = false; render(); }
+}
+function svCedCard() {
+  if (realRole !== "ceo") return "";
+  if (!svCed) { setTimeout(svCedStatus, 0); svCed = { state: "…" }; }
+  const st = svCed.state;
+  const label = st === "connecte" ? `Connecté${svCed.name ? " (" + esc(svCed.name) + ")" : ""}` : st === "attente" ? "En attente du scan" : st === "absent" || st === "deconnecte" ? "Pas connecté" : st === "erreur" ? esc(svCed.error || "Erreur") : "Vérification…";
+  const qr = svCedQr ? `<div class="sv-qr">${svCedQr.qr ? `<img alt="QR code WhatsApp de Cédric" src="${svCedQr.qr.startsWith("data:") ? svCedQr.qr : "data:image/png;base64," + svCedQr.qr}">` : ""}
+      ${svCedQr.pairing ? `<p class="meta">Ou code d'association : <b>${esc(svCedQr.pairing)}</b></p>` : ""}
+      <p class="meta">Sur le téléphone de <b>Cédric</b> : WhatsApp → ⋮ → <b>Appareils connectés</b> → <b>Connecter un appareil</b> → scanner ce code.</p></div>` : "";
+  return `<article class="card sv-conn"><div class="c-top"><div><div class="eyebrow">🤖 Puce de Cédric</div><div class="who" style="font-size:15px;margin-top:6px"><span class="sv-dot ${st === "connecte" ? "on" : st === "attente" ? "wait" : ""}"></span>${label}</div>
+      <div class="meta">Cédric t'écrit depuis son numéro, et à personne d'autre.</div></div></div>
+    ${qr}
+    <div class="actions">${st === "connecte" ? `<button class="btn small ghost" id="svCedDisc" ${svCedBusy ? "disabled" : ""}>Déconnecter</button>` : `<button class="btn small pri" id="svCedConn" ${svCedBusy ? "disabled" : ""}>${svCedBusy ? "Préparation…" : svCedQr ? "Nouveau QR code" : "Connecter Cédric"}</button>`}<button class="btn small ghost" id="svCedStat">Vérifier</button></div></article>`;
 }
 function svConnCard() {
   if (realRole !== "ceo") return "";
@@ -3531,6 +3562,7 @@ function renderSv() {
     .map(([k, l, c]) => `<button class="btn small ${svFilter === k ? "pri" : "ghost"}" data-sv-f="${k}">${l} <b>${c}</b></button>`).join("");
   return `<h1>Superviseur</h1><p class="sub">Qui répondre et qui relancer sur WhatsApp, maintenant.${lastMsg ? ` Dernier message : ${lastMsg.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.` : ""}</p>
     ${svConnCard()}
+    ${svCedCard()}
     ${health}
     ${svErr ? `<div class="banner err">${esc(svErr)}</div>` : ""}
     <div class="actions" style="margin:14px 0 10px">${chips}<button class="btn small ghost" id="svRefresh">${svLoading ? "Lecture…" : "Actualiser"}</button>${sample ? `<button class="btn small pri" id="svFind" ${svFindBusy ? "disabled" : ""}>🛒 ${svFindBusy ? "L'IA lit…" : "L'IA cherche les commandes"}</button>` : ""}${svAiReady && list.length ? `<button class="btn small pri" id="svAiAll" ${svAiAllBusy ? "disabled" : ""}>${I_SPARK} ${svAiAllBusy ? "L'IA écrit " + svAiAllBusy : "L'IA prépare tout"}</button>` : ""}</div>
@@ -3558,6 +3590,9 @@ function bindSv() {
   view.querySelectorAll("[data-aino]").forEach(b => b.onclick = () => aiRun(b.dataset.aino, false));
   view.querySelectorAll("[data-aied]").forEach(b => b.onclick = () => { aiEdit(b.dataset.aied); render(); });
   if (g("svConn")) g("svConn").onclick = svWaConnect;
+  if (g("svCedConn")) g("svCedConn").onclick = svCedConnect;
+  if (g("svCedDisc")) g("svCedDisc").onclick = svCedDisconnect;
+  if (g("svCedStat")) g("svCedStat").onclick = () => { svCed = { state: "…" }; render(); svCedStatus(); };
   if (g("svDisc")) g("svDisc").onclick = svWaDisconnect;
   if (g("svStat")) g("svStat").onclick = () => { svWa = { state: "…" }; render(); svWaStatus(); };
   view.querySelectorAll("[data-sv-f]").forEach(b => b.onclick = () => { svFilter = b.dataset.svF; render(); });

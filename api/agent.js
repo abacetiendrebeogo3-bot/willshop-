@@ -15,7 +15,7 @@ async function listen(a) {
   let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
   const ekey = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
-  const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
+  const instance = a.inst === "cedric" ? String(process.env.WA_INSTANCE_CEDRIC || "cedric").trim() : String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
   const groq = process.env.GROQ_API_KEY, oai = process.env.OPENAI_API_KEY;
   if (!groq && !oai) throw Object.assign(new Error("🔑 Pour les vocaux, ajoute GROQ_API_KEY dans Vercel (clé gratuite sur console.groq.com)."), { code: 503 });
   const m = await fetch(`${url}/chat/getBase64FromMediaMessage/${instance}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: ekey },
@@ -280,7 +280,7 @@ async function labels(L) {
   return { ok: true, done, missing };
 }
 
-const OWNER = { n: "", at: 0 }, OKKEY = { k: "", at: 0 };
+const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 };
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
@@ -313,6 +313,16 @@ module.exports = async function handler(req, res) {
       owner = String((inst && (inst.ownerJid || inst.owner || (inst.instance && inst.instance.owner))) || "").split("@")[0].split(":")[0].replace(/\D/g, "");
       if (owner.length >= 8) { OWNER.n = owner; OWNER.at = Date.now(); } }
     if (owner.length < 8) return res.status(409).json({ error: "Numéro branché inconnu" });
+    // Puce de Cédric connectée ? Il écrit au boss depuis SON numéro. Sinon, « Message à moi-même » comme avant.
+    const ced = String(process.env.WA_INSTANCE_CEDRIC || "cedric").trim();
+    if (!(CED.at && Date.now() - CED.at < 120000)) {
+      const cs = await fetch(`${url}/instance/connectionState/${ced}`, { headers: h }).then(r => r.ok ? r.json() : null).catch(() => null);
+      CED.ok = String((cs && (cs.instance && cs.instance.state || cs.state)) || "").toLowerCase() === "open"; CED.at = Date.now(); }
+    if (CED.ok) {
+      const s1 = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
+      if (s1.ok) return res.status(200).json({ ok: true, via: "cedric" });
+      CED.at = 0;
+    }
     const s = await fetch(`${url}/message/sendText/${instance}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
     return res.status(s.ok ? 200 : 502).json({ ok: s.ok });
   } catch (e) {

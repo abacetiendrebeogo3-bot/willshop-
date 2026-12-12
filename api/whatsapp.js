@@ -11,11 +11,11 @@ async function bridge(action, cred, p) {
   return j.data;
 }
 
-function evo() {
+function evo(inst) {
   let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
   const key = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
-  const instance = String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
+  const instance = inst === "cedric" ? String(process.env.WA_INSTANCE_CEDRIC || "cedric").trim() : String(process.env.WA_INSTANCE || "willshop_commerciale").trim();
   if (!url || !key) throw Object.assign(new Error("Ajoute EVOLUTION_API_URL et EVOLUTION_API_KEY dans les variables Vercel du projet willshop-app."), { code: 503 });
   const call = async (path, method = "GET", body) => {
     const r = await fetch(url + path, { method, headers: { "Content-Type": "application/json", apikey: key }, body: body ? JSON.stringify(body) : undefined });
@@ -48,14 +48,15 @@ module.exports = async function handler(req, res) {
   try {
     const me = await bridge("login", body.cred);
     if (me.role !== "ceo") return res.status(403).json({ error: "Réservé à la direction" });
-    const E = evo();
+    const ced = body.inst === "cedric"; // puce de Cédric : il n'écrit qu'au boss (api/agent.js)
+    const E = evo(ced ? "cedric" : "");
     const action = body.action || "status";
 
     if (action === "status") return res.status(200).json(await state(E));
 
     if (action === "connect") {
       const { key, url } = await bridge("waKey", body.cred);
-      const hook = `${url}?k=${key}`;
+      const hook = `${url}?k=${key}${ced ? "&i=cedric" : ""}`;
       let st = await state(E);
       if (st.state === "absent") {
         const c = await E.call("/instance/create", "POST", {

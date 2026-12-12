@@ -173,9 +173,12 @@ function waWebhook_(e) {
   var ev = String(body.event || "").toLowerCase().replace(/_/g, ".");
   if (ev && ev !== "messages.upsert" && ev !== "send.message") return { ok: true, ignored: ev };
   try { agentRappels_(); } catch (e) {}
+  if (String(e.parameter.i || "") === "cedric") return waCedric_(body); // puce de Cédric : seuls les messages du boss sont lus
   var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
   var rows = [], cache = CacheService.getScriptCache();
   var owner = last8_(String(body.sender || "").split("@")[0].split(":")[0]); // numéro branché
+  var wpr = PropertiesService.getScriptProperties(), ced = wpr.getProperty("CEDRIC_TEL") || "";
+  if (owner && wpr.getProperty("WA_OWNER") !== owner) wpr.setProperty("WA_OWNER", owner);
   list.forEach(function (d) {
     if (!d || !d.key) return;
     var jid = String(d.key.remoteJid || "");
@@ -185,7 +188,9 @@ function waWebhook_(e) {
     if (!/@s\.whatsapp\.net$/.test(jid)) return; // groupes, statuts, chaînes : ignorés
     var tel = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
     if (tel.length < 8) return;
+    if (ced && last8_(tel) === ced) return; // discussion avec Cédric (sa puce) : pas un client
     var x = waText_(d.message); if (!x) return;
+    if (/^\u2063/.test(String(x.t || ""))) return; // message de Cédric reçu sur le numéro du boss
     var id = String(d.key.id || "");
     if (id && cache.get("wa_" + id)) return;
     if (id) cache.put("wa_" + id, "1", 21600);
@@ -273,7 +278,7 @@ function lienOuvrir_(id) {
 function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
 function agentWho_(d, owner) {
   var t = team_().filter(function (m) { return m.actif; });
-  if (d.key.fromMe) { // numéro branché : le membre de l'équipe qui a ce numéro, sinon la Direction
+  if (d.key.fromMe || d._boss) { // numéro branché (ou le boss qui écrit à la puce de Cédric) : le membre de l'équipe qui a ce numéro, sinon la Direction
     return (owner && t.filter(function (m) { return last8_(m.tel) === owner; })[0]) || t.filter(function (m) { return roleOf_(m.role) === "ceo"; })[0] || null;
   }
   var c = [d.key.participantAlt, d.key.participantPn, d.participantPn, d.key.participant, d.participant].map(String)
@@ -594,6 +599,29 @@ function agentUnParUn_(fn) {
   c.put("ag_busy", "1", 60);
   try { fn(); } finally { c.remove("ag_busy"); }
 }
+// Puce de Cédric (instance Evolution « cedric ») : le boss écrit à Cédric comme à une personne. Pour l'instant, seuls les messages du boss sont traités.
+var AGENT_SRC_ = "";
+function waCedric_(body) {
+  var pr = PropertiesService.getScriptProperties();
+  var me = last8_(String(body.sender || "").split("@")[0].split(":")[0]);
+  if (me && pr.getProperty("CEDRIC_TEL") !== me) pr.setProperty("CEDRIC_TEL", me);
+  var boss = pr.getProperty("WA_OWNER") || "";
+  var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
+  var c = CacheService.getScriptCache(), n = 0;
+  list.forEach(function (d) {
+    if (!d || !d.key || d.key.fromMe) return;
+    var jid = String(d.key.remoteJid || "");
+    if (!/@(s\.whatsapp\.net|lid)$/.test(jid)) return;
+    if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
+    if (!boss || last8_(jid.split("@")[0].split(":")[0]) !== boss) return;
+    var id = String(d.key.id || "");
+    if (id && c.get("cd_" + id)) return;
+    if (id) c.put("cd_" + id, "1", 21600);
+    d._boss = true; AGENT_SRC_ = "cedric"; n++;
+    agentUnParUn_(function () { agentMsg_(d, "moi", boss); });
+  });
+  return { ok: true, cedric: n };
+}
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message), self = gjid === "moi";
   if (!x || (x.k !== "texte" && !(self && x.k === "audio"))) return;
@@ -604,7 +632,7 @@ function agentMsg_(d, gjid, owner) {
     c0.put("ag_" + did, "1", 21600);
     try { txt = agentEcoute_(d.key); } catch (e) { agentReply_("🎤 " + String(e && e.message || e)); return; }
     if (!txt) { agentReply_("🎤 Je n'ai rien entendu. Réessaie ?"); return; }
-    d = { key: { fromMe: d.key.fromMe, id: did + "_txt" }, message: { conversation: txt } };
+    d = { key: { fromMe: d.key.fromMe, id: did + "_txt" }, message: { conversation: txt }, _boss: d._boss };
     low = noAcc_(txt);
   }
   AGENT_CITE_ = self ? agentCite_(d) : "";
@@ -848,7 +876,7 @@ function waVocal_(d, jid) {
 }
 function agentEcoute_(key) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), audio: { id: key.id, remoteJid: key.remoteJid, fromMe: !!key.fromMe } }) });
+    payload: JSON.stringify({ k: waKey_(), audio: { id: key.id, remoteJid: key.remoteJid, fromMe: !!key.fromMe, inst: AGENT_SRC_ } }) });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) {}
   if (r.getResponseCode() !== 200) throw new Error(j.error || "Je n'arrive pas à écouter le vocal pour le moment.");
   return String(j.text || "").trim();
