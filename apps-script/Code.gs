@@ -438,33 +438,42 @@ function agentTunnelChk_(force) {
 // Visiteurs, étape où l'on décroche le plus, numéros laissés sans arriver sur WhatsApp, commandes ; le soir : ventes tunnel / WhatsApp.
 var TUN_CHAINE_ = [["Arrivée", "ouvrent la page"], ["Veut le produit", "disent oui"], ["Ville", "choisissent la ville"], ["Quartier", "donnent le quartier"], ["Jour", "choisissent le jour"], ["Numéro donné", "laissent leur numéro"], ["Commande", "appuient sur Commander"]];
 var TUN_ORDRE_ = ["Arrivée", "Question", "Étape 1", "Étape 2", "Étape 3", "Étape 4", "Étape 5", "Étape 6", "Raccourci commande", "Veut le produit", "Ville", "Quartier", "Jour", "Numéro donné", "Offre vue", "Commande"];
+// Un tunnel = un produit (colonne B de Visites, colonne B de Commandes). Clé courte pour regrouper « Green Mask » et « Green Mask Stick ».
+function tunCle_(p) { return noAcc_(p).replace(/[^a-z0-9 ]/g, " ").trim().split(/\s+/).slice(0, 2).join(" ") || "?"; }
+// Point tunnel : les chiffres de CHAQUE tunnel séparément (demande de Wilfried, 15/12)
 function agentTunnelRapport_(soir) {
   var ss = ss_(), D = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), d1 = Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"), d2 = Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy");
   var auj = function (v) { return v instanceof Date ? Utilities.formatDate(v, "GMT", "yyyyMMdd") === D : String(v).indexOf(d1) >= 0 || String(v).indexOf(d2) >= 0; };
-  // 1. Visiteurs et décrochage (onglet Visites : une ligne par visiteur, D = étape la plus avancée)
-  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0, steps = [];
-  if (vn >= 2) { var f = Math.max(2, vn - 800); vs.getRange(f, 1, vn - f + 1, 4).getValues().forEach(function (r) { if (auj(r[0])) steps.push(TUN_ORDRE_.indexOf(String(r[3]))); }); }
-  var reach = TUN_CHAINE_.map(function (c) { var i = TUN_ORDRE_.indexOf(c[0]); return steps.filter(function (s) { return s >= i; }).length; });
+  var T = {}, get = function (p) { var k = tunCle_(p); return T[k] || (T[k] = { nom: String(p || "?").trim(), steps: [], rows: [], c: 0, l: 0, lf: 0 }); };
+  // 1. Visiteurs et décrochage (onglet Visites : une ligne par visiteur, B = produit du tunnel, D = étape la plus avancée)
+  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0, nVis = 0;
+  if (vn >= 2) { var f = Math.max(2, vn - 1500); vs.getRange(f, 1, vn - f + 1, 4).getValues().forEach(function (r) { if (auj(r[0])) { get(r[1]).steps.push(TUN_ORDRE_.indexOf(String(r[3]))); nVis++; } }); }
   // 2. Numéros et commandes du tunnel ; qui a vraiment écrit sur WhatsApp aujourd'hui
-  var rows = agentTunnelRows_(200).filter(function (r) { return Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") === D; });
+  var rows = agentTunnelRows_(300).filter(function (r) { return Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") === D; });
+  rows.forEach(function (r) { get(r[1]).rows.push(r); });
   var ecrit = {}; try { var ms = msgSheet_(), mn = ms.getLastRow(); if (mn >= 2) { var g = Math.max(2, mn - 3000); ms.getRange(g, 1, mn - g + 1, 4).getDisplayValues().forEach(function (m) { if (m[3] === "IN" && auj(m[0])) ecrit[last8_(m[1])] = 1; }); } } catch (e) {}
-  var cmd = rows.filter(function (r) { return !/^prosp/i.test(r[8]); }), pros = rows.filter(function (r) { return /^prosp/i.test(r[8]); });
   var sansWa = rows.filter(function (r) { return !ecrit[last8_(r[6])]; });
-  if (!steps.length && !rows.length && !soir) return "";
-  var nNum = Math.max(reach[5], rows.length), court = { "Arrivée": "visiteurs", "Veut le produit": "oui", "Ville": "ville", "Quartier": "quartier", "Jour": "jour", "Numéro donné": "numéros", "Commande": "commandes" };
-  var t = (soir ? "🌙 *Tunnel du jour*" : "🌐 *Tunnel " + Utilities.formatDate(new Date(), "GMT", "H") + " h*") + "\n👀 " + steps.length + " visiteur" + (steps.length > 1 ? "s" : "") +
-    " → " + reach[1] + " oui → " + nNum + " numéro" + (nNum > 1 ? "s" : "") + " → *" + cmd.length + "* commande" + (cmd.length > 1 ? "s" : "");
-  var pire = -1, perte = 0; for (var i = 1; i < reach.length; i++) if (reach[i - 1] - reach[i] > perte) { perte = reach[i - 1] - reach[i]; pire = i; }
-  if (pire > 0) t += "\n📉 Ils décrochent avant « " + court[TUN_CHAINE_[pire][0]] + " » (" + perte + " sur " + reach[pire - 1] + ")";
-  if (sansWa.length) t += "\n⚠️ " + sansWa.length + " pas venu" + (sansWa.length > 1 ? "s" : "") + " sur WhatsApp : " + sansWa.slice(0, 3).map(function (r) { return telTxt_(last8_(r[6])); }).join(", ") + (sansWa.length > 3 ? "…" : "");
-  if (soir) { // ventes du jour : tunnel contre WhatsApp (les autres commandes : WhatsApp direct, notées par l'IA, à la main)
+  if (!nVis && !rows.length && !soir) return "";
+  var court = { "Arrivée": "visiteurs", "Veut le produit": "oui", "Ville": "ville", "Quartier": "quartier", "Jour": "jour", "Numéro donné": "numéros", "Commande": "commandes" };
+  var w = { t: 0, l: 0 };
+  if (soir) { // ventes du jour : chaque tunnel contre WhatsApp (les autres commandes : WhatsApp direct, notées par l'IA, à la main)
     var tun = {}; agentTunnelRows_(400).forEach(function (r) { tun[r.row] = 1; });
-    var all = agentRows_(), c = { t: 0, w: 0 }, l = { t: 0, w: 0, tf: 0, wf: 0 };
-    all.forEach(function (r) { var k = tun[r.row] ? "t" : "w";
-      if (auj(r[0]) && !/^(prosp|annul|promesse)/i.test(r[8]) && !iaWait_(r)) c[k]++;
-      if (/^livr/i.test(r[8]) && auj(r[16])) { l[k]++; l[k + "f"] += prix_(r); } });
-    t += "\n💰 Ventes : 🌐 tunnel " + c.t + " (" + l.t + " livrée" + (l.t > 1 ? "s" : "") + ") · 💬 WhatsApp " + c.w + " (" + l.w + " livrée" + (l.w > 1 ? "s" : "") + ")";
+    agentRows_().forEach(function (r) { var o = tun[r.row] ? get(r[1]) : null;
+      if (auj(r[0]) && !/^(prosp|annul|promesse)/i.test(r[8]) && !iaWait_(r)) { if (o) o.c++; else w.t++; }
+      if (/^livr/i.test(r[8]) && auj(r[16])) { if (o) { o.l++; o.lf += prix_(r); } else w.l++; } });
   }
+  var t = soir ? "🌙 *Tunnels du jour*" : "🌐 *Tunnels " + Utilities.formatDate(new Date(), "GMT", "H") + " h*";
+  Object.keys(T).sort(function (x, y) { return T[y].steps.length - T[x].steps.length; }).forEach(function (k) {
+    var o = T[k]; if (!o.steps.length && !o.rows.length && !(soir && (o.c || o.l))) return;
+    var reach = TUN_CHAINE_.map(function (c) { var i = TUN_ORDRE_.indexOf(c[0]); return o.steps.filter(function (s) { return s >= i; }).length; });
+    var cmd = o.rows.filter(function (r) { return !/^prosp/i.test(r[8]); }).length, nNum = Math.max(reach[5], o.rows.length), v = o.steps.length;
+    t += "\n\n*" + o.nom + "*\n👀 " + v + " visiteur" + (v > 1 ? "s" : "") + " → " + reach[1] + " oui → " + nNum + " numéro" + (nNum > 1 ? "s" : "") + " → *" + cmd + "* commande" + (cmd > 1 ? "s" : "") + (v ? " (" + Math.round(cmd * 100 / v) + " %)" : "");
+    var pire = -1, perte = 0; for (var i = 1; i < reach.length; i++) if (reach[i - 1] - reach[i] > perte) { perte = reach[i - 1] - reach[i]; pire = i; }
+    if (pire > 0) t += "\n📉 Ils décrochent avant « " + court[TUN_CHAINE_[pire][0]] + " » (" + perte + " sur " + reach[pire - 1] + ")";
+    if (soir) t += "\n💰 " + o.l + " livrée" + (o.l > 1 ? "s" : "") + (o.lf ? " · " + fmtF_(o.lf) : "");
+  });
+  if (sansWa.length) t += "\n\n⚠️ " + sansWa.length + " pas venu" + (sansWa.length > 1 ? "s" : "") + " sur WhatsApp : " + sansWa.slice(0, 3).map(function (r) { return telTxt_(last8_(r[6])) + " (" + r[1] + ")"; }).join(", ") + (sansWa.length > 3 ? "…" : "");
+  if (soir) t += "\n\n💬 WhatsApp direct : " + w.t + " commande" + (w.t > 1 ? "s" : "") + " · " + w.l + " livrée" + (w.l > 1 ? "s" : "");
   return t;
 }
 function agentTunnelPoint_(h) {
@@ -475,14 +484,13 @@ function agentTunnelPoint_(h) {
 // C. « 🌐 Tunnel aujourd'hui : 40 visites · 6 numéros · 3 commandes (Green Mask 2, Kit Barbe 1) »
 function agentTunnelChiffres_() {
   var ss = ss_(), d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), jour = function (v) { return v instanceof Date && Utilities.formatDate(v, "GMT", "yyyyMMdd") === d; };
-  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0, vis = 0;
-  if (vn >= 2) vs.getRange(Math.max(2, vn - 600), 1, vn - Math.max(2, vn - 600) + 1, 1).getValues().forEach(function (r) { if (jour(r[0])) vis++; });
-  var num = 0, cmd = 0, par = {};
-  agentTunnelRows_(150).forEach(function (r) { if (Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") !== d) return; num++;
-    if (!/^prosp/i.test(r[8])) { cmd++; par[r[1]] = (par[r[1]] || 0) + 1; } });
-  if (!vis && !num) return "🌐 Tunnel aujourd'hui : personne pour l'instant.";
-  return "🌐 Tunnel aujourd'hui : *" + vis + "* visite" + (vis > 1 ? "s" : "") + " · *" + num + "* numéro" + (num > 1 ? "s" : "") + " · *" + cmd + "* commande" + (cmd > 1 ? "s" : "") +
-    (cmd ? " (" + Object.keys(par).map(function (k) { return k + " " + par[k]; }).join(", ") + ")" : "") + (vis ? " · " + Math.round(cmd * 100 / vis) + " % achètent" : "");
+  var T = {}, get = function (p) { var k = tunCle_(p); return T[k] || (T[k] = { nom: String(p || "?").trim(), vis: 0, num: 0, cmd: 0 }); };
+  var vs = ss.getSheetByName("Visites"), vn = vs ? vs.getLastRow() : 0;
+  if (vn >= 2) { var f = Math.max(2, vn - 1500); vs.getRange(f, 1, vn - f + 1, 2).getValues().forEach(function (r) { if (jour(r[0])) get(r[1]).vis++; }); }
+  agentTunnelRows_(300).forEach(function (r) { if (Utilities.formatDate(new Date(r.at), "GMT", "yyyyMMdd") !== d) return; var o = get(r[1]); o.num++; if (!/^prosp/i.test(r[8])) o.cmd++; });
+  var k = Object.keys(T); if (!k.length) return "🌐 Tunnels aujourd'hui : personne pour l'instant.";
+  return "🌐 Tunnels aujourd'hui, CHAQUE tunnel séparé (un tunnel = un produit) :\n" + k.map(function (x) { var o = T[x];
+    return "- " + o.nom + " : *" + o.vis + "* visite" + (o.vis > 1 ? "s" : "") + " · *" + o.num + "* numéro" + (o.num > 1 ? "s" : "") + " · *" + o.cmd + "* commande" + (o.cmd > 1 ? "s" : "") + (o.vis ? " · " + Math.round(o.cmd * 100 / o.vis) + " % achètent" : ""); }).join("\n");
 }
 function agentCiteQ_(cite) {
   var mt = String(cite).match(/\((\d{2} \d{2} \d{2} \d{2})\)/); if (!mt) return;
