@@ -621,6 +621,8 @@ function agentCbFait_(a) {
     return t2; }
   if (a.name === "commande_modifier") { var L = i.ligne, out = [], S = { confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée", injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" };
     if (i.produit || Number(i.prix) > 0) { try { out.push(agentFix_(L, [i.produit || "", Number(i.prix) > 0 ? Math.round(i.prix) : ""].join(" ").trim())); } catch (e) { out.push("❌ " + (e.message || e)); } }
+    if (i.produit) { var pc0 = agentProd_(i.produit); if (!pc0 || noAcc_(pc0.produit) !== noAcc_(i.produit)) try { // ex. « juste l'huile du Kit Barbe » : le détail reste écrit sur la commande
+      var nb0 = ss_().getSheetByName("Commandes").getRange(L, 10).getDisplayValue(); api("update", AGENT_CRED_, { row: L, patch: { note: (nb0 ? nb0 + " · " : "") + "[Changé : " + String(i.produit).slice(0, 120) + (Number(i.prix) > 0 ? " à " + Math.round(i.prix) + " F" : "") + "]" } }); out.push("📝 Noté : " + i.produit); } catch (e) {} }
     var w = [i.statut ? S[i.statut] : "", i.statut === "reportee" && i.jour ? "à " + i.jour : "", i.paiement ? "payée " + i.paiement : "", i.quartier ? "quartier " + i.quartier : "", i.note ? "note " + i.note : ""].filter(String).join(" ");
     if (w) { var mo = agentModif_("ligne " + L + " " + w); out.push((mo.msg || mo.res).split("\n👤")[0]); }
     pr.setProperty("AGENT_LAST", JSON.stringify({ row: L, at: Date.now() }));
