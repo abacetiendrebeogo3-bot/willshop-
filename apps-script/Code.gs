@@ -374,6 +374,29 @@ function tunConfMsg_(r) {
   return "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\nOn a bien reçu ta commande sur notre page 🙏\n\n🛍️ " + q + r[1] + (p ? " · " + fmtF_(p) : "") +
     (lieu ? "\n📍 " + lieu : "") + (j ? "\n📅 " + j : "") + "\n\nTu paies à la livraison. Tu confirmes ? On te livre à quelle heure ? 🛵";
 }
+// Cédric ENVOIE lui-même ce 1er message au client, depuis sa puce (choix de Wilfried, 15/12). Une seule fois par commande, rien d'autre.
+// api/agent.js n'accepte ce numéro que s'il est marqué ici (cache tunok_, 10 min). La réponse du client est transmise au boss (tunCliRep_).
+function tunConfEnvoi_(r, tel, conf) {
+  if (AGENT_DRY_) { AGENT_DRY_.push("[→ client] " + conf); return true; }
+  var t8 = last8_(tel); if (!t8) return false;
+  CacheService.getScriptCache().put("tunok_" + t8, "1", 600);
+  var u = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), to: "226" + t8, text: conf }) });
+  var ok = u.getResponseCode() === 200;
+  agentLog_("🛒 Confirmation envoyée", t8 + " L" + r.row, ok ? conf : "échec " + u.getResponseCode() + " " + u.getContentText().slice(0, 200));
+  if (ok) { var pr = PropertiesService.getScriptProperties(), m = {}; try { m = JSON.parse(pr.getProperty("TUN_CLI") || "{}"); } catch (e) {}
+    m[t8] = { row: r.row, at: Date.now(), nom: cli_(r) || "" }; Object.keys(m).forEach(function (k) { if (Date.now() - m[k].at > 3 * 86400000) delete m[k]; }); pr.setProperty("TUN_CLI", JSON.stringify(m)); }
+  return ok;
+}
+// Un client du tunnel répond sur la puce de Cédric → transmis au boss avec le lien pour lui répondre. true = traité.
+function tunCliRep_(d, t8) {
+  var m = {}; try { m = JSON.parse(PropertiesService.getScriptProperties().getProperty("TUN_CLI") || "{}"); } catch (e) {}
+  var c = m[t8]; if (!c || Date.now() - c.at > 3 * 86400000) return false;
+  var x = waText_(d.message); if (!x) return true;
+  var t = x.k === "audio" ? "🎤 Vocal (écoute-le sur la puce de Cédric)" : String(x.t || "");
+  agentReply_("💬 *" + (c.nom || telTxt_(t8)) + "* (commande du tunnel) a répondu à Cédric :\n« " + t.slice(0, 500) + " »\n👉 " + waLink_(t8, "n", c.nom, "") + "\n\nDis-moi : *confirmée*, *injoignable* ou *annulée*.");
+  agentLog_("🛒 Réponse client", t8 + " L" + c.row, t.slice(0, 500));
+  return true;
+}
 function agentTunnelChk_(force) {
   if (AGENT_DRY_) return;
   var c = CacheService.getScriptCache(); if (!force && c.get("tun_chk")) return; c.put("tun_chk", "1", 40);
@@ -393,7 +416,8 @@ function agentTunnelChk_(force) {
       if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
         var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
         var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
-          (rappel ? "" : "\n\n✍️ *1er message de confirmation :*\n" + conf) + "\n👉 " + lienCourt_(tel, conf) + "\n\n📞 Envoie-le ou appelle pour confirmer, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
+          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf)) +
+          "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
         agentReply_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }] };
@@ -752,7 +776,10 @@ function waCedric_(body) {
     var s8 = last8_(jid.split("@")[0].split(":")[0]);
     var id = String(d.key.id || "");
     if (!boss || s8 !== boss) { // le livreur (rôle Livreur dans Équipe) : ses réponses aux sondages et le montant pris. Personne d'autre.
-      var lv = s8 ? livreurDe_(s8) : null; if (!lv || (id && c.get("cd_" + id))) return; if (id) c.put("cd_" + id, "1", 21600);
+      if (id && c.get("cd_" + id)) return;
+      var lv = s8 ? livreurDe_(s8) : null;
+      if (!lv) { if (s8) { if (id) c.put("cd_" + id, "1", 21600); try { tunCliRep_(d, s8); } catch (e) {} } return; } // client du tunnel qui répond à Cédric
+      if (id) c.put("cd_" + id, "1", 21600);
       var plv = d.message && d.message.pollUpdateMessage; AGENT_SRC_ = "cedric";
       agentUnParUn_(function () { try { if (plv) livVote_(plv, d, lv); else livMsg_(d, lv); } catch (e) { agentLog_("🛵 Livreur", "erreur", String(e && e.message || e)); } }); return; }
     if (id && c.get("cd_" + id)) return;
@@ -2718,7 +2745,7 @@ function api(action, cred, p) {
   if (action === "names") return names();
   if (action === "lien") return lienOuvrir_(p && p.i); // page /r/ : lien court → WhatsApp (public, ID aléatoire)
   if (action === "agentOk") return { ok: !!p && String(p.k || "") === waKey_() }; // pour api/agent.js
-  if (action === "agentLivOk") return { ok: !!p && String(p.k || "") === waKey_() && !!livreurDe_(last8_(p.to)) }; // api/agent.js : n'écrit qu'aux livreurs de l'Équipe
+  if (action === "agentLivOk") return { ok: !!p && String(p.k || "") === waKey_() && (!!livreurDe_(last8_(p.to)) || !!CacheService.getScriptCache().get("tunok_" + last8_(p.to))) }; // api/agent.js : n'écrit qu'aux livreurs de l'Équipe, ou au client du tunnel juste marqué (1er message)
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
 
