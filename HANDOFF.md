@@ -335,4 +335,5 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
   - 20 h : bilan au livreur (pris, sa part 1 000 F × livraisons, à déposer par Orange Money) et au boss + sondage « Tu as reçu le dépôt ? ». Reçu → commandes payées Orange Money + part du livreur en dépense WillShop (onglet Finances) → la caisse monte exactement du dépôt. Manque → ligne « manque livreur ».
   - État dans la propriété `LIV`. Frais de livraison mis à 1 000 F s'ils n'étaient pas réglés.
 - Leonel ne voit jamais la caisse ni les chiffres de la boutique, seulement ses commandes et son argent du jour.
+- Les commandes attribuées au livreur (colonne O) ne déclenchent plus les questions « livrée ? / payée ? » au boss (livLignes_, livQ_). v118 / Apps Script v80.
 - Étape 2 à faire : relances 12 h / 15 h / 17 h au livreur.

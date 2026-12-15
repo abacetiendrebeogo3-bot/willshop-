@@ -793,6 +793,9 @@ function livAFaire_(r, nom) {
   if (t && Date.now() - t > 14 * 86400000) return false; // plus de 2 semaines : vieille commande, pas pour le livreur
   return /^(confirm|en livraison|reprogramm|report)/i.test(r[8]) && !/\[Expédiée/.test(r[9]) && !(r[4] && !/ouaga/i.test(r[4])) && last8_(r[6]) && (!r[14] || r[14] === nom);
 }
+// Commandes suivies par le livreur : Cédric ne demande plus au boss « livrée ? » / « payée ? » (c'est le livreur qui répond, et le dépôt du soir paie)
+function livLignes_(all) { var n = {}, o = {}; livreurs_().forEach(function (m) { n[m.nom] = 1; }); (all || []).forEach(function (r) { if (r[14] && n[r[14]] && !r[18]) o[r.row] = 1; }); return o; }
+function livQ_(key, LV) { var m = String(key || "").match(/^(m?liv|m?pay)(\d+)$/); return !!(m && LV[m[2]]); }
 function livNom_(r) { var n = cli_(r); return n && !/^client\b/i.test(n) ? n : "Client " + telTxt_(last8_(r[6])).slice(-5); }
 function livCarte_(r, mention) {
   var p = prix_(r);
@@ -1779,7 +1782,8 @@ function agentMatinList_(phs) { // phs : seulement ces étapes (plus rapide) ; r
     var c0 = L[t] || {}; if (!pend[t]) pend[t] = { t: t, who: who, k: k, p: p, cv: (c0.cv || []).slice(-15), quoi: quoi };
     return ico + " *" + who + "*" + (info ? " · " + info : "") + "\n" + quoi + "\n👉 {{L" + t + "}}";
   };
-  var add = function (q) { if (skip.indexOf(q.key) < 0 && !seen[q.key]) { seen[q.key] = 1; out.push(q); } };
+  var LV = livLignes_(all);
+  var add = function (q) { if (livQ_(q.key, LV)) return; if (skip.indexOf(q.key) < 0 && !seen[q.key]) { seen[q.key] = 1; out.push(q); } };
   var openTel = {}, rdvRow = {}, pend = {}, L = {}; // pend : liens à écrire à la fin (message adapté par l'IA)
   all.forEach(function (r) { if (!/^(livr|annul|echec|échec|prospect)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
   // Commandes dont la livraison est prévue aujourd'hui (« Demain » créée hier, « jeudi », « 10/12 »)
@@ -2385,7 +2389,8 @@ function agentNextQ_() {
   var now = Date.now(), all = agentRows_(), skip = agentSkip_(), cands = [], allIa = all; all = all.filter(function (r) { return !iaWait_(r); });
   var when = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) : 0; };
   var nm = function (r) { var c = cli_(r); return c ? c.split(" ")[0] : telTxt_(last8_(r[6])); };
-  var add = function (q) { if (skip.indexOf(q.key) < 0) cands.push(q); };
+  var LV = livLignes_(all);
+  var add = function (q) { if (!livQ_(q.key, LV) && skip.indexOf(q.key) < 0) cands.push(q); };
   var openTel = {};
   all.forEach(function (r) { if (!/^(livr|annul|echec|échec)/i.test(r[8])) openTel[last8_(r[6])] = 1; });
   agentVeilleQs_(add);
