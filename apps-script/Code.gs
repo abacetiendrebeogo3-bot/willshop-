@@ -586,7 +586,7 @@ function agentDeterministe_(txt, low) {
   try { if (low.split(/\s+/).length <= 6 && !/\bpas\b|\btu\b|pourquoi|deja|encore/.test(low) && agentDemande_(txt)) return true; } catch (e) {} // « on fait les relances » ; une plainte (« tu me parles de relance ») va au cerveau
   return false;
 }
-var AGENT_ARGENT_OUTILS_ = { caisse: 1, argent: 1, pub: 1 };
+var AGENT_ARGENT_OUTILS_ = { caisse: 1, argent: 1, pub: 1, produit_ajouter: 1 }; // à confirmer (« C'est juste ? ») avant de faire
 function agentCbArgent_(a) { var i = a.input || {}; return !!AGENT_ARGENT_OUTILS_[a.name] || (a.name === "commande_modifier" && (i.paiement || /annul|livr|refus/.test(i.statut || "") || Number(i.prix) > 0)) || (a.name === "commande_nouvelle" && (i.deja_livree || (i.paiement && i.paiement !== "aucun"))); }
 function agentCbNom_(ligne) { try { var r = agentRows_().filter(function (x) { return String(x.row) === String(ligne); })[0]; if (!r) return "?"; var n = cli_(r); return n && !/^client\b/i.test(n) ? n : telTxt_(last8_(r[6])); } catch (e) { return "?"; } }
 function agentCbTxt_(a) {
@@ -598,6 +598,7 @@ function agentCbTxt_(a) {
   if (a.name === "commande_modifier") return "✏️ *" + agentCbNom_(i.ligne) + "* : " + [i.statut ? ({ confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée" + (i.jour ? " à " + i.jour : ""), injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" })[i.statut] : "", i.paiement ? "payée " + P[i.paiement] : "", i.produit ? i.produit : "", Number(i.prix) > 0 ? fmtF_(i.prix) : "", i.quartier ? "📍 " + i.quartier : "", i.note ? "📝 " + i.note : ""].filter(String).join(" · ");
   if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
   if (a.name === "prix_produit") return "🏷 " + i.produit + " : " + fmtF_(i.prix);
+  if (a.name === "produit_ajouter") { var ex0 = agentProd_(i.produit); return "➕ Nouveau produit : *" + i.produit + "*" + (Number(i.prix_vente) > 0 ? " · vente " + fmtF_(i.prix_vente) : "") + (Number(i.prix_achat) > 0 ? " · achat " + fmtF_(i.prix_achat) : "") + (Number(i.stock) > 0 ? " · stock " + Math.round(i.stock) : "") + (ex0 && noAcc_(ex0.produit) === noAcc_(i.produit) ? " _(existe déjà : je mets à jour)_" : ""); }
   if (a.name === "regle") return "📘 Règle : " + i.texte;
   if (a.name === "profil") return "📒 " + i.sujet + " : " + i.texte;
   if (a.name === "rappel") return "⏰ Rappel : " + i.texte + " (" + i.quand + ")";
@@ -630,6 +631,11 @@ function agentCbFait_(a) {
   if (a.name === "stock") { var p = agentProd_(i.produit); if (!p) return "❓ Produit pas reconnu : " + i.produit;
     var r = api("stockMove", AGENT_CRED_, { produit: p.produit, qte: Math.round(Number(i.quantite) || 0), type: i.type === "recu" ? "entree" : "inventaire", note: "Agent (cerveau)" }); return "📦 " + p.produit + " : " + r.stock; }
   if (a.name === "prix_produit") return agentPrix_(i.produit + " " + Math.round(Number(i.prix) || 0));
+  if (a.name === "produit_ajouter") { var nm0 = String(i.produit || "").trim().slice(0, 60); if (!nm0) return "❓ Nom du produit manquant";
+    var ex1 = stockRows_().filter(function (x) { return noAcc_(x.produit) === noAcc_(nm0); })[0];
+    api("stockProduct", AGENT_CRED_, { produit: ex1 ? ex1.produit : nm0, seuil: Number(i.seuil) > 0 ? i.seuil : (ex1 ? ex1.seuil : 1), achat: Number(i.prix_achat) > 0 ? i.prix_achat : (ex1 ? ex1.achat : 0), vente: Number(i.prix_vente) > 0 ? i.prix_vente : (ex1 ? ex1.vente : 0) });
+    if (Number(i.stock) > 0) api("stockMove", AGENT_CRED_, { produit: ex1 ? ex1.produit : nm0, qte: Math.round(Number(i.stock)), type: "inventaire", note: "Agent : nouveau produit" });
+    return (ex1 ? "✅ Mis à jour : " : "✅ Ajouté au stock : ") + nm0 + (Number(i.prix_vente) > 0 ? " · " + fmtF_(i.prix_vente) : "") + (Number(i.stock) > 0 ? " · " + Math.round(i.stock) + " en stock" : ""); }
   if (a.name === "profil") { var pf = {}; try { pf = JSON.parse(pr.getProperty("AGENT_PROFIL") || "{}"); } catch (e) {}
     pf[String(i.sujet || "divers").toLowerCase().slice(0, 30)] = String(i.texte || "").slice(0, 500); pr.setProperty("AGENT_PROFIL", JSON.stringify(pf)); return "📒 Retenu (" + i.sujet + ")"; }
   if (a.name === "rappel") { var lr0 = []; try { lr0 = JSON.parse(pr.getProperty("AGENT_RAPPELS") || "[]"); } catch (e) {}
