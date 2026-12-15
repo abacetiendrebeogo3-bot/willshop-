@@ -426,9 +426,9 @@ function agentTunnelChk_(force) {
           (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
         agentReply0_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
-          o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }] };
+          o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }, { l: "Autre : j'écris une note ✍️", a: { wait: "note", x: { row: r.row, who: nm(r) }, say: "✍️ Écris ta note pour la commande de " + nm(r) + ". Je l'ajoute sur la commande." } }] };
           if (pq && !/^tun/.test(pq.key)) q.prev = pq; pr.setProperty("AGENT_Q", JSON.stringify(q));
-          if (!agentSondage_(nm(r) + " · " + r[1] + " 👉 c'est confirmé ?", q.o.map(function (x, k) { return (k + 1) + ". " + x.l; }))) agentReply0_("Réponds : 1 confirmée · 2 injoignable · 3 annulée · 4 pas encore appelé"); } // sondage (choix de Wilfried, 15/12) ; le vote = le chiffre
+          if (!agentSondage_(nm(r) + " · " + r[1] + " 👉 c'est confirmé ?", q.o.map(function (x, k) { return (k + 1) + ". " + x.l; }))) agentReply0_("Réponds : 1 confirmée · 2 injoignable · 3 annulée · 4 pas encore appelé · 5 autre (note)"); } // sondage (choix de Wilfried, 15/12) ; le vote = le chiffre
         agentLog_("🛒 Tunnel", "Commande L" + r.row + " " + r[1] + " " + tel, txt);
       } else if (/^prosp/i.test(st) && !o.p[r.row] && now - r.at >= TUN_ATTENTE_MIN_ * M) { // ----- B. numéro laissé sans commander -----
         var tx2 = "📲 *Numéro laissé sans commander*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) + "\nIl s'est arrêté avant « Commander », il y a " + Math.round((now - r.at) / M) + " min." +
@@ -1127,7 +1127,10 @@ function agentMsg_(d, gjid, owner) {
   if (self && !m) { var pwr = PropertiesService.getScriptProperties(), wr = null; try { wr = JSON.parse(pwr.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
     if (wr && wr.w === "refus" && wr.x && Date.now() - wr.at < 3 * 3600000) { var mer = agentWho_(d, owner), sr = "";
       if (mer) { AGENT_CRED_ = {}; AGENT_ME_ = mer; try { sr = agentModif_("ligne " + wr.x.row + " refusée motif " + txt).msg; } catch (e) { sr = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
-        pwr.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Refus : " + txt, sr); agentAsk_(null, sr); return; } } }
+        pwr.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Refus : " + txt, sr); agentAsk_(null, sr); return; } }
+    if (wr && wr.w === "note" && wr.x && txt && Date.now() - wr.at < 3 * 3600000) { var men = agentWho_(d, owner), sn = ""; // « 5. Autre, j'écris une note » (15/12)
+      if (men) { AGENT_CRED_ = {}; AGENT_ME_ = men; try { var nb = ss_().getSheetByName("Commandes").getRange(wr.x.row, 10).getDisplayValue(); api("update", AGENT_CRED_, { row: wr.x.row, patch: { note: (nb ? nb + " · " : "") + "[Note : " + txt.replace(/\n+/g, " ").slice(0, 300) + "]" } }); sn = "ok"; } catch (e) { sn = "❌ " + String(e && e.message || e); } finally { AGENT_CRED_ = null; AGENT_ME_ = null; }
+        pwr.deleteProperty("AGENT_WAIT"); agentLog_("Wilfried", "Note L" + wr.x.row + " : " + txt, sn); agentAsk_(null, "📝 Note ajoutée sur la commande" + (wr.x.who ? " de " + wr.x.who : "") + "."); return; } } }
   if (self && !m && /\d/.test(txt)) { // réponse à « 📦 Écris ce que tu as reçu »
     var pw0 = PropertiesService.getScriptProperties(), wt = null;
     try { wt = JSON.parse(pw0.getProperty("AGENT_WAIT") || "null"); } catch (e) {}
