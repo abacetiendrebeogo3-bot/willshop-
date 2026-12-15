@@ -335,9 +335,16 @@ module.exports = async function handler(req, res) {
         const j = await sp.json().catch(() => ({}));
         return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status });
       }
+      if (body.check) { // ce numéro a-t-il WhatsApp ? (rien n'est envoyé)
+        const c = await fetch(`${url}/chat/whatsappNumbers/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ numbers: [to] }) });
+        const cj = await c.json().catch(() => null);
+        return res.status(200).json({ status: c.status, r: JSON.stringify(cj).slice(0, 400) });
+      }
       if (!text) return res.status(400).json({ error: "texte vide" });
       const st = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: to, text }) });
-      return res.status(st.ok ? 200 : 502).json({ ok: st.ok });
+      if (st.ok) return res.status(200).json({ ok: true });
+      const et = await st.text().catch(() => "");
+      return res.status(502).json({ ok: false, error: "Evolution " + st.status + " " + et.slice(0, 300), noWa: /exists"?\s*:\s*false/.test(et) });
     }
     if (body.poll) { // sondage WhatsApp : depuis la puce de Cédric, au boss seulement
       if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });

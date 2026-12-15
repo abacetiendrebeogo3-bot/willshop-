@@ -385,8 +385,14 @@ function tunConfEnvoi_(r, tel, conf) {
   agentLog_("🛒 Confirmation envoyée", t8 + " L" + r.row, ok ? conf : "échec " + u.getResponseCode() + " " + u.getContentText().slice(0, 200));
   if (ok) { var pr = PropertiesService.getScriptProperties(), m = {}; try { m = JSON.parse(pr.getProperty("TUN_CLI") || "{}"); } catch (e) {}
     m[t8] = { row: r.row, at: Date.now(), nom: cli_(r) || "" }; Object.keys(m).forEach(function (k) { if (Date.now() - m[k].at > 3 * 86400000) delete m[k]; }); pr.setProperty("TUN_CLI", JSON.stringify(m)); }
+  if (!ok && /noWa"\s*:\s*true/.test(u.getContentText())) TUN_NOWA_[t8] = 1;
   return ok;
 }
+var TUN_NOWA_ = {};
+// Test (éditeur Apps Script) : ce numéro a-t-il WhatsApp ? Rien n'est envoyé.
+function testNumeroWhatsApp() { var t8 = "76433278"; CacheService.getScriptCache().put("tunok_" + t8, "1", 600);
+  var u = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ k: waKey_(), to: "226" + t8, check: 1 }) });
+  Logger.log(u.getResponseCode() + " " + u.getContentText()); return u.getContentText(); }
 // Un client du tunnel répond sur la puce de Cédric → transmis au boss avec le lien pour lui répondre. true = traité.
 function tunCliRep_(d, t8) {
   var m = {}; try { m = JSON.parse(PropertiesService.getScriptProperties().getProperty("TUN_CLI") || "{}"); } catch (e) {}
@@ -416,7 +422,7 @@ function agentTunnelChk_(force) {
       if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
         var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
         var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
-          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf)) +
+          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf) + "\n👉 " + lienCourt_(tel, conf)) +
           "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
         agentReply_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
