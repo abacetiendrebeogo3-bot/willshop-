@@ -747,30 +747,49 @@ function waCedric_(body) {
     if (id) c.put("cd_" + id, "1", 21600);
     d._boss = true; AGENT_SRC_ = "cedric"; n++;
     var pu = d.message && d.message.pollUpdateMessage; // vote à un sondage de Cédric
-    if (pu) { try { agentSondageVote_(pu); } catch (e) { agentLog_("🗳️ Sondage", "erreur", String(e && e.message || e)); } return; }
+    if (pu) { try { agentSondageVote_(pu, d, boss); } catch (e) { agentLog_("🗳️ Sondage", "erreur", String(e && e.message || e)); } return; }
     var tx = waText_(d.message);
-    if (tx && /^\s*(test\s+)?sondage\s*$/i.test(noAcc_(tx.t))) { agentSondage_("Test 🗳️ Tu vois bien ce sondage ? Touche une réponse.", ["Oui, je le vois ✅", "Non, ça bloque ❌", "Je teste encore 🔄"]); return; }
+    if (tx && /^\s*(test\s+)?sondage\s*$/i.test(noAcc_(tx.t))) { agentSondage_("Test 🗳️ Tu vois bien ce sondage ? Touche une réponse.", ["Oui, je le vois ✅", "Non, ça bloque ❌", "Je teste encore 🔄"], true); return; }
     agentUnParUn_(function () { agentMsg_(d, "moi", boss); try { agentCartes_(); } catch (e) {} });
   });
   return { ok: true, cedric: n };
 }
 // Sondages WhatsApp (réponse en un toucher). Envoyés depuis la puce de Cédric, au boss seulement pour l'instant (test du 15/12).
-function agentSondage_(question, choix) {
+function agentSondage_(question, choix, test) {
+  if (AGENT_DRY_) return false;
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ k: waKey_(), poll: { name: String(question).slice(0, 250), values: choix.slice(0, 12).map(function (c) { return String(c).slice(0, 100); }) } }) });
-  var ok = r.getResponseCode() === 200;
-  PropertiesService.getScriptProperties().setProperty("AGENT_POLL", JSON.stringify({ q: question, c: choix, at: Date.now() }));
-  agentLog_("🗳️ Sondage", question, ok ? "envoyé" : "échec " + r.getResponseCode() + " " + r.getContentText().slice(0, 300));
-  if (!ok) agentReply_("Je n'ai pas pu envoyer le sondage 😕 (" + r.getContentText().slice(0, 120) + ")");
+    payload: JSON.stringify({ k: waKey_(), poll: { name: String(question).slice(0, 250), values: choix } }) });
+  var ok = r.getResponseCode() === 200, j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  if (ok) PropertiesService.getScriptProperties().setProperty("AGENT_POLL", JSON.stringify({ id: j.id || "", v: choix, at: Date.now(), test: !!test }));
+  else agentLog_("🗳️ Sondage", question, "échec " + r.getResponseCode() + " " + r.getContentText().slice(0, 300));
+  if (!ok && test) agentReply_("Je n'ai pas pu envoyer le sondage 😕 (" + r.getContentText().slice(0, 120) + ")");
   return ok;
 }
-function agentSondageVote_(pu) {
+// Un message de Cédric qui finit par un menu 1️⃣ 2️⃣ 3️⃣ → { txt: le message sans le menu, l: les choix }. Sinon null.
+function agentMenu_(t) {
+  var L = String(t).split("\n"), i0 = -1, l = [];
+  for (var i = 0; i < L.length; i++) { var m = L[i].match(/^\s*([1-9])\uFE0F?\u20E3\s*(.+)$/);
+    if (m && Number(m[1]) === l.length + 1 && (i0 < 0 || i === i0 + l.length)) { if (i0 < 0) i0 = i; l.push(m[2].replace(/[*_~]/g, "").trim()); }
+    else if (i0 >= 0) break; }
+  if (l.length < 2) return null;
+  var txt = L.slice(0, i0).concat(L.slice(i0 + l.length)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { txt: txt, l: l.map(function (x, k) { return ((k + 1) + ". " + x).slice(0, 100); }) };
+}
+function agentSondageVote_(pu, d, boss) {
   var sel = (pu.vote && pu.vote.selectedOptions) || [];
   var noms = (Array.isArray(sel) ? sel : []).filter(function (x) { return typeof x === "string" && x; });
-  agentLog_("🗳️ Vote", noms.join(", ") || "(illisible)", JSON.stringify(pu).slice(0, 1200));
-  if (noms.length) agentReply_("Bien reçu 👌 Tu as choisi : *" + noms.join(", ") + "*\nLe sondage marche, je peux lire tes votes.");
-  else if (Array.isArray(sel) && !sel.length && !(pu.vote && pu.vote.encPayload)) agentReply_("Tu as retiré ton vote 🙂");
-  else agentReply_("J'ai vu ton vote, mais je n'arrive pas encore à lire ton choix 😕 Je regarde ça.");
+  agentLog_("🗳️ Vote", noms.join(", ") || "(vide)", JSON.stringify(pu).slice(0, 600));
+  if (!noms.length) { if (pu.vote && pu.vote.encPayload) agentReply_("J'ai vu ton vote, mais je n'arrive pas à lire ton choix 😕 Écris-moi le chiffre."); return; } // vote retiré : rien
+  var P = null; try { P = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_POLL") || "null"); } catch (e) {}
+  var pid = pu.pollCreationMessageKey && pu.pollCreationMessageKey.id;
+  if (!P || (P.id && pid && pid !== P.id)) { agentReply_("Ce sondage est ancien 🙂 Réponds au dernier que je t'ai envoyé."); return; }
+  if (P.test) { agentReply_("Bien reçu 👌 Tu as choisi : *" + noms.join(", ") + "*"); return; }
+  var k = P.v.indexOf(noms[0]) + 1; if (!k) k = Number((String(noms[0]).match(/^(\d)/) || [])[1]) || 0;
+  if (!k) return;
+  PropertiesService.getScriptProperties().deleteProperty("AGENT_POLL"); // un seul vote compte
+  var f = { key: { fromMe: false, id: String(d.key.id || Date.now()) + "_vote" }, message: { conversation: String(k) }, _boss: true };
+  agentMsg_(f, "moi", boss); // comme s'il avait écrit le chiffre
+  try { agentCartes_(); } catch (e) {}
 }
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message), self = gjid === "moi";
@@ -1121,6 +1140,11 @@ function agentEstMoi_(t) { t = String(t || ""); if (/^(🤖|\u2063)/.test(t)) re
 function agentReply_(text) {
   if (AGENT_DRY_) { AGENT_DRY_.push(String(text)); return; }
   var t = String(text).replace(/^🤖\s*/, "").slice(0, 3500);
+  var mn = AGENT_SRC_ === "cedric" || PropertiesService.getScriptProperties().getProperty("CEDRIC_TEL") ? agentMenu_(t) : null; // choix → sondage WhatsApp (un toucher)
+  if (mn && mn.txt) { agentReply0_(mn.txt); if (agentSondage_("Ta réponse 👇", mn.l)) return; agentReply0_(mn.l.join("\n")); return; }
+  agentReply0_(t);
+}
+function agentReply0_(t) {
   try { CacheService.getScriptCache().put(agentSentKey_(t).slice(0, 240), "1", 1800); } catch (e) {}
   try {
     UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -2002,7 +2026,8 @@ function agentAsk_(again, prefix) {
   q.at = Date.now();
   pr.setProperty("AGENT_Q", JSON.stringify(q));
   var txt;
-  if (agentCerveauOn_() && !agentArgentQ_(q)) { txt = agentDit_(q, prefix || ""); agentReply_(txt); } // un seul message, naturel
+  if (agentCerveauOn_() && !agentArgentQ_(q)) { txt = agentDit_(q, prefix || ""); agentReply_(txt);
+    var oq = q.o || []; if (oq.length >= 2 && !agentMenu_(txt) && !(oq[0].a && typeof oq[0].a.wait === "string" && oq[0].l === "Je te dis")) agentSondage_("Ta réponse 👇", oq.map(function (x, k) { return ((k + 1) + ". " + String(x.l).replace(/[*_~]/g, "")).slice(0, 100); })); } // un seul message, naturel
   else { if (prefix) agentReply_(prefix); txt = agentQTxt_(q); agentReply_(txt); } // la réponse d'abord, seule ; la question suivante dans un 2e message
   agentLog_("🤖 Question", q.t.replace(/\n/g, " "), "💬 " + txt);
 }
