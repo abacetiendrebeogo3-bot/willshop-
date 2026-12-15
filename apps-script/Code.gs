@@ -356,7 +356,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { livTick_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -894,6 +894,42 @@ function jourJ_() {
 }
 // Le livreur ne reçoit une commande que le jour prévu (ou tout de suite si aucun jour n'est noté)
 function livJourOk_(r) { var t = cmdJourTs_(r), n = new Date(); return !t || t <= Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()); }
+// ---------- Suivi du jour (15/12) : fidélisation des clients livrés (J+3, J+14, J+25) + prospects du tunnel jamais venus sur WhatsApp (J1→J21) ----------
+// Un message au boss à 10 h, avec le message prêt pour chaque client (il l'envoie depuis son numéro). Chaque étape n'est proposée qu'une fois (propriété FID).
+var FID_SEQ_ = [3, 14, 25], TUNREL_SEQ_ = [1, 2, 3, 7, 14, 21];
+function fidMsg_(step, c, p) { var bj = "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\n";
+  return step === 3 ? bj + "Tu as bien commencé ton " + p + " ? Tout se passe bien ? 😊" : step === 14 ? bj + "Ça donne quoi avec ton " + p + " après 2 semaines ? Dis-moi, ça m'intéresse 🙏" : bj + "Ton " + p + " doit bientôt finir. Tu veux qu'on t'en livre un autre ? 🛵"; }
+function tunRelMsg_(step, c, p) { var bj = "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\n";
+  return step <= 3 ? bj + "Tu as laissé ton numéro sur notre page pour le " + p + " 😊\nTu veux qu'on te le livre ? Tu paies à la livraison 🛵" : step <= 7 ? bj + "Je reviens vers toi pour le " + p + " 😊 Tu es toujours intéressé(e) ? On peut te livrer aujourd'hui." : bj + "Petit rappel pour le " + p + " 😊 Si tu veux toujours, dis-moi juste ton quartier et on te livre 🛵"; }
+function suiviJour_() {
+  var pr = PropertiesService.getScriptProperties(), d = agentToday_(), h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
+  if (h < 10 || h >= 20 || pr.getProperty("SUIVI_J") === d) return; pr.setProperty("SUIVI_J", d);
+  var F = {}; try { F = JSON.parse(pr.getProperty("FID") || "{}"); } catch (e) {}
+  var J = 86400000, n0 = new Date(), t0 = Date.UTC(n0.getUTCFullYear(), n0.getUTCMonth(), n0.getUTCDate());
+  var jr = function (v) { var m = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4})/); return m ? (m[1] ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : Date.UTC(+m[6], +m[5] - 1, +m[4])) : 0; };
+  var prenom = function (r) { var c = String(cli_(r) || "").split(" ")[0]; return c && !/^client/i.test(c) ? c : ""; };
+  var all = agentRows_(), fid = [], tun = [], vu = {};
+  // 1. Fidélisation : livrées il y a 3, 14 ou 25 jours (une fois par client et par étape)
+  all.forEach(function (r) { if (!/^livr/i.test(r[8])) return; var dl = jr(r[16]); if (!dl) return; var age = Math.round((t0 - dl) / J), tel = last8_(r[6]); if (!tel || vu[tel]) return;
+    var step = FID_SEQ_.filter(function (x) { return x <= age && age <= x + 2; }).pop(), k = "f" + r.row; if (!step || (F[k] || 0) >= step) return;
+    vu[tel] = 1; F[k] = step; fid.push({ r: r, step: step, tel: tel }); });
+  // 2. Prospects du tunnel jamais venus sur WhatsApp (ou pas commandé) : J1, J2, J3, J7, J14, J21
+  var ecrit = {}; try { var ms = msgSheet_(), mn = ms.getLastRow(); if (mn >= 2) { var g = Math.max(2, mn - 6000); ms.getRange(g, 2, mn - g + 1, 3).getDisplayValues().forEach(function (m) { if (m[2] === "IN") ecrit[last8_(m[0])] = 1; }); } } catch (e) {}
+  var ouvert = {}; all.forEach(function (r) { if (/^(confirm|en livr|reprog|livr)/i.test(r[8])) ouvert[last8_(r[6])] = 1; });
+  agentTunnelRows_(400).forEach(function (r) { var tel = last8_(r[6]); if (!tel || vu[tel] || ecrit[tel] || ouvert[tel] || !/^(prosp|nouv|injoign)/i.test(r[8])) return;
+    var age = Math.round((t0 - Date.UTC(new Date(r.at).getUTCFullYear(), new Date(r.at).getUTCMonth(), new Date(r.at).getUTCDate())) / J);
+    var step = TUNREL_SEQ_.filter(function (x) { return x <= age && age <= x + 2; }).pop(), k = "t" + r.row; if (!step || (F[k] || 0) >= step) return;
+    vu[tel] = 1; F[k] = step; tun.push({ r: r, step: step, tel: tel }); });
+  Object.keys(F).forEach(function (k) { if (!all.some(function (r) { return String(r.row) === k.slice(1); })) delete F[k]; });
+  pr.setProperty("FID", JSON.stringify(F));
+  if (!fid.length && !tun.length) return;
+  var L = function (x, msg, lab) { var c = prenom(x.r); return "• *" + (c || telTxt_(x.tel)) + "* · " + x.r[1] + " · " + lab + "\n  👉 " + lienCourt_(x.tel, msg); };
+  var t = "🔁 *Suivi du jour*" +
+    (fid.length ? "\n\n💛 *Clients livrés (fidélisation) : " + fid.length + "*\n" + fid.slice(0, 12).map(function (x) { return L(x, fidMsg_(x.step, prenom(x.r), x.r[1]), "livré il y a " + x.step + " j"); }).join("\n") : "") +
+    (tun.length ? "\n\n🌐 *Prospects du tunnel pas venus sur WhatsApp : " + tun.length + "*\n" + tun.slice(0, 12).map(function (x) { return L(x, tunRelMsg_(x.step, prenom(x.r), x.r[1]), "J" + x.step); }).join("\n") : "") +
+    "\n\nChaque lien ouvre WhatsApp avec le message prêt. Si le numéro n'a pas WhatsApp, appelle.";
+  agentReply_(t); agentLog_("🔁 Suivi du jour", fid.length + " fidélisation, " + tun.length + " tunnel", t);
+}
 var LIV_DEBUT_ = "20261216"; // Leonel commence le 16/12 (choix de Wilfried) : rien ne part au livreur avant
 function livTick_() {
   if (!livreurs_().length || agentToday_() < LIV_DEBUT_) return;
