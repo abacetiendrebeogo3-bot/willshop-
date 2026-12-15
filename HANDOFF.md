@@ -337,3 +337,4 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Leonel ne voit jamais la caisse ni les chiffres de la boutique, seulement ses commandes et son argent du jour.
 - Les commandes attribuées au livreur (colonne O) ne déclenchent plus les questions « livrée ? / payée ? » au boss (livLignes_, livQ_). v118 / Apps Script v80.
 - Étape 2 à faire : relances 12 h / 15 h / 17 h au livreur.
+- v119 / Apps Script v81 : le livreur démarre le 16/12 (`LIV_DEBUT_`, rien ne part avant). Alerte commande du tunnel : Cédric écrit le 1er message de confirmation (produit, prix, quartier, jour) en clair dans l'alerte + lien court qui l'ouvre dans WhatsApp (`tunConfMsg_`). Wilfried l'envoie lui-même.

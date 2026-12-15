@@ -367,6 +367,13 @@ function agentTunnelRows_(nb) { // les dernières lignes de Commandes venues d'u
   return dv.map(function (r, i) { r.row = from + i; r.at = v[i][0] instanceof Date ? v[i][0].getTime() : new Date(String(r[0]).replace(" ", "T")).getTime() || 0; return r; })
     .filter(function (r) { return r[12] && !/^MANUEL/i.test(r[12]) && (!r[21] || /tunnel/i.test(r[21])) && last8_(r[6]); });
 }
+// 1er message de confirmation d'une commande du tunnel (Wilfried l'envoie lui-même avec le lien) : produit, prix, quartier, jour, et une question simple
+function tunConfMsg_(r) {
+  var c = String(cli_(r) || "").replace(/[^A-Za-zÀ-ÿ' -]/g, "").trim(); c = c.length >= 3 && c.length <= 20 ? c.charAt(0).toUpperCase() + c.slice(1).toLowerCase() : "";
+  var p = prix_(r), q = Number(r[2]) > 1 ? r[2] + " " : "", lieu = String(r[5] || r[4] || "").trim(), j = String(r[7] || "").trim();
+  return "Bonjour" + (c ? " " + c : "") + " 👋 C'est WillShop.\nOn a bien reçu ta commande sur notre page 🙏\n\n🛍️ " + q + r[1] + (p ? " · " + fmtF_(p) : "") +
+    (lieu ? "\n📍 " + lieu : "") + (j ? "\n📅 " + j : "") + "\n\nTu paies à la livraison. Tu confirmes ? On te livre à quelle heure ? 🛵";
+}
 function agentTunnelChk_(force) {
   if (AGENT_DRY_) return;
   var c = CacheService.getScriptCache(); if (!force && c.get("tun_chk")) return; c.put("tun_chk", "1", 40);
@@ -385,8 +392,8 @@ function agentTunnelChk_(force) {
       var tel = last8_(r[6]), st = String(r[8]);
       if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
         var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
-        var rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
-          "\n👉 " + waLink_(tel, "n", cli_(r), r[1]) + "\n\n📞 Appelle pour confirmer, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
+        var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
+          (rappel ? "" : "\n\n✍️ *1er message de confirmation :*\n" + conf) + "\n👉 " + lienCourt_(tel, conf) + "\n\n📞 Envoie-le ou appelle pour confirmer, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
         agentReply_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }] };
@@ -807,8 +814,9 @@ function livSondage_(o, liv, r) {
   if (id) o.p[id] = r.row; return !!id;
 }
 // Toutes les 5 min (et à chaque message reçu) : nouvelles commandes confirmées → au livreur ; 8 h liste du matin ; 20 h bilan
+var LIV_DEBUT_ = "20261216"; // Leonel commence le 16/12 (choix de Wilfried) : rien ne part au livreur avant
 function livTick_() {
-  if (!livreurs_().length) return;
+  if (!livreurs_().length || agentToday_() < LIV_DEBUT_) return;
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), pr = PropertiesService.getScriptProperties(), d = agentToday_();
   var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
   try {
