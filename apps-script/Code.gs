@@ -356,7 +356,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { livTick_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { livTick_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -855,6 +855,36 @@ function livSondage_(o, liv, r) {
   if (id) o.p[id] = r.row; return !!id;
 }
 // Toutes les 5 min (et à chaque message reçu) : nouvelles commandes confirmées → au livreur ; 8 h liste du matin ; 20 h bilan
+// ---------- Jour J (15/12) : chaque commande avec un jour (« demain », « jeudi », « 22/12 ») est rappelée au boss CE jour-là, à 8 h ----------
+function cmdJourTs_(r) { // minuit (UTC = Ouaga) du jour de livraison prévu ; 0 si pas de jour
+  var j = String(r[7] || ""); if (!j.trim()) return 0;
+  var m = String(r[0]).match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4})/); if (!m) return 0;
+  var iso = m[1] ? m[1] + "-" + m[2] + "-" + m[3] : m[6] + "-" + m[5] + "-" + m[4];
+  var dm = j.match(/\b([0-3]?\d)\s*\/\s*([01]?\d)\b/); // « mardi 22/12 » : la date écrite d'abord
+  if (dm) { var y = +iso.slice(0, 4), t = Date.UTC(y, +dm[2] - 1, +dm[1]), c0 = Date.UTC(y, +iso.slice(5, 7) - 1, +iso.slice(8, 10)); if (t < c0 - 86400000) t = Date.UTC(y + 1, +dm[2] - 1, +dm[1]); return t; }
+  if (/aujourd|ce soir|apres.?midi|matin|maintenant/i.test(noAcc_(j))) return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  return agentRdvDate_(j, iso);
+}
+function jourJ_() {
+  var pr = PropertiesService.getScriptProperties(), d = agentToday_(), h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
+  if (h < 8 || h >= 21 || pr.getProperty("JOURJ") === d) return; pr.setProperty("JOURJ", d);
+  var n0 = new Date(), t0 = Date.UTC(n0.getUTCFullYear(), n0.getUTCMonth(), n0.getUTCDate()), J = 86400000, auj = [], ret = [];
+  agentRows_().forEach(function (r) {
+    if (!/^(confirm|en livr|reprog|report|nouv|injoign)/i.test(r[8]) || iaWait_(r)) return;
+    var t = cmdJourTs_(r); if (!t) return;
+    if (t === t0) auj.push(r); else if (t < t0 && t >= t0 - 7 * J) ret.push(r);
+  });
+  if (!auj.length && !ret.length) return;
+  var ligne = function (r) { var tel = last8_(r[6]), c = String(cli_(r) || "").split(" ")[0], p = prix_(r);
+    var msg = "Bonjour" + (c && !/^client/i.test(c) ? " " + c : "") + " 👋 C'est WillShop.\nComme convenu, on te livre ton " + r[1] + " aujourd'hui 🛵\nTu es disponible à quelle heure ? Et tu es où exactement ?";
+    return "• *" + (c && !/^client/i.test(c) ? c : telTxt_(tel)) + "* · " + r[1] + (p ? " · " + fmtF_(p) : "") + (r[5] || r[4] ? " · 📍 " + (r[5] || r[4]) : "") + (/^(nouv|injoign)/i.test(r[8]) ? " · ⚠️ pas encore confirmée" : "") + "\n  👉 " + lienCourt_(tel, msg); };
+  var t = "📅 *Livraisons prévues aujourd'hui : " + auj.length + "*" + (auj.length ? "\n" + auj.slice(0, 15).map(ligne).join("\n") : "") +
+    (ret.length ? "\n\n⏰ *Jour passé, pas encore livrées : " + ret.length + "*\n" + ret.slice(0, 10).map(function (r) { return ligne(r) + "\n  _(prévue " + r[7] + ")_"; }).join("\n") : "") +
+    "\n\nLe lien ouvre WhatsApp avec le message prêt. Ensuite dis-moi : *livrée*, *reportée* ou *annulée*.";
+  agentReply_(t); agentLog_("📅 Jour J", auj.length + " aujourd'hui, " + ret.length + " en retard", t);
+}
+// Le livreur ne reçoit une commande que le jour prévu (ou tout de suite si aucun jour n'est noté)
+function livJourOk_(r) { var t = cmdJourTs_(r), n = new Date(); return !t || t <= Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()); }
 var LIV_DEBUT_ = "20261216"; // Leonel commence le 16/12 (choix de Wilfried) : rien ne part au livreur avant
 function livTick_() {
   if (!livreurs_().length || agentToday_() < LIV_DEBUT_) return;
@@ -873,7 +903,7 @@ function livTick_() {
 function livNouvelles_(o, first) {
   var liv = livreurs_()[0], n = 0, d = agentToday_();
   agentRows_().slice(-300).forEach(function (r) {
-    if (!livAFaire_(r, liv.nom) || o.k[r.row]) return;
+    if (!livAFaire_(r, liv.nom) || o.k[r.row] || !livJourOk_(r)) return; // jour pas encore arrivé : elle partira dans la liste de ce matin-là
     o.k[r.row] = 1; if (first || n >= 5) return; // 1re fois : rien d'ancien, tout part dans la liste de demain matin
     if (!r[14]) livApi_(livBossMe_(), r.row, { livreur: liv.nom });
     if (!livEnvoi_(liv.tel, "🛵 *Nouvelle livraison !*\n" + livCarte_(r))) return;
@@ -884,7 +914,7 @@ function livNouvelles_(o, first) {
 function livMatin_(o) {
   var d = agentToday_(), J = 86400000, hier = Utilities.formatDate(new Date(Date.now() - J), "GMT", "yyyyMMdd");
   livreurs_().forEach(function (liv, i) {
-    var rows = agentRows_().filter(function (r) { return livAFaire_(r, liv.nom) && (i === 0 || r[14] === liv.nom); });
+    var rows = agentRows_().filter(function (r) { return livAFaire_(r, liv.nom) && (i === 0 || r[14] === liv.nom) && livJourOk_(r); });
     if (!rows.length) { livEnvoi_(liv.tel, "☀️ Bonjour " + liv.nom.split(" ")[0] + " ! Pas de livraison pour le moment. Je t'envoie les commandes dès qu'elles arrivent 🛵"); return; }
     var q = {}, sans = [];
     rows.forEach(function (r) { var z = String(r[5] || r[4] || "Quartier ?").trim(); (q[z] = q[z] || []).push(r); });
