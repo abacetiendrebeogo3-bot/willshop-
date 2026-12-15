@@ -279,6 +279,11 @@ function lienOuvrir_(id) {
   throw new Error("Lien expiré");
 }
 function last8_(t) { var d = String(t || "").replace(/\D/g, ""); return d.length >= 8 ? d.slice(-8) : ""; }
+// Prénom WhatsApp court : le 1er mot, ou les 2 premiers si le 1er est trop court (« Le Boss », « AD Kabore »)
+function nomCourt_(n) {
+  var w = String(n || "").trim().split(/\s+/).filter(String);
+  return (w[0] && w[0].length <= 3 && w[1] ? w[0] + " " + w[1] : w[0] || "").slice(0, 30);
+}
 function agentWho_(d, owner) {
   var t = team_().filter(function (m) { return m.actif; });
   if (d.key.fromMe || d._boss) { // numéro branché (ou le boss qui écrit à la puce de Cédric) : le membre de l'équipe qui a ce numéro, sinon la Direction
@@ -2225,7 +2230,7 @@ function agentVeille_(rows) {
     if (!open) { open = {}; agentRows_().forEach(function (o) { if (!/^(livr|annul|echec|échec|prosp)/i.test(o[8])) open[last8_(o[6])] = 1; }); }
     if (open[t]) return;
     c.put("veil_" + t, "1", 21600);
-    v = v.filter(function (x) { return x.t !== t; }); v.push({ t: t, full: String(r[1]).replace(/\D/g, ""), who: r[3] === "IN" && r[2] ? String(r[2]).split(" ")[0] : "", txt: String(r[4]).slice(0, 120), out: r[3] === "OUT", at: Date.now() }); neuf++;
+    v = v.filter(function (x) { return x.t !== t; }); v.push({ t: t, full: String(r[1]).replace(/\D/g, ""), who: r[3] === "IN" && r[2] ? nomCourt_(r[2]) : "", txt: String(r[4]).slice(0, 120), out: r[3] === "OUT", at: Date.now() }); neuf++;
   });
   if (!neuf) return;
   pr.setProperty("AGENT_VEILLE", JSON.stringify(v.slice(-15)));
@@ -2423,7 +2428,7 @@ function agentAnswer_(txt) {
 function agentRedo_(extra, noq) {
   var I = AGENT_IN_; if (!I) return;
   var cr = AGENT_CRED_, me = AGENT_ME_; AGENT_NOQ_ = !!noq;
-  try { agentMsg_({ key: { fromMe: I.d.key.fromMe, id: String(I.d.key.id || "") + "_x" }, message: { conversation: extra } }, I.gjid, I.owner); }
+  try { agentMsg_({ key: { fromMe: I.d.key.fromMe, id: String(I.d.key.id || "") + "_x" }, message: { conversation: extra }, _boss: I.d._boss }, I.gjid, I.owner); } // _boss : un vote du sondage (« Oui, enregistre ») reste le boss
   finally { AGENT_NOQ_ = false; AGENT_CRED_ = cr; AGENT_ME_ = me; AGENT_IN_ = I; }
 }
 var DETAIL_ST_ = /(?:deja |aussi |meme )*(?:(?:l'?ai |il a ete |elle a ete |a ete |c'?est )?(?:deja |meme )*livr\w*|pa(?:ye|ie)\w*|regle|encaiss\w*)(?:\s+(?:par |en |avec )?(?:om|orange(?: money)?|moov(?: money)?|cash|especes?))?/g;
