@@ -422,12 +422,13 @@ function agentTunnelChk_(force) {
       if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
         var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
         var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
-          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf) + "\n👉 " + lienCourt_(tel, conf)) +
-          "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*.";
-        agentReply_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
+          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
+          (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
+        agentReply0_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }] };
-          if (pq && !/^tun/.test(pq.key)) q.prev = pq; pr.setProperty("AGENT_Q", JSON.stringify(q)); }
+          if (pq && !/^tun/.test(pq.key)) q.prev = pq; pr.setProperty("AGENT_Q", JSON.stringify(q));
+          if (!agentSondage_(nm(r) + " · " + r[1] + " 👉 c'est confirmé ?", q.o.map(function (x, k) { return (k + 1) + ". " + x.l; }))) agentReply0_("Réponds : 1 confirmée · 2 injoignable · 3 annulée · 4 pas encore appelé"); } // sondage (choix de Wilfried, 15/12) ; le vote = le chiffre
         agentLog_("🛒 Tunnel", "Commande L" + r.row + " " + r[1] + " " + tel, txt);
       } else if (/^prosp/i.test(st) && !o.p[r.row] && now - r.at >= TUN_ATTENTE_MIN_ * M) { // ----- B. numéro laissé sans commander -----
         var tx2 = "📲 *Numéro laissé sans commander*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) + "\nIl s'est arrêté avant « Commander », il y a " + Math.round((now - r.at) / M) + " min." +
