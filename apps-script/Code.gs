@@ -746,9 +746,31 @@ function waCedric_(body) {
     if (id && c.get("cd_" + id)) return;
     if (id) c.put("cd_" + id, "1", 21600);
     d._boss = true; AGENT_SRC_ = "cedric"; n++;
+    var pu = d.message && d.message.pollUpdateMessage; // vote à un sondage de Cédric
+    if (pu) { try { agentSondageVote_(pu); } catch (e) { agentLog_("🗳️ Sondage", "erreur", String(e && e.message || e)); } return; }
+    var tx = waText_(d.message);
+    if (tx && /^\s*(test\s+)?sondage\s*$/i.test(noAcc_(tx.t))) { agentSondage_("Test 🗳️ Tu vois bien ce sondage ? Touche une réponse.", ["Oui, je le vois ✅", "Non, ça bloque ❌", "Je teste encore 🔄"]); return; }
     agentUnParUn_(function () { agentMsg_(d, "moi", boss); try { agentCartes_(); } catch (e) {} });
   });
   return { ok: true, cedric: n };
+}
+// Sondages WhatsApp (réponse en un toucher). Envoyés depuis la puce de Cédric, au boss seulement pour l'instant (test du 15/12).
+function agentSondage_(question, choix) {
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), poll: { name: String(question).slice(0, 250), values: choix.slice(0, 12).map(function (c) { return String(c).slice(0, 100); }) } }) });
+  var ok = r.getResponseCode() === 200;
+  PropertiesService.getScriptProperties().setProperty("AGENT_POLL", JSON.stringify({ q: question, c: choix, at: Date.now() }));
+  agentLog_("🗳️ Sondage", question, ok ? "envoyé" : "échec " + r.getResponseCode() + " " + r.getContentText().slice(0, 300));
+  if (!ok) agentReply_("Je n'ai pas pu envoyer le sondage 😕 (" + r.getContentText().slice(0, 120) + ")");
+  return ok;
+}
+function agentSondageVote_(pu) {
+  var sel = (pu.vote && pu.vote.selectedOptions) || [];
+  var noms = (Array.isArray(sel) ? sel : []).filter(function (x) { return typeof x === "string" && x; });
+  agentLog_("🗳️ Vote", noms.join(", ") || "(illisible)", JSON.stringify(pu).slice(0, 1200));
+  if (noms.length) agentReply_("Bien reçu 👌 Tu as choisi : *" + noms.join(", ") + "*\nLe sondage marche, je peux lire tes votes.");
+  else if (Array.isArray(sel) && !sel.length && !(pu.vote && pu.vote.encPayload)) agentReply_("Tu as retiré ton vote 🙂");
+  else agentReply_("J'ai vu ton vote, mais je n'arrive pas encore à lire ton choix 😕 Je regarde ça.");
 }
 function agentMsg_(d, gjid, owner) {
   var x = waText_(d.message), self = gjid === "moi";

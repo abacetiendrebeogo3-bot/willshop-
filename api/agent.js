@@ -287,7 +287,7 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
   const text = String(body.text || "").trim().slice(0, 3500), ask = String(body.ask || "").trim().slice(0, 1500);
   const convs = String(body.coach || "").trim().slice(0, 40000);
-  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine && !body.cerveau && !body.voix)) return res.status(400).json({ error: "Requête incomplète" });
+  if (!body.k || (!text && !ask && !body.audio && !convs && !body.relmsg && !body.label && !body.xtr && !body.devine && !body.cerveau && !body.voix && !body.poll)) return res.status(400).json({ error: "Requête incomplète" });
   try {
     if (!(OKKEY.k === String(body.k) && Date.now() - OKKEY.at < 30 * 60000)) { // clé vérifiée une fois, gardée 30 min (évite un aller-retour Google à chaque réponse)
       const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentOk", p: { k: String(body.k) } }), redirect: "follow" }).then(r => r.json());
@@ -319,6 +319,14 @@ module.exports = async function handler(req, res) {
     if (!(CED.at && Date.now() - CED.at < 120000)) {
       const cs = await fetch(`${url}/instance/connectionState/${ced}`, { headers: h }).then(r => r.ok ? r.json() : null).catch(() => null);
       CED.ok = String((cs && (cs.instance && cs.instance.state || cs.state)) || "").toLowerCase() === "open"; CED.at = Date.now(); }
+    if (body.poll) { // sondage WhatsApp : depuis la puce de Cédric, au boss seulement
+      if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });
+      const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);
+      if (values.length < 2) return res.status(400).json({ error: "Il faut au moins 2 choix" });
+      const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
+      const j = await sp.json().catch(() => ({}));
+      return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status + " " + JSON.stringify(j).slice(0, 200) });
+    }
     if (CED.ok) {
       const s1 = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
       if (s1.ok) return res.status(200).json({ ok: true, via: "cedric" });
