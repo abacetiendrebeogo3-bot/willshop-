@@ -1,6 +1,6 @@
 // WillShop — réponses de l'agent dans « Message à moi-même » (09/12).
 // Appelé par le Google Sheet (Code.gs, agentReply_) avec la clé secrète du webhook.
-// SÉCURITÉ : le texte part UNIQUEMENT vers le numéro branché lui-même (son propre chat).
+// SÉCURITÉ : le texte part UNIQUEMENT vers le boss, ou (body.to) vers un LIVREUR de l'onglet Équipe, vérifié par le Sheet.
 // Le numéro de destination n'est jamais lu dans la requête : impossible d'écrire à un client.
 // Clés dans Vercel : EVOLUTION_API_URL, EVOLUTION_API_KEY (et WA_INSTANCE, facultatif).
 const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec";
@@ -282,6 +282,7 @@ async function labels(L) {
 }
 
 const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 };
+const LIVOK = {}; // numéros de livreurs confirmés par le Sheet (gardés 10 min)
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
@@ -319,6 +320,25 @@ module.exports = async function handler(req, res) {
     if (!(CED.at && Date.now() - CED.at < 120000)) {
       const cs = await fetch(`${url}/instance/connectionState/${ced}`, { headers: h }).then(r => r.ok ? r.json() : null).catch(() => null);
       CED.ok = String((cs && (cs.instance && cs.instance.state || cs.state)) || "").toLowerCase() === "open"; CED.at = Date.now(); }
+    if (body.to) { // au LIVREUR (15/12) : seulement depuis la puce de Cédric, et seulement si le Sheet confirme que ce numéro est un livreur de l'Équipe
+      let to = String(body.to).replace(/\D/g, ""); if (to.length === 8) to = "226" + to;
+      if (to.length < 10) return res.status(400).json({ error: "numéro" });
+      if (!(LIVOK[to] && Date.now() - LIVOK[to] < 10 * 60000)) {
+        const v = await fetch(BRIDGE, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "agentLivOk", p: { k: String(body.k), to } }), redirect: "follow" }).then(r => r.json()).catch(() => ({}));
+        if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Ce numéro n'est pas un livreur de l'Équipe" });
+        LIVOK[to] = Date.now(); }
+      if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });
+      if (body.poll) {
+        const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);
+        if (values.length < 2) return res.status(400).json({ error: "Il faut au moins 2 choix" });
+        const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: to, name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
+        const j = await sp.json().catch(() => ({}));
+        return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status });
+      }
+      if (!text) return res.status(400).json({ error: "texte vide" });
+      const st = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: to, text }) });
+      return res.status(st.ok ? 200 : 502).json({ ok: st.ok });
+    }
     if (body.poll) { // sondage WhatsApp : depuis la puce de Cédric, au boss seulement
       if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });
       const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);

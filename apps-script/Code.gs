@@ -174,6 +174,7 @@ function waWebhook_(e) {
   if (ev && ev !== "messages.upsert" && ev !== "send.message") return { ok: true, ignored: ev };
   try { agentRappels_(); } catch (e) {}
   try { agentTunnelChk_(); } catch (e) {}
+  try { var lc = CacheService.getScriptCache(); if (!lc.get("liv_tick")) { lc.put("liv_tick", "1", 120); livTick_(); } } catch (e) {} // livreur : commandes confirmées, 8 h, 20 h
   if (String(e.parameter.i || "") === "cedric") return waCedric_(body); // puce de Cédric : seuls les messages du boss sont lus
   var list = body.data && body.data.messages ? body.data.messages : (Array.isArray(body.data) ? body.data : [body.data]);
   var rows = [], cache = CacheService.getScriptCache();
@@ -355,7 +356,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { livTick_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -741,11 +742,16 @@ function waCedric_(body) {
     var jid = String(d.key.remoteJid || "");
     if (!/@(s\.whatsapp\.net|lid)$/.test(jid)) return;
     if (/@lid$/.test(jid)) jid = String(d.key.remoteJidAlt || d.key.senderPn || d.senderPn || "");
-    if (!boss || last8_(jid.split("@")[0].split(":")[0]) !== boss) return;
+    var s8 = last8_(jid.split("@")[0].split(":")[0]);
     var id = String(d.key.id || "");
+    if (!boss || s8 !== boss) { // le livreur (rôle Livreur dans Équipe) : ses réponses aux sondages et le montant pris. Personne d'autre.
+      var lv = s8 ? livreurDe_(s8) : null; if (!lv || (id && c.get("cd_" + id))) return; if (id) c.put("cd_" + id, "1", 21600);
+      var plv = d.message && d.message.pollUpdateMessage; AGENT_SRC_ = "cedric";
+      agentUnParUn_(function () { try { if (plv) livVote_(plv, d, lv); else livMsg_(d, lv); } catch (e) { agentLog_("🛵 Livreur", "erreur", String(e && e.message || e)); } }); return; }
     if (id && c.get("cd_" + id)) return;
     if (id) c.put("cd_" + id, "1", 21600);
     d._boss = true; AGENT_SRC_ = "cedric"; n++;
+    try { if (livBoss_(d)) return; } catch (e) { agentLog_("🛵 Dépôt", "erreur", String(e && e.message || e)); }
     var pu = d.message && d.message.pollUpdateMessage; // vote à un sondage de Cédric
     if (pu) { try { agentSondageVote_(pu, d, boss); } catch (e) { agentLog_("🗳️ Sondage", "erreur", String(e && e.message || e)); } return; }
     var tx = waText_(d.message);
@@ -753,6 +759,197 @@ function waCedric_(body) {
     agentUnParUn_(function () { agentMsg_(d, "moi", boss); try { agentCartes_(); } catch (e) {} });
   });
   return { ok: true, cedric: n };
+}
+// ---------- Livreur (15/12) : Cédric envoie les commandes au livreur, demande « livré ? » par sondage, prévient le boss, bilan du soir ----------
+// Le livreur = membre de l'onglet Équipe avec le rôle « Livreur », actif, numéro rempli. Il ne voit JAMAIS la caisse ni les chiffres de la boutique.
+// Liste du matin à 8 h (par quartier), chaque commande confirmée envoyée tout de suite (8 h à 20 h), bilan à 20 h. Payé 1 000 F par livraison, remise le soir par Orange Money.
+// État dans la propriété LIV : s = commandes suivies {row: {d: 1er jour envoyé, r: jour de la dernière réponse, x: dernière réponse, m: montant pris, ok: jour livré}},
+// p = sondages {id: row}, w = montant attendu {tel8: {row, at}}, k = lignes déjà vues, b = remise du soir attendue par le boss.
+var LIV_PAIE_ = 1000;
+var LIV_CHOIX_ = ["1. Livré ✅", "2. Pas livré ❌", "3. Reporté 📅", "4. Annulé 🚫"];
+function livreurs_() { try { return team_().filter(function (m) { return roleOf_(m.role) === "driver" && m.actif && last8_(m.tel); }); } catch (e) { return []; } }
+function livreurDe_(t8) { return livreurs_().filter(function (m) { return last8_(m.tel) === t8; })[0] || null; }
+function livGet_() { var o = null; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV") || "null"); } catch (e) {} return o || { s: {}, p: {}, w: {}, k: {} }; }
+function livSet_(o) {
+  var ids = Object.keys(o.p || {}); if (ids.length > 60) ids.slice(0, ids.length - 60).forEach(function (i) { delete o.p[i]; });
+  var ks = Object.keys(o.k || {}); if (ks.length > 400) ks.sort(function (a, b) { return a - b; }).slice(0, ks.length - 400).forEach(function (i) { delete o.k[i]; });
+  PropertiesService.getScriptProperties().setProperty("LIV", JSON.stringify(o));
+}
+// Envoi au livreur depuis la puce de Cédric (api/agent.js vérifie que le numéro est bien un livreur de l'Équipe). poll → renvoie l'id du sondage.
+function livEnvoi_(tel, text, poll) {
+  if (AGENT_DRY_) { AGENT_DRY_.push("[→ livreur] " + (text || poll.name)); return poll ? "essai" + Math.random() : true; }
+  var p = { k: waKey_(), to: "226" + last8_(tel) }; if (poll) p.poll = poll; else p.text = AGENT_MARK_ + String(text).slice(0, 3500);
+  var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(p) });
+  var ok = r.getResponseCode() === 200, j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
+  if (!ok) agentLog_("🛵 Livreur", String(text || poll.name).slice(0, 200), "échec " + r.getResponseCode() + " " + r.getContentText().slice(0, 200));
+  return poll ? (ok ? String(j.id || "") || "?" : "") : ok;
+}
+// Mise à jour d'une commande au nom de quelqu'un (le livreur : seulement statut, note, jour ; le boss : tout)
+function livApi_(me, row, patch) { var c0 = AGENT_CRED_, m0 = AGENT_ME_; AGENT_CRED_ = {}; AGENT_ME_ = me; try { return api("update", AGENT_CRED_, { row: row, patch: patch }); } finally { AGENT_CRED_ = c0; AGENT_ME_ = m0; } }
+function livBossMe_() { return team_().filter(function (m) { return m.actif && roleOf_(m.role) === "ceo"; })[0] || { nom: "Cédric", role: "Direction" }; }
+// Commandes à livrer : confirmées / en livraison / reportées, à Ouaga (les expéditions par car ne passent pas par le livreur)
+function livAFaire_(r, nom) {
+  var m = String(r[0]).match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4})/), t = m ? (m[1] ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : Date.UTC(+m[6], +m[5] - 1, +m[4])) : 0;
+  if (t && Date.now() - t > 14 * 86400000) return false; // plus de 2 semaines : vieille commande, pas pour le livreur
+  return /^(confirm|en livraison|reprogramm|report)/i.test(r[8]) && !/\[Expédiée/.test(r[9]) && !(r[4] && !/ouaga/i.test(r[4])) && last8_(r[6]) && (!r[14] || r[14] === nom);
+}
+function livNom_(r) { var n = cli_(r); return n && !/^client\b/i.test(n) ? n : "Client " + telTxt_(last8_(r[6])).slice(-5); }
+function livCarte_(r, mention) {
+  var p = prix_(r);
+  return "📦 *" + livNom_(r) + "* · 📞 " + telTxt_(last8_(r[6])) + "\n🛍️ " + r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · 💰 *" + fmtF_(p) + "* à prendre" : "") +
+    "\n📍 " + (r[5] || r[4] || "quartier ?") + (r[7] ? " · 📅 " + r[7] : "") + (mention ? "\n" + mention : "");
+}
+function livSondage_(o, liv, r) {
+  var id = livEnvoi_(liv.tel, null, { name: (livNom_(r) + " · " + r[1]).slice(0, 200) + " 👉 c'est livré ?", values: LIV_CHOIX_ });
+  if (id) o.p[id] = r.row; return !!id;
+}
+// Toutes les 5 min (et à chaque message reçu) : nouvelles commandes confirmées → au livreur ; 8 h liste du matin ; 20 h bilan
+function livTick_() {
+  if (!livreurs_().length) return;
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), pr = PropertiesService.getScriptProperties(), d = agentToday_();
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
+  try {
+    var o = livGet_(), first = !o.init;
+    if (first) { var fr = agentFrais_(); if (!fr.ok) pr.setProperty("AGENT_FRAIS", JSON.stringify({ liv: LIV_PAIE_, exp: fr.exp })); } // 1 000 F par livraison (choix de Wilfried)
+    if (h >= 8 && h < 20 && pr.getProperty("LIV_MATIN") !== d) { pr.setProperty("LIV_MATIN", d); o.init = 1; livMatin_(o); }
+    else if (h >= 20 && pr.getProperty("LIV_BILAN") !== d) { pr.setProperty("LIV_BILAN", d); o.init = 1; livBilan_(o); }
+    else if (h >= 8 && h < 20) livNouvelles_(o, first);
+    else if (first) livNouvelles_(o, true);
+    o.init = 1; livSet_(o);
+  } finally { lock.releaseLock(); }
+}
+function livNouvelles_(o, first) {
+  var liv = livreurs_()[0], n = 0, d = agentToday_();
+  agentRows_().slice(-300).forEach(function (r) {
+    if (!livAFaire_(r, liv.nom) || o.k[r.row]) return;
+    o.k[r.row] = 1; if (first || n >= 5) return; // 1re fois : rien d'ancien, tout part dans la liste de demain matin
+    if (!r[14]) livApi_(livBossMe_(), r.row, { livreur: liv.nom });
+    if (!livEnvoi_(liv.tel, "🛵 *Nouvelle livraison !*\n" + livCarte_(r))) return;
+    livSondage_(o, liv, r); o.s[r.row] = o.s[r.row] || { d: d }; n++;
+    agentReply_("🛵 Commande de *" + livNom_(r) + "* envoyée à " + liv.nom + ".");
+  });
+}
+function livMatin_(o) {
+  var d = agentToday_(), J = 86400000, hier = Utilities.formatDate(new Date(Date.now() - J), "GMT", "yyyyMMdd");
+  livreurs_().forEach(function (liv, i) {
+    var rows = agentRows_().filter(function (r) { return livAFaire_(r, liv.nom) && (i === 0 || r[14] === liv.nom); });
+    if (!rows.length) { livEnvoi_(liv.tel, "☀️ Bonjour " + liv.nom.split(" ")[0] + " ! Pas de livraison pour le moment. Je t'envoie les commandes dès qu'elles arrivent 🛵"); return; }
+    var q = {}, sans = [];
+    rows.forEach(function (r) { var z = String(r[5] || r[4] || "Quartier ?").trim(); (q[z] = q[z] || []).push(r); });
+    var t = "☀️ *Bonjour " + liv.nom.split(" ")[0] + " !* Tes livraisons d'aujourd'hui : *" + rows.length + "*\n", k = 0;
+    Object.keys(q).sort().forEach(function (z) { t += "\n📍 *" + z + "*"; q[z].forEach(function (r) {
+      var s = o.s[r.row], men = "";
+      if (s && s.d < d && !(s.r && /^(rep)/.test(s.x || ""))) { men = s.x === "pas" ? "❌ pas livrée hier" : "⚠️ d'hier, pas encore de réponse"; if (!s.x) sans.push(livNom_(r)); }
+      else if (s && s.x === "rep") men = "📅 reportée";
+      t += "\n" + (++k) + ". " + livCarte_(r, men).replace(/\n/g, "\n   ");
+      if (!r[14]) livApi_(livBossMe_(), r.row, { livreur: liv.nom });
+      o.k[r.row] = 1; o.s[r.row] = s || { d: d }; if (/^(rep|pas)$/.test(o.s[r.row].x || "")) delete o.s[r.row].x; }); t += "\n"; });
+    if (!livEnvoi_(liv.tel, t + "\nPour chaque commande, réponds au sondage 👇")) return;
+    rows.forEach(function (r) { livSondage_(o, liv, r); });
+    agentReply_("☀️ Liste du matin envoyée à " + liv.nom + " : *" + rows.length + "* livraison" + (rows.length > 1 ? "s" : "") + "." + (sans.length ? "\n⚠️ D'hier, sans réponse : " + sans.join(", ") + "." : ""));
+  });
+  var b = o.b; // remise d'hier pas encore reçue
+  if (b && b.du && !b.fin) livRemiseQ_(o, "⏰ *Dépôt de " + b.liv + " pas encore reçu* (" + (b.d === hier ? "hier" : "le " + b.d.slice(6) + "/" + b.d.slice(4, 6)) + ")");
+}
+// Réponse du livreur à un sondage
+function livVote_(pu, d, liv) {
+  var sel = (pu.vote && pu.vote.selectedOptions) || [], nm = (Array.isArray(sel) ? sel : []).filter(function (x) { return typeof x === "string" && x; })[0];
+  agentLog_("🛵 Vote " + liv.nom, nm || "(vide)", JSON.stringify(pu).slice(0, 300));
+  if (!nm) { if (pu.vote && pu.vote.encPayload) livEnvoi_(liv.tel, "Je n'arrive pas à lire ta réponse 😕 Écris-moi : *livré*, *pas livré*, *reporté* ou *annulé* avec le nom du client."); return; }
+  var o = livGet_(), pid = pu.pollCreationMessageKey && pu.pollCreationMessageKey.id, row = o.p[pid];
+  if (!row) { livEnvoi_(liv.tel, "Ce sondage est ancien 🙂 Réponds à celui de la liste d'aujourd'hui."); return; }
+  var k = LIV_CHOIX_.indexOf(nm) + 1 || Number((String(nm).match(/^(\d)/) || [])[1]) || 0;
+  var r = agentRows_().filter(function (x) { return x.row === row; })[0]; if (!r || !k) return;
+  var dd = agentToday_(), s = o.s[row] || (o.s[row] = { d: dd }), qui = liv.nom.split(" ")[0], who = "*" + livNom_(r) + "* (" + r[1] + ")", jm = Utilities.formatDate(new Date(), "GMT", "dd/MM");
+  if (/^livr/i.test(r[8]) && k !== 1) { livEnvoi_(liv.tel, "👌 " + livNom_(r) + " est déjà notée livrée."); return; }
+  if (k === 1) { o.w[last8_(liv.tel)] = { row: row, at: Date.now() }; livSet_(o); livEnvoi_(liv.tel, "👍 Bravo ! Tu as pris *combien* chez " + livNom_(r) + " ? Écris juste le montant (ex : " + (prix_(r) || 3500) + ")."); return; }
+  if (k === 2) { s.x = "pas"; livApi_(liv, row, { note: (r[9] ? r[9] + " · " : "") + "[Pas livrée " + jm + "]" }); livEnvoi_(liv.tel, "👌 Noté. Elle revient demain matin dans ta liste. Si tu sais pourquoi, écris-le moi en 2 mots."); agentReply_("❌ " + qui + " : " + who + " pas livrée aujourd'hui."); }
+  if (k === 3) { s.x = "rep"; s.r = dd; livApi_(liv, row, { statut: "Reprogrammée", jour: Utilities.formatDate(new Date(Date.now() + 86400000), "GMT", "dd/MM") }); livEnvoi_(liv.tel, "📅 Noté : reportée à demain."); agentReply_("📅 " + qui + " : " + who + " reportée à demain."); }
+  if (k === 4) { delete o.s[row]; livApi_(liv, row, { statut: "Annulée", note: (r[9] ? r[9] + " · " : "") + "[Annulée par le client, dit " + qui + " " + jm + "]" }); livEnvoi_(liv.tel, "🚫 Noté : annulée."); agentReply_("🚫 " + qui + " : " + who + " a annulé."); }
+  o.w[last8_(liv.tel)] = k === 2 ? { row: row, at: Date.now(), pq: 1 } : undefined; livSet_(o);
+}
+// Message écrit du livreur : le montant pris (après « Livré »), ou la raison d'un « pas livré »
+function livMsg_(d, liv) {
+  var x = waText_(d.message), t8 = last8_(liv.tel); if (!x) return;
+  if (x.k !== "texte") { livEnvoi_(liv.tel, "🙏 Écris-moi plutôt en texte, je ne lis pas encore " + (x.k === "audio" ? "les vocaux" : "ce type de message") + "."); return; }
+  var o = livGet_(), w = o.w[t8], txt = String(x.t || "").trim(), low = noAcc_(txt);
+  agentLog_("🛵 " + liv.nom, txt.slice(0, 300), "");
+  if (w && Date.now() - w.at < 12 * 3600000) {
+    var r = agentRows_().filter(function (z) { return z.row === w.row; })[0];
+    if (r && w.pq) { delete o.w[t8]; livSet_(o); livApi_(liv, w.row, { note: (r[9] ? r[9] + " · " : "") + "[Pas livrée : " + txt.slice(0, 80) + "]" }); livEnvoi_(liv.tel, "👍 Merci."); agentReply_("❌ " + liv.nom.split(" ")[0] + " : " + livNom_(r) + " pas livrée → « " + txt.slice(0, 120) + " »"); return; }
+    var mm = txt.replace(/(\d)[\s.](?=\d{3}\b)/g, "$1").match(/\b(\d{3,6})\b/);
+    if (r && mm) {
+      var m = Number(mm[1]), p = prix_(r), s = o.s[w.row] || (o.s[w.row] = { d: agentToday_() }); delete o.w[t8];
+      s.x = "livre"; s.ok = agentToday_(); s.m = m; s.r = s.ok; livSet_(o);
+      livApi_(liv, w.row, { statut: "Livrée", livreeLe: "now", note: (r[9] ? r[9] + " · " : "") + "[" + liv.nom.split(" ")[0] + " a pris " + m + " F]" });
+      livEnvoi_(liv.tel, "✅ Merci ! Noté : *" + fmtF_(m) + "* pour " + livNom_(r) + ".");
+      agentReply_("✅ " + liv.nom.split(" ")[0] + " a livré *" + livNom_(r) + "* (" + r[1] + ") · " + fmtF_(m) + " pris." + (p && m !== p ? "\n⚠️ Le prix noté était " + fmtF_(p) + "." : ""));
+      return;
+    }
+    if (r) { livEnvoi_(liv.tel, "Écris juste le montant pris chez " + livNom_(r) + " (ex : " + (p || 3500) + ") 🙏"); return; }
+  }
+  if (/\b(merci|ok|d'?accord|bien recu|recu)\b/.test(low) && txt.length < 30) return;
+  livEnvoi_(liv.tel, "🙏 Pour chaque commande, réponds au sondage sous la commande. Si tu as un souci, appelle le boss.");
+  agentReply_("💬 " + liv.nom.split(" ")[0] + " m'a écrit : « " + txt.slice(0, 200) + " »");
+}
+// Bilan du soir (20 h) : argent pris, part du livreur, ce qu'il doit déposer ; le boss confirme le dépôt par sondage
+function livBilan_(o) {
+  var d = agentToday_(), all = agentRows_();
+  livreurs_().forEach(function (liv, i) {
+    var fait = all.filter(function (r) { var s = o.s[r.row]; return s && s.ok === d && (!r[14] || r[14] === liv.nom); });
+    var sans = all.filter(function (r) { var s = o.s[r.row]; return s && !s.r && livAFaire_(r, liv.nom) && (i === 0 || r[14] === liv.nom); });
+    var tot = fait.reduce(function (t, r) { return t + (o.s[r.row].m || 0); }, 0), part = fait.length * LIV_PAIE_, du = Math.max(0, tot - part), qui = liv.nom.split(" ")[0];
+    var sansTxt = sans.length ? "\n⏳ Sans réponse : " + sans.map(livNom_).join(", ") : "";
+    if (!fait.length && !sans.length) return;
+    livEnvoi_(liv.tel, "🌙 *Bilan du jour, " + qui + "*\n✅ Livrées : *" + fait.length + "*" + (fait.length ? "\n💰 Argent pris : " + fmtF_(tot) + "\n🛵 Ta part : " + fmtF_(part) + " (" + fait.length + " × " + fmtF_(LIV_PAIE_) + ")\n📲 À déposer au boss par Orange Money : *" + fmtF_(du) + "*" : "") +
+      (sans.length ? "\n\n⏳ Pas encore de réponse pour : " + sans.map(livNom_).join(", ") + ". Réponds aux sondages, sinon elles reviennent demain matin." : "") + "\n\nMerci pour ta journée 🙏");
+    if (!fait.length) { agentReply_("🌙 *Bilan livreur – " + qui + "* : aucune livraison confirmée aujourd'hui." + sansTxt); return; }
+    agentReply_("🌙 *Bilan livreur – " + qui + "*\n✅ " + fait.length + " livrée" + (fait.length > 1 ? "s" : "") + " · " + fmtF_(tot) + " pris\n🛵 Sa part : " + fmtF_(part) + "\n📲 Il doit te déposer *" + fmtF_(du) + "* par Orange Money." + sansTxt);
+    o.b = { d: d, liv: liv.nom, du: du, part: part, tot: tot, rows: fait.map(function (r) { return [r.row, o.s[r.row].m || 0]; }) };
+    livRemiseQ_(o, "");
+  });
+}
+function livRemiseQ_(o, intro) {
+  var b = o.b; if (!b) return;
+  var id = ""; try { var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ k: waKey_(), poll: { name: (intro ? intro + "\n" : "") + "Tu as reçu le dépôt de " + b.liv.split(" ")[0] + " (" + fmtF_(b.du) + ") ?", values: ["1. Oui, tout reçu ✅", "2. Pas encore ⏳", "3. Un autre montant"] } }) });
+    if (r.getResponseCode() === 200) id = String((JSON.parse(r.getContentText() || "{}") || {}).id || ""); } catch (e) {}
+  if (AGENT_DRY_) { AGENT_DRY_.push("[sondage boss] dépôt " + b.du); id = "essai"; }
+  b.pid = id || "?"; if (!id) agentReply_((intro ? intro + "\n" : "") + "Tu as reçu le dépôt de " + b.liv.split(" ")[0] + " (" + fmtF_(b.du) + ") ? Dis-moi *reçu* ou le montant.");
+}
+function livRemiseVote_(o, k) {
+  var b = o.b; if (k === 1) return livRemise_(o, b.du);
+  if (k === 2) { agentReply_("👌 Je te redemande demain matin."); return; }
+  o.bw = Date.now(); livSet_(o); agentReply_("Combien tu as reçu de " + b.liv.split(" ")[0] + " ? Écris juste le montant.");
+}
+// Dépôt reçu : les commandes passent payées (Orange Money), la part du livreur en dépense WillShop → la caisse monte exactement du dépôt.
+function livRemise_(o, recu) {
+  var b = o.b, me = livBossMe_(), jm = Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy");
+  b.rows.forEach(function (x) { var r = agentRows_().filter(function (z) { return z.row === x[0]; })[0]; if (!r || r[18]) return;
+    var patch = { paye: "Orange Money" }; if (x[1] && x[1] !== prix_(r)) patch.prix = x[1]; livApi_(me, x[0], patch); });
+  var pr = PropertiesService.getScriptProperties(), dj = []; try { dj = JSON.parse(pr.getProperty("AGENT_DEJA") || "[]"); } catch (e) {}
+  var rs = b.rows.map(function (x) { return x[0]; }); pr.setProperty("AGENT_DEJA", JSON.stringify(dj.filter(function (e) { return rs.indexOf(e.row) < 0; }))); // pas de « j'ajoute ? » pour chaque commande
+  var fin = finSheet_();
+  if (b.part) fin.appendRow(["'" + jm, "Sortie", b.part, "WillShop", "livreur", b.liv + " : " + b.rows.length + " livraison(s) × " + LIV_PAIE_ + " F", new Date().toISOString()]);
+  var ec = b.du - recu;
+  if (ec > 0) fin.appendRow(["'" + jm, "Sortie", ec, "WillShop", "manque livreur", b.liv + " : dépôt " + recu + " F au lieu de " + b.du + " F", new Date().toISOString()]);
+  b.fin = 1; delete o.bw; livSet_(o);
+  var nc = null; try { nc = agentCaisseNow_(); } catch (e) {}
+  agentReply_("✅ Dépôt noté : *" + fmtF_(recu) + "*. " + b.rows.length + " commande" + (b.rows.length > 1 ? "s payées" : " payée") + ", la part de " + b.liv.split(" ")[0] + " (" + fmtF_(b.part) + ") est en dépense." +
+    (ec > 0 ? "\n⚠️ Il manque *" + fmtF_(ec) + "*. Demande-lui." : ec < 0 ? "\nℹ️ " + fmtF_(-ec) + " de plus que prévu : corrige la caisse au prochain point." : "") + (nc && !nc.old ? "\n💵 En main : *" + fmtF_(nc.now) + "*" : ""));
+  agentLog_("🛵 Dépôt " + b.liv, fmtF_(recu) + " reçu / " + fmtF_(b.du) + " dû", "");
+}
+// Messages du boss liés au livreur (vote au sondage du dépôt, montant reçu). true = traité ici.
+function livBoss_(d) {
+  var o = livGet_(), b = o.b; if (!b || b.fin) return false;
+  var pu = d.message && d.message.pollUpdateMessage;
+  if (pu) { var pid = pu.pollCreationMessageKey && pu.pollCreationMessageKey.id; if (!pid || pid !== b.pid) return false;
+    var sel = ((pu.vote && pu.vote.selectedOptions) || []).filter(function (x) { return typeof x === "string" && x; })[0]; if (!sel) return true;
+    livRemiseVote_(o, Number((sel.match(/^(\d)/) || [])[1]) || 0); return true; }
+  var x = waText_(d.message), t = x && x.k === "texte" ? noAcc_(String(x.t || "").trim()) : "";
+  if (!t || !o.bw || Date.now() - o.bw > 3 * 3600000) return false;
+  var m = t.replace(/(\d)[\s.](?=\d{3}\b)/g, "$1").match(/^(?:j'?ai\s+)?(?:recu\s+)?(\d{2,7})\s*(?:f|fcfa|francs?)?\s*$/);
+  if (!m) return false; livRemise_(o, Number(m[1])); return true;
 }
 // Sondages WhatsApp (réponse en un toucher). Envoyés depuis la puce de Cédric, au boss seulement pour l'instant (test du 15/12).
 function agentSondage_(question, choix, test) {
@@ -2508,6 +2705,7 @@ function api(action, cred, p) {
   if (action === "names") return names();
   if (action === "lien") return lienOuvrir_(p && p.i); // page /r/ : lien court → WhatsApp (public, ID aléatoire)
   if (action === "agentOk") return { ok: !!p && String(p.k || "") === waKey_() }; // pour api/agent.js
+  if (action === "agentLivOk") return { ok: !!p && String(p.k || "") === waKey_() && !!livreurDe_(last8_(p.to)) }; // api/agent.js : n'écrit qu'aux livreurs de l'Équipe
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
 
