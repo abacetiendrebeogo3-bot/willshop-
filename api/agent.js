@@ -282,7 +282,7 @@ async function labels(L) {
   return { ok: true, done, missing };
 }
 
-const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 };
+const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 }, WARN = { at: 0 };
 const LIVOK = {}; // numéros de livreurs confirmés par le Sheet (gardés 10 min)
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
@@ -355,12 +355,17 @@ module.exports = async function handler(req, res) {
       const j = await sp.json().catch(() => ({}));
       return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status + " " + JSON.stringify(j).slice(0, 200) });
     }
+    let why = "";
     if (CED.ok) {
       const s1 = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
       if (s1.ok) return res.status(200).json({ ok: true, via: "cedric" });
+      why = "la puce a refusé l'envoi (Evolution " + s1.status + " " + (await s1.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160) + ")";
       CED.at = 0;
-    }
-    const s = await fetch(`${url}/message/sendText/${instance}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
+    } else why = "la puce de Cédric n'est pas connectée";
+    // Repli « Message à moi-même » : on dit POURQUOI, une fois toutes les 30 min, pour que le boss le sache tout de suite (16/12)
+    const warn = why && !(WARN.at && Date.now() - WARN.at < 30 * 60000) ? "\n\n⚠️ Je t'écris ici parce que " + why + ". Reconnecte la puce dans l'app (WhatsApp → Puce de Cédric) avec le téléphone de la puce." : "";
+    if (warn) WARN.at = Date.now();
+    const s = await fetch(`${url}/message/sendText/${instance}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text: text + warn }) });
     return res.status(s.ok ? 200 : 502).json({ ok: s.ok });
   } catch (e) {
     return res.status(500).json({ error: e.message || "Erreur" });
