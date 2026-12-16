@@ -1,7 +1,7 @@
 // WillShop — connexion du WhatsApp de la commerciale par QR code (Evolution API).
 // Réservé à la Direction (nom + PIN vérifiés auprès du Google Sheet).
 // Les clés restent sur Vercel : EVOLUTION_API_URL, EVOLUTION_API_KEY (et WA_INSTANCE, facultatif).
-// IMPORTANT : le numéro connecté est en LECTURE SEULE. Aucune fonction ici n'envoie de message.
+// IMPORTANT : le numéro connecté est en LECTURE SEULE. Seul « test » envoie : depuis la puce de Cédric, au boss uniquement.
 const BRIDGE = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec";
 
 async function bridge(action, cred, p) {
@@ -53,6 +53,20 @@ module.exports = async function handler(req, res) {
     const action = body.action || "status";
 
     if (action === "status") return res.status(200).json(await state(E));
+
+    // 16/12 : TEST d'envoi depuis la puce de Cédric vers le boss (numéro branché principal), réponse brute d'Evolution
+    if (action === "test" && ced) {
+      const M = evo("");
+      const f = await M.call(`/instance/fetchInstances?instanceName=${M.instance}`);
+      const mi = Array.isArray(f.data) ? f.data[0] : f.data;
+      const ownerRaw = String((mi && (mi.ownerJid || mi.owner || mi.instance?.owner)) || "");
+      const owner = ownerRaw.split("@")[0].split(":")[0].replace(/\D/g, "");
+      const cs = await E.call(`/instance/connectionState/${E.instance}`);
+      if (owner.length < 8) return res.status(200).json({ test: { ownerRaw, etat: cs.data, erreur: "numéro du boss introuvable" } });
+      const heure = new Date().toISOString().slice(11, 16);
+      const sTxt = await E.call(`/message/sendText/${E.instance}`, "POST", { number: owner, text: "🧪 Test de Cédric (" + heure + " GMT) : si tu lis ceci, la puce t'écrit bien." });
+      return res.status(200).json({ test: { vers: ownerRaw, etat: cs.data, envoi: { status: sTxt.status, data: JSON.stringify(sTxt.data).slice(0, 600) } } });
+    }
 
     if (action === "connect") {
       const { key, url } = await bridge("waKey", body.cred);

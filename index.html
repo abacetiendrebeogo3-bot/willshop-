@@ -3488,6 +3488,7 @@ async function svWaDisconnect() {
 }
 // Puce de Cédric : son propre WhatsApp, il n'écrit qu'à toi.
 let svCed = null, svCedQr = null, svCedBusy = false, svCedPoll = null;
+let svCedTest = "";
 async function svCedStatus() { try { svCed = await svWaCall("status", "cedric"); } catch (e) { svCed = { state: "erreur", error: e.message }; } render(); }
 async function svCedConnect() {
   svCedBusy = true; render();
@@ -3515,7 +3516,7 @@ function svCedCard() {
   return `<article class="card sv-conn"><div class="c-top"><div><div class="eyebrow">🤖 Puce de Cédric</div><div class="who" style="font-size:15px;margin-top:6px"><span class="sv-dot ${st === "connecte" ? "on" : st === "attente" ? "wait" : ""}"></span>${label}</div>
       <div class="meta">Cédric t'écrit depuis son numéro, et à personne d'autre.</div></div></div>
     ${qr}
-    <div class="actions">${st === "connecte" ? `<button class="btn small ghost" id="svCedDisc" ${svCedBusy ? "disabled" : ""}>Déconnecter</button>` : `<button class="btn small pri" id="svCedConn" ${svCedBusy ? "disabled" : ""}>${svCedBusy ? "Préparation…" : svCedQr ? "Nouveau QR code" : "Connecter Cédric"}</button>`}<button class="btn small ghost" id="svCedStat">Vérifier</button></div></article>`;
+    <div class="actions">${st === "connecte" ? `<button class="btn small ghost" id="svCedDisc" ${svCedBusy ? "disabled" : ""}>Déconnecter</button>` : `<button class="btn small pri" id="svCedConn" ${svCedBusy ? "disabled" : ""}>${svCedBusy ? "Préparation…" : svCedQr ? "Nouveau QR code" : "Connecter Cédric"}</button>`}<button class="btn small ghost" id="svCedStat">Vérifier</button>${st === "connecte" ? `<button class="btn small ghost" id="svCedTest">Tester l'envoi</button>` : ""}</div>${svCedTest ? `<pre style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:220px;overflow:auto;background:#f6f3ee;padding:8px;border-radius:8px;margin-top:8px">${esc(svCedTest)}</pre>` : ""}</article>`;
 }
 function svConnCard() {
   if (realRole !== "ceo") return "";
@@ -3593,6 +3594,7 @@ function bindSv() {
   if (g("svCedConn")) g("svCedConn").onclick = svCedConnect;
   if (g("svCedDisc")) g("svCedDisc").onclick = svCedDisconnect;
   if (g("svCedStat")) g("svCedStat").onclick = () => { svCed = { state: "…" }; render(); svCedStatus(); };
+  if (g("svCedTest")) g("svCedTest").onclick = async () => { svCedTest = "Envoi du test…"; render(); try { const r = await svWaCall("test", "cedric"); svCedTest = JSON.stringify(r.test || r, null, 1); } catch (e) { svCedTest = "Erreur : " + e.message; } render(); };
   if (g("svDisc")) g("svDisc").onclick = svWaDisconnect;
   if (g("svStat")) g("svStat").onclick = () => { svWa = { state: "…" }; render(); svWaStatus(); };
   view.querySelectorAll("[data-sv-f]").forEach(b => b.onclick = () => { svFilter = b.dataset.svF; render(); });
