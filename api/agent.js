@@ -174,10 +174,13 @@ async function voix(x) {
     method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 600, output_config: { effort: "low" },
       system: [{ type: "text", text: VOIX_SYS, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content: "DERNIERS ÉCHANGES :\n" + String(x.hist || "aucun").slice(0, 3000) + (x.dit ? "\n\nCE QUE WILFRIED VIENT DE T'ÉCRIRE : « " + String(x.dit).slice(0, 400) + " » (réponds-y d'abord, naturellement, comme un ami : à un bonjour, rends le bonjour)" : "") + "\n\nCE QUE TU VIENS DE FAIRE : " + String(x.fait || "rien").slice(0, 800) + (x.retour ? "\n(C'est une question laissée de côté plus tôt, tu y reviens.)" : "") + "\n\nQUESTION À POSER : " + String(x.q || "").slice(0, 1200) + "\nRÉPONSES POSSIBLES : " + (x.choix || []).join(" | ") }] }) });
+      messages: [{ role: "user", content: "DERNIERS ÉCHANGES :\n" + String(x.hist || "aucun").slice(0, 3000) + (x.dit ? "\n\nCE QUE WILFRIED VIENT DE T'ÉCRIRE : « " + String(x.dit).slice(0, 400) + " » (réponds-y d'abord en quelques mots, comme un ami : à un bonjour, rends le bonjour, PUIS pose quand même la question ci-dessous dans le même message)" : "") + "\n\nCE QUE TU VIENS DE FAIRE : " + String(x.fait || "rien").slice(0, 800) + (x.retour ? "\n(C'est une question laissée de côté plus tôt, tu y reviens.)" : "") + "\n\nQUESTION À POSER : " + String(x.q || "").slice(0, 1200) + "\nRÉPONSES POSSIBLES : " + (x.choix || []).join(" | ") }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.stop_reason === "refusal") return { error: "ia" };
-  return { text: (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim() };
+  const t = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n").trim();
+  // 16/12 : l'IA répondait juste « Bonjour » et oubliait la question → trop court = on renvoie le texte normal (le Sheet prend la question brute)
+  if (String(x.q || "").trim() && t.replace(/[^\p{L}\p{N}]/gu, "").length < 25) return { error: "court" };
+  return { text: t };
 }
 async function cerveau(x) {
   const key = process.env.ANTHROPIC_API_KEY;
