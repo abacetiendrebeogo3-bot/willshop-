@@ -65,7 +65,17 @@ module.exports = async function handler(req, res) {
       if (owner.length < 8) return res.status(200).json({ test: { ownerRaw, etat: cs.data, erreur: "numéro du boss introuvable" } });
       const heure = new Date().toISOString().slice(11, 16);
       const sTxt = await E.call(`/message/sendText/${E.instance}`, "POST", { number: owner, text: "🧪 Test de Cédric (" + heure + " GMT) : si tu lis ceci, la puce t'écrit bien." });
-      return res.status(200).json({ test: { vers: ownerRaw, etat: cs.data, envoi: { status: sTxt.status, data: JSON.stringify(sTxt.data).slice(0, 600) } } });
+      // Le boss est-il connu de la puce sous un autre identifiant (LID, nouveau format WhatsApp) ?
+      const wn = await E.call(`/chat/whatsappNumbers/${E.instance}`, "POST", { numbers: [owner] });
+      const fc = await E.call(`/chat/findChats/${E.instance}`, "POST", {});
+      const chats = (Array.isArray(fc.data) ? fc.data : []).filter(c => JSON.stringify(c).includes(owner)).slice(0, 5).map(c => ({ remoteJid: c.remoteJid, alt: c.lastMessage && c.lastMessage.key && (c.lastMessage.key.remoteJidAlt || c.lastMessage.key.senderPn) || "" }));
+      const lid = (chats.find(c => /@lid$/.test(String(c.remoteJid || ""))) || {}).remoteJid || "";
+      let envoiLid = null;
+      if (lid) { const s2 = await E.call(`/message/sendText/${E.instance}`, "POST", { number: lid, text: "🧪 Test 2 de Cédric (" + heure + " GMT, par l'autre identifiant)." }); envoiLid = { vers: lid, status: s2.status, data: JSON.stringify(s2.data).slice(0, 300) }; }
+      await new Promise(r => setTimeout(r, 4000));
+      const fm = await E.call(`/chat/findMessages/${E.instance}`, "POST", { where: { key: { id: sTxt.data && sTxt.data.key && sTxt.data.key.id } } });
+      const st1 = JSON.stringify(fm.data).match(/"status":"?([A-Z_]+)/g) || [];
+      return res.status(200).json({ test: { vers: ownerRaw, etat: cs.data && cs.data.instance && cs.data.instance.state, envoi: { status: sTxt.status, statut: sTxt.data && sTxt.data.status }, statutApres4s: st1.slice(0, 4), numeros: JSON.stringify(wn.data).slice(0, 300), discussions: chats, envoiLid } });
     }
 
     if (action === "connect") {
