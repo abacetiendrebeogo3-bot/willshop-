@@ -249,6 +249,7 @@ async function relmsg(rel) {
 
 // Étiquettes WhatsApp Business : on ne peut que POSER une étiquette qui existe déjà dans l'app (Wilfried les crée une fois).
 async function labels(L) {
+  if (process.env.WA_BOSS_SEND !== "1") return { ok: false, error: "étiquettes en pause (compte du boss en examen, 16/12)" };
   let url = String(process.env.EVOLUTION_API_URL || "").trim().replace(/\/+$/, "");
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
   const ekey = String(process.env.EVOLUTION_API_KEY || process.env.AUTHENTICATION_API_KEY || "").trim();
@@ -378,6 +379,9 @@ module.exports = async function handler(req, res) {
     // Repli « Message à moi-même » : on dit POURQUOI, une fois toutes les 30 min, pour que le boss le sache tout de suite (16/12)
     const warn = why && !(WARN.at && Date.now() - WARN.at < 30 * 60000) ? "\n\n⚠️ Je t'écris ici parce que " + why + ". Reconnecte la puce dans l'app (WhatsApp → Puce de Cédric) avec le téléphone de la puce." : "";
     if (warn) WARN.at = Date.now();
+    // 16/12 : le WhatsApp du boss est « en cours d'examen » → PLUS AUCUN envoi depuis son numéro (pas de repli « Message à moi-même »).
+    // Réactiver seulement si la variable Vercel WA_BOSS_SEND=1 existe.
+    if (process.env.WA_BOSS_SEND !== "1") return res.status(502).json({ ok: false, error: "Puce indisponible (" + why + ") ; aucun envoi depuis le numéro du boss" });
     const s = await fetch(`${url}/message/sendText/${instance}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text: text + warn }) });
     return res.status(s.ok ? 200 : 502).json({ ok: s.ok });
   } catch (e) {
