@@ -285,7 +285,17 @@ async function labels(L) {
   return { ok: true, done, missing };
 }
 
-const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 }, WARN = { at: 0 };
+const OWNER = { n: "", at: 0 }, CED = { ok: false, at: 0 }, OKKEY = { k: "", at: 0 }, WARN = { at: 0 }, LIDS = {};
+// 16/12 : depuis le nouveau scan, la puce de Cédric ne peut plus écrire à un numéro classique (…@s.whatsapp.net → ERROR),
+// mais ça marche par l'identifiant caché WhatsApp (…@lid). On le retrouve dans les discussions de la puce (gardé 30 min).
+async function lidOf(url, h, ced, pn) {
+  const c = LIDS[pn]; if (c && Date.now() - c.at < 30 * 60000) return c.j;
+  let j = pn;
+  try { const r = await fetch(`${url}/chat/findChats/${ced}`, { method: "POST", headers: h, body: "{}" }); const a = await r.json();
+    const hit = (Array.isArray(a) ? a : []).find(x => /@lid$/.test(String(x.remoteJid || "")) && JSON.stringify(x.lastMessage || {}).includes(pn + "@s.whatsapp.net"));
+    if (hit) j = String(hit.remoteJid); } catch (e) {}
+  LIDS[pn] = { j, at: Date.now() }; return j;
+}
 const LIVOK = {}; // numéros de livreurs confirmés par le Sheet (gardés 10 min)
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
@@ -335,7 +345,7 @@ module.exports = async function handler(req, res) {
       if (body.poll) {
         const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);
         if (values.length < 2) return res.status(400).json({ error: "Il faut au moins 2 choix" });
-        const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: to, name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
+        const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: await lidOf(url, h, ced, to), name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
         const j = await sp.json().catch(() => ({}));
         return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status });
       }
@@ -345,7 +355,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ status: c.status, r: JSON.stringify(cj).slice(0, 400) });
       }
       if (!text) return res.status(400).json({ error: "texte vide" });
-      const st = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: to, text }) });
+      const st = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: await lidOf(url, h, ced, to), text }) });
       if (st.ok) return res.status(200).json({ ok: true });
       const et = await st.text().catch(() => "");
       return res.status(502).json({ ok: false, error: "Evolution " + st.status + " " + et.slice(0, 300), noWa: /exists"?\s*:\s*false/.test(et) });
@@ -354,13 +364,13 @@ module.exports = async function handler(req, res) {
       if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });
       const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);
       if (values.length < 2) return res.status(400).json({ error: "Il faut au moins 2 choix" });
-      const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
+      const sp = await fetch(`${url}/message/sendPoll/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: await lidOf(url, h, ced, owner), name: String(body.poll.name || "").slice(0, 250), selectableCount: 1, values }) });
       const j = await sp.json().catch(() => ({}));
       return res.status(sp.ok ? 200 : 502).json(sp.ok ? { ok: true, id: j && j.key && j.key.id } : { error: "Evolution " + sp.status + " " + JSON.stringify(j).slice(0, 200) });
     }
     let why = "";
     if (CED.ok) {
-      const s1 = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: owner, text }) });
+      const s1 = await fetch(`${url}/message/sendText/${ced}`, { method: "POST", headers: h, body: JSON.stringify({ number: await lidOf(url, h, ced, owner), text }) });
       if (s1.ok) return res.status(200).json({ ok: true, via: "cedric" });
       why = "la puce a refusé l'envoi (Evolution " + s1.status + " " + (await s1.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160) + ")";
       CED.at = 0;
