@@ -61,7 +61,7 @@ module.exports = async function handler(req, res) {
       OKKEY.k = String(body.k); OKKEY.at = Date.now();
     }
     const n = body.n, payload = JSON.stringify({ title: String(n.title || "WillShop").slice(0, 80), body: String(n.body || "").slice(0, 400),
-      tag: String(n.tag || "ws").slice(0, 40), url: /^(\/|https:\/\/)/.test(String(n.url || "")) ? String(n.url).slice(0, 200) : "/" });
+      tag: String(n.tag || "ws").slice(0, 40), url: /^(\/|https:\/\/)/.test(String(n.url || "")) ? String(n.url).slice(0, 200) : "/", fait: !!n.fait });
     const out = await Promise.all(subs.map(s => s && s.endpoint && /^https:\/\//.test(s.endpoint) && s.keys ? sendOne(s, payload, pub, priv).catch(() => 0) : Promise.resolve(410)));
     const gone = subs.filter((s, i) => out[i] === 404 || out[i] === 410).map(s => s && s.endpoint);
     return res.status(200).json({ ok: out.some(x => x >= 200 && x < 300), statuts: out, gone });

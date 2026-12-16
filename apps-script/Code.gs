@@ -361,7 +361,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -1483,15 +1483,37 @@ function agentReply_(text) {
 // Les téléphones abonnés (Direction) sont gardés dans PUSH_SUBS. api/push.js chiffre et envoie. Jamais bloquant.
 function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_SUBS") || "[]"); } catch (e) { return []; } }
 function pushOn_() { return pushSubs_().length > 0; }
-function pushBoss_(title, body, tag, url) {
+function pushBoss_(title, body, tag, url, fait) {
   var ps = pushSubs_(); if (!ps.length || AGENT_DRY_) return false;
   try {
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/push", { method: "post", contentType: "application/json", muteHttpExceptions: true,
-      payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/" } }) });
+      payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/", fait: !!fait } }) });
     var j = JSON.parse(r.getContentText() || "{}");
     if (j.gone && j.gone.length) { var keep = ps.filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
     return !!j.ok;
   } catch (e) { return false; }
+}
+// ---------- Alerte qui insiste (16/12, demande de Wilfried) ----------
+// Tant qu'une tâche n'est pas faite, le téléphone re-sonne toutes les 5 min (déclencheur agentTunnel), de 7 h à 22 h.
+// Fini quand la tâche est faite (commande plus « Nouvelle », caisse comptée aujourd'hui) ou quand Wilfried touche « ✅ C'est fait ».
+function pushDoneGet_() { var d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_DONE") || "{}"); } catch (e) {} return o.d === d ? o : { d: d, k: {} }; }
+function pushDoneSet_(k) { if (!k) return; var o = pushDoneGet_(); o.k[k.slice(0, 40)] = 1; PropertiesService.getScriptProperties().setProperty("PUSH_DONE", JSON.stringify(o)); }
+function pushInsist_() {
+  if (!pushOn_() || AGENT_DRY_) return;
+  var c = CacheService.getScriptCache(); if (c.get("push_ins")) return; c.put("push_ins", "1", 240); // au plus une fois toutes les 4-5 min
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")); if (h < 7 || h >= 22) return;
+  var done = pushDoneGet_().k, now = Date.now(), M = 60000, n = 0;
+  // 1. Bilan du matin (argent + stock) : à partir de 8 h, tant que la caisse n'est pas comptée aujourd'hui
+  if (h >= 8 && !done.matin) {
+    var cai = {}; try { cai = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+    var auj = cai.at && Utilities.formatDate(new Date(cai.at), "GMT", "yyyyMMdd") === Utilities.formatDate(new Date(), "GMT", "yyyyMMdd");
+    if (!auj) { pushBoss_("☀️ Bilan du matin pas encore fait", "Argent en main + stock. Fais-le maintenant, puis touche « C'est fait ».", "matin", "/", true); n++; }
+  }
+  // 2. Commandes du tunnel pas encore appelées (statut encore « Nouvelle »), au moins 5 min après l'alerte
+  agentTunnelRows_(80).forEach(function (r) {
+    if (n >= 3 || done["tun" + r.row] || !/^nouv/i.test(String(r[8])) || now - r.at < 5 * M || now - r.at > 12 * 3600000) return;
+    var p = prix_(r); pushBoss_("📞 Appelle ce client : commande pas confirmée", (cli_(r) || "Client du tunnel") + " · " + r[1] + (p ? " · " + fmtF_(p) : "") + " · depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/", true); n++;
+  });
 }
 function agentReply0_(t) {
   try { CacheService.getScriptCache().put(agentSentKey_(t).slice(0, 240), "1", 1800); } catch (e) {}
@@ -2863,6 +2885,7 @@ function api(action, cred, p) {
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
   // Alertes sonores de l'app (16/12) : le téléphone de la Direction s'abonne, le Sheet lui envoie les alertes.
+  if (action === "pushDone") { if (role !== "ceo") throw new Error("Réservé à la Direction"); pushDoneSet_(String(p && p.k || "")); return { ok: true }; }
   if (action === "pushSub" || action === "pushOff" || action === "pushTest") {
     if (role !== "ceo") throw new Error("Réservé à la Direction");
     if (action === "pushTest") return { ok: pushBoss_("🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque nouvelle commande.", "test") };

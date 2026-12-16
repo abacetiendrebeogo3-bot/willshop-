@@ -839,6 +839,7 @@ async function load(quiet) {
     document.getElementById("sync").textContent = myName + " · " + lastSync.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
     banner(""); render();
     if ((realRole || role) !== "driver") loadSv(true);
+    pushFait();
   } catch (e) {
     if (!e.net && /PIN|essais/i.test(e.message)) { logout("Ton code a changé. Reconnecte-toi."); }
     else { banner("Pas de connexion pour le moment. Les dernières données restent affichées."); document.getElementById("sync").textContent = "Hors ligne"; }
@@ -3851,6 +3852,12 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+// « ✅ C'est fait » touché sur une alerte qui insiste : l'app prévient le Sheet, le téléphone arrête de sonner pour cette tâche
+async function pushFait() {
+  const k = new URLSearchParams(location.search).get("fait"); if (!k) return;
+  history.replaceState(null, "", location.pathname);
+  try { await api("pushDone", { k }); toast("✅ Noté, l'alerte s'arrête."); } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
+}
 /* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
 let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
 async function pushCheck() {
