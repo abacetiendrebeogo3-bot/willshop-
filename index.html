@@ -840,6 +840,8 @@ async function load(quiet) {
     banner(""); render();
     if ((realRole || role) !== "driver") loadSv(true);
     pushFait();
+    if ((realRole || role) === "ceo" && cedFil === null && tab !== "ced") cedLoad();
+    if (new URLSearchParams(location.search).get("cedric")) { history.replaceState(null, "", location.pathname); tab = "ced"; render(); }
   } catch (e) {
     if (!e.net && /PIN|essais/i.test(e.message)) { logout("Ton code a changé. Reconnecte-toi."); }
     else { banner("Pas de connexion pour le moment. Les dernières données restent affichées."); document.getElementById("sync").textContent = "Hors ligne"; }
@@ -1674,6 +1676,7 @@ function renderDash() {
   return `<p class="tg-h">${hello()} ${firstName()} 👋</p><p class="tg-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</p>
   ${(() => { const L = svData && svData.last ? new Date(svData.last).getTime() : 0, m = L ? Math.round((Date.now() - L) / 60000) : 0, h = new Date().getUTCHours(); return L && m >= 90 && h >= 9 && h <= 21 ? `<button class="db-alert" data-tabgo="wa" style="background:#FDECEA;color:#B3261E">🚨 WhatsApp : aucun message depuis <b>${m >= 120 ? Math.round(m / 60) + " h" : m + " min"}</b> · reconnecter ›</button>` : ""; })()}
   ${pushBanner()}
+  ${pushState === "on" ? `<button class="db-alert" data-tabgo="ced">💬 Cédric${cedNew() ? ` · ${cedNew()} nouveau${cedNew() > 1 ? "x" : ""}` : ""} <b>›</b></button>` : ""}
   ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
   <section class="db-card"><h2>💰 Argent du jour</h2>
     ${(() => { const c = svData && svData.caisse; return c && !c.old ? `<div class="db-money" style="margin-bottom:8px"><div class="m main" style="flex:1"><b>${nF(c.now)}</b><span>💵 en main maintenant</span></div></div><p class="db-note" style="margin:-2px 0 10px">Ton compte de ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes ajoutées " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}${c.ent ? " + entrées " + nF(c.ent) : ""}</p>` : ""; })()}
@@ -3635,7 +3638,7 @@ function render() {
   document.getElementById("nav").hidden = true; document.body.classList.toggle("is-simple", simple);
   if (fab && (simple || tab === "ov")) fab.hidden = true;
   const y = window.scrollY;
-  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, day: renderDay, runs: renderRuns, history: renderHistory };
+  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory };
   view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
@@ -3643,6 +3646,7 @@ function render() {
 const findO = el => orders.find(x => x.row === +el.closest("[data-row]").dataset.row);
 function bind() {
   bindSheet();
+  if (tab === "ced") bindCed();
   if (tab === "wa") bindSv();
   bindDaily();
   if (tab === "camp") bindCamp();
@@ -3858,6 +3862,36 @@ async function pushFait() {
   history.replaceState(null, "", location.pathname);
   try { await api("pushDone", { k }); toast("✅ Noté, l'alerte s'arrête."); } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
+/* ---------- Fil Cédric dans l'app (16/12) : Cédric ne parle plus au boss sur WhatsApp ---------- */
+let cedFil = null, cedBusy = false, cedSeen = +(localStorage.getItem("ws_cedseen") || 0);
+const cedNew = () => (cedFil || []).filter(m => m.de === "Cédric" && m.i > cedSeen).length;
+function renderCed() {
+  if (!cedFil) { cedLoad(); return `<h1>💬 Cédric</h1>${empty("Chargement des messages…")}`; }
+  const last = cedFil.reduce((n, m) => Math.max(n, m.i), 0); if (last > cedSeen) { cedSeen = last; try { localStorage.setItem("ws_cedseen", String(last)); } catch (e) {} }
+  const hh = a => { const d = new Date(a); return isNaN(d) ? "" : d.toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }); };
+  const fmt = t => esc(t).replace(/\*([^*\n]+)\*/g, "<b>$1</b>").replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  return `<h1>💬 Cédric</h1><p class="sub">Ton gérant. Réponds-lui ici, comme sur WhatsApp (un chiffre suffit pour les choix).</p>
+    <div class="chat" id="chat">${cedFil.length ? cedFil.map(m => `<div class="msg ${m.de === "Cédric" ? "ai" : "me"}" style="white-space:pre-wrap">${fmt(m.t)}<br><span class="meta" style="font-size:11px">${hh(m.at)}</span></div>`).join("") : empty("Pas encore de message.")}
+    ${cedBusy ? `<div class="msg ai">Cédric écrit…</div>` : ""}</div>
+    <form class="composer" id="cedForm" style="display:flex;gap:8px;margin-top:12px"><input id="cedIn" autocomplete="off" placeholder="Écris à Cédric…" style="flex:1;min-width:0" ${cedBusy ? "disabled" : ""}><button class="btn pri" ${cedBusy ? "disabled" : ""}>Envoyer</button></form>
+    <p class="sub" style="text-align:center;margin-top:10px"><button class="linkbtn" id="cedRe">↻ Actualiser</button></p>`;
+}
+async function cedLoad() { try { cedFil = (await api("cedricFil")).fil || []; } catch (e) { cedFil = cedFil || []; toast("⚠️ " + (e.message || "Erreur")); } if (tab === "ced") { render(); cedEnd(); } else if (tab === "s") render(); }
+function cedEnd() { const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" }); }
+function bindCed() {
+  const f = document.getElementById("cedForm"), r = document.getElementById("cedRe");
+  if (r) r.onclick = () => { cedFil = null; render(); };
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const i = document.getElementById("cedIn"), t = i.value.trim(); if (!t || cedBusy) return;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    cedFil.push({ i: 0, at: new Date().toISOString(), de: "Moi", t }); cedBusy = true; render(); cedEnd();
+    try { cedFil = (await api("cedric", { text: t, id }, 1)).fil || cedFil; }
+    catch (err) { await new Promise(ok => setTimeout(ok, 8000)); try { cedFil = (await api("cedricFil")).fil || cedFil; } catch (e2) { toast("⚠️ Pas de connexion. Réessaie."); } }
+    cedBusy = false; if (tab === "ced") { render(); cedEnd(); }
+  };
+}
+// le fil se met à jour tout seul quand l'app est ouverte (toutes les 60 s)
+setInterval(() => { if (cred && (realRole || role) === "ceo" && !cedBusy && document.visibilityState === "visible" && (tab === "ced" || tab === "s")) cedLoad(); }, 60000);
 /* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
 let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
 async function pushCheck() {

@@ -440,7 +440,7 @@ function agentTunnelChk_(force) {
         var tx2 = "📲 *Numéro laissé sans commander*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) + "\nIl s'est arrêté avant « Commander », il y a " + Math.round((now - r.at) / M) + " min." +
           "\n👉 " + waLink_(tel, "t", cli_(r), r[1]) + "\n\n🔥 Écris-lui vite, le message est déjà prêt.";
         // Cédric ralentit sur WhatsApp (16/12) : si l'app sonne, le numéro laissé arrive seulement en notification
-        if (!pushBoss_("📲 Numéro laissé sans commander", nm(r) + " · " + info(r).replace(/\n/g, " · ") + " · il y a " + Math.round((now - r.at) / M) + " min. Touche ici : le message est prêt.", "pro" + r.row, waLink_(tel, "t", cli_(r), r[1]))) agentReply_(tx2);
+        if (!pushBoss_("📲 Numéro laissé sans commander", nm(r) + " · " + info(r).replace(/\n/g, " · ") + " · il y a " + Math.round((now - r.at) / M) + " min. Touche ici : le message est prêt.", "pro" + r.row, waLink_(tel, "t", cli_(r), r[1]))) agentReply_(tx2); else if (bossApp_()) filCedric_("Cédric", tx2);
         envoye++; o.p[r.row] = 1; agentLog_("📲 Tunnel", "Prospect L" + r.row + " " + r[1] + " " + tel, tx2);
       }
     });
@@ -492,7 +492,7 @@ function agentTunnelRapport_(soir) {
   return t;
 }
 function agentTunnelPoint_(h) {
-  if (AGENT_DRY_ || [10, 12, 14, 16, 18, 20].indexOf(h) < 0) return;
+  if (AGENT_DRY_ || [12, 15, 18, 20].indexOf(h) < 0) return; // 16/12 : 5 rendez-vous fixes (8, 12, 15, 18, 20 h)
   var pr = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h; if (pr.getProperty("TUN_RAP") === cle) return;
   pr.setProperty("TUN_RAP", cle); var t = agentTunnelRapport_(h === 20); if (t) { agentReply_(t); agentLog_("🌐 Tunnel", "Point " + h + " h", t); }
 }
@@ -821,6 +821,7 @@ function waCedric_(body) {
     if (pu) { try { agentSondageVote_(pu, d, boss); } catch (e) { agentLog_("🗳️ Sondage", "erreur", String(e && e.message || e)); } return; }
     var tx = waText_(d.message);
     if (tx && /^\s*(test\s+)?sondage\s*$/i.test(noAcc_(tx.t))) { agentSondage_("Test 🗳️ Tu vois bien ce sondage ? Touche une réponse.", ["Oui, je le vois ✅", "Non, ça bloque ❌", "Je teste encore 🔄"], true); return; }
+    if (tx && tx.t && bossApp_()) filCedric_("Moi", tx.t); // écrit sur WhatsApp : visible aussi dans le fil de l'app
     agentUnParUn_(function () { agentMsg_(d, "moi", boss); try { agentCartes_(); } catch (e) {} });
   });
   return { ok: true, cedric: n };
@@ -911,7 +912,7 @@ function tunRelMsg_(step, c, p) { var bj = "Bonjour" + (c ? " " + c : "") + " �
   return step <= 3 ? bj + "Tu as laissé ton numéro sur notre page pour le " + p + " 😊\nTu veux qu'on te le livre ? Tu paies à la livraison 🛵" : step <= 7 ? bj + "Je reviens vers toi pour le " + p + " 😊 Tu es toujours intéressé(e) ? On peut te livrer aujourd'hui." : bj + "Petit rappel pour le " + p + " 😊 Si tu veux toujours, dis-moi juste ton quartier et on te livre 🛵"; }
 function suiviJour_() {
   var pr = PropertiesService.getScriptProperties(), d = agentToday_(), h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
-  if (h < 10 || h >= 20 || pr.getProperty("SUIVI_J") === d) return; pr.setProperty("SUIVI_J", d);
+  if (h < 8 || h >= 20 || pr.getProperty("SUIVI_J") === d) return; // 16/12 : avec le rendez-vous de 8 h pr.setProperty("SUIVI_J", d);
   var F = {}; try { F = JSON.parse(pr.getProperty("FID") || "{}"); } catch (e) {}
   var J = 86400000, n0 = new Date(), t0 = Date.UTC(n0.getUTCFullYear(), n0.getUTCMonth(), n0.getUTCDate());
   var jr = function (v) { var m = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})|(\d{2})\/(\d{2})\/(\d{4})/); return m ? (m[1] ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : Date.UTC(+m[6], +m[5] - 1, +m[4])) : 0; };
@@ -1046,7 +1047,7 @@ function livBilan_(o) {
 }
 function livRemiseQ_(o, intro) {
   var b = o.b; if (!b) return;
-  var id = ""; try { var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+  var id = ""; if (!bossApp_()) try { var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), poll: { name: (intro ? intro + "\n" : "") + "Tu as reçu le dépôt de " + b.liv.split(" ")[0] + " (" + fmtF_(b.du) + ") ?", values: ["1. Oui, tout reçu ✅", "2. Pas encore ⏳", "3. Un autre montant"] } }) });
     if (r.getResponseCode() === 200) id = String((JSON.parse(r.getContentText() || "{}") || {}).id || ""); } catch (e) {}
   if (AGENT_DRY_) { AGENT_DRY_.push("[sondage boss] dépôt " + b.du); id = "essai"; }
@@ -1088,7 +1089,7 @@ function livBoss_(d) {
 }
 // Sondages WhatsApp (réponse en un toucher). Envoyés depuis la puce de Cédric, au boss seulement pour l'instant (test du 15/12).
 function agentSondage_(question, choix, test) {
-  if (AGENT_DRY_) return false;
+  if (AGENT_DRY_ || bossApp_()) return false; // 16/12 : tout passe par l'app, plus de sondage WhatsApp au boss
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
     payload: JSON.stringify({ k: waKey_(), poll: { name: String(question).slice(0, 250), values: choix } }) });
   var ok = r.getResponseCode() === 200, j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
@@ -1481,10 +1482,18 @@ function agentReply_(text) {
 }
 // ---------- Alertes sonores de l'app (16/12) ----------
 // Les téléphones abonnés (Direction) sont gardés dans PUSH_SUBS. api/push.js chiffre et envoie. Jamais bloquant.
+var PUSH_QUIET_ = 0;
+// Canal du boss : « app » dès qu'un téléphone est abonné aux alertes (propriété BOSS_CANAL = "wa" pour revenir à WhatsApp)
+function bossApp_() { return PropertiesService.getScriptProperties().getProperty("BOSS_CANAL") !== "wa" && pushOn_(); }
+// Fil Cédric ↔ boss dans l'app (onglet « Fil Cédric » : Date ISO · De · Texte)
+function filSheet_() { var ss = ss_(), sh = ss.getSheetByName("Fil Cédric"); if (!sh) { sh = ss.insertSheet("Fil Cédric"); sh.appendRow(["Date", "De", "Texte"]); sh.setFrozenRows(1); } return sh; }
+function filCedric_(de, t) { if (AGENT_DRY_) return; try { var v = String(t || "").slice(0, 3500); if (/^[=+\-@]/.test(v)) v = "'" + v; filSheet_().appendRow([new Date().toISOString(), de, v]); } catch (e) {} }
+function filGet_(n) { var sh = filSheet_(), L = sh.getLastRow(); if (L < 2) return []; var f = Math.max(2, L - (n || 40) + 1); return sh.getRange(f, 1, L - f + 1, 3).getDisplayValues().map(function (r, i) { return { i: f + i, at: r[0], de: r[1], t: r[2] }; }); }
 function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_SUBS") || "[]"); } catch (e) { return []; } }
 function pushOn_() { return pushSubs_().length > 0; }
 function pushBoss_(title, body, tag, url, fait) {
   var ps = pushSubs_(); if (!ps.length || AGENT_DRY_) return false;
+  PUSH_QUIET_ = Date.now(); // les messages de Cédric qui suivent tout de suite vont dans le fil sans re-sonner
   try {
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/push", { method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/", fait: !!fait } }) });
@@ -1495,7 +1504,7 @@ function pushBoss_(title, body, tag, url, fait) {
 }
 // ---------- Alerte qui insiste (16/12, demande de Wilfried) ----------
 // Tant qu'une tâche n'est pas faite, le téléphone re-sonne toutes les 5 min (déclencheur agentTunnel), de 7 h à 22 h.
-// Fini quand la tâche est faite (commande plus « Nouvelle », caisse comptée aujourd'hui) ou quand Wilfried touche « ✅ C'est fait ».
+// Fini SEULEMENT sur preuve (demande de Wilfried) : commande plus « Nouvelle », caisse comptée aujourd'hui, question de Cédric répondue.
 function pushDoneGet_() { var d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_DONE") || "{}"); } catch (e) {} return o.d === d ? o : { d: d, k: {} }; }
 function pushDoneSet_(k) { if (!k) return; var o = pushDoneGet_(); o.k[k.slice(0, 40)] = 1; PropertiesService.getScriptProperties().setProperty("PUSH_DONE", JSON.stringify(o)); }
 function pushInsist_() {
@@ -1507,15 +1516,23 @@ function pushInsist_() {
   if (h >= 8 && !done.matin) {
     var cai = {}; try { cai = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
     var auj = cai.at && Utilities.formatDate(new Date(cai.at), "GMT", "yyyyMMdd") === Utilities.formatDate(new Date(), "GMT", "yyyyMMdd");
-    if (!auj) { pushBoss_("☀️ Bilan du matin pas encore fait", "Argent en main + stock. Fais-le maintenant, puis touche « C'est fait ».", "matin", "/", true); n++; }
+    if (!auj) { pushBoss_("☀️ Bilan du matin pas encore fait", "Argent en main + stock. Fais-le maintenant, puis touche « C'est fait ».", "matin", "/?cedric=1"); n++; }
   }
   // 2. Commandes du tunnel pas encore appelées (statut encore « Nouvelle »), au moins 5 min après l'alerte
   agentTunnelRows_(80).forEach(function (r) {
     if (n >= 3 || done["tun" + r.row] || !/^nouv/i.test(String(r[8])) || now - r.at < 5 * M || now - r.at > 12 * 3600000) return;
-    var p = prix_(r); pushBoss_("📞 Appelle ce client : commande pas confirmée", (cli_(r) || "Client du tunnel") + " · " + r[1] + (p ? " · " + fmtF_(p) : "") + " · depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/", true); n++;
+    var p = prix_(r); pushBoss_("📞 Appelle ce client : commande pas confirmée", (cli_(r) || "Client du tunnel") + " · " + r[1] + (p ? " · " + fmtF_(p) : "") + " · depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/"); n++;
   });
+  // 3. Cédric attend une réponse (question en cours) depuis plus de 5 min : on insiste jusqu'à la réponse (2 h max)
+  var q = null; try { q = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_Q") || "null"); } catch (e) {}
+  if (q && q.at && !/^tun/.test(String(q.key || "")) && now - q.at > 5 * M && now - q.at < 2 * 3600000) pushBoss_("⏳ Cédric attend ta réponse", String(q.t || "").replace(/^[\u2063\s]+/, "").slice(0, 200), "attente", "/?cedric=1");
 }
 function agentReply0_(t) {
+  if (bossApp_()) { // 16/12 : Cédric parle au boss dans l'APP (fil + notification), plus sur WhatsApp
+    var tt = String(t).replace(/^[\u2063\s]+/, ""); filCedric_("Cédric", tt);
+    if (Date.now() - PUSH_QUIET_ > 4000) { pushBoss_("💬 Cédric", tt.slice(0, 300), "ced" + Utilities.formatDate(new Date(), "GMT", "HH"), "/?cedric=1"); PUSH_QUIET_ = Date.now() - 3000; }
+    return;
+  }
   try { CacheService.getScriptCache().put(agentSentKey_(t).slice(0, 240), "1", 1800); } catch (e) {}
   try {
     UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -1857,7 +1874,7 @@ function agentRelance_() {
 function agentPointFixe_() {
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H")), q = agentPending_();
   var pr0 = PropertiesService.getScriptProperties(), cle = agentToday_() + "-" + h;
-  if ([12, 15, 17, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
+  if ([12, 15, 18, 20].indexOf(h) < 0 || pr0.getProperty("AGENT_FINH") === cle || !agentMatinDay_() || agentWaitOn_() || agentFocusOn_() || (q && Date.now() - q.at < 10 * 60000)) return false;
   pr0.setProperty("AGENT_FINH", cle); agentFocus_("argent", "⏰ *Point argent et stock de " + h + " h*", true); return true; // les chiffres du tunnel : point séparé toutes les 2 h (agentTunnelPoint_)
 }
 // Rappels posés par le cerveau : vérifiés à chaque message WhatsApp reçu (les clients écrivent souvent) et à chaque tour.
@@ -2885,6 +2902,19 @@ function api(action, cred, p) {
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
   // Alertes sonores de l'app (16/12) : le téléphone de la Direction s'abonne, le Sheet lui envoie les alertes.
+  if (action === "cedricFil" || action === "cedric") { // 16/12 : parler à Cédric depuis l'app (Direction)
+    if (role !== "ceo") throw new Error("Réservé à la Direction");
+    if (action === "cedric") {
+      var ct = String(p && p.text || "").trim().slice(0, 1500), cid = String(p && p.id || "").replace(/[^a-z0-9]/gi, "").slice(0, 30);
+      if (!ct) throw new Error("Message vide");
+      var cc = CacheService.getScriptCache(); if (cid && cc.get("app_" + cid)) return { fil: filGet_(40) }; if (cid) cc.put("app_" + cid, "1", 21600);
+      filCedric_("Moi", ct); AGENT_SRC_ = "cedric";
+      var cd = { key: { fromMe: false, id: "app" + (cid || Date.now()) }, message: { conversation: ct }, _boss: true }, cboss = PropertiesService.getScriptProperties().getProperty("WA_OWNER") || "";
+      PUSH_QUIET_ = Date.now() + 600000; // il est dans l'app : pas de notification pour la réponse
+      agentUnParUn_(function () { agentMsg_(cd, "moi", cboss); try { agentCartes_(); } catch (e) {} });
+    }
+    return { fil: filGet_(40) };
+  }
   if (action === "pushDone") { if (role !== "ceo") throw new Error("Réservé à la Direction"); pushDoneSet_(String(p && p.k || "")); return { ok: true }; }
   if (action === "pushSub" || action === "pushOff" || action === "pushTest") {
     if (role !== "ceo") throw new Error("Réservé à la Direction");
