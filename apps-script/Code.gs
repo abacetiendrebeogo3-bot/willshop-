@@ -429,6 +429,7 @@ function agentTunnelChk_(force) {
         var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
           (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
           (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
+        pushBoss_(rappel ? "⏰ Commande pas encore confirmée" : "🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row);
         agentReply0_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }, { l: "Autre : j'écris une note ✍️", a: { wait: "note", x: { row: r.row, who: nm(r) }, say: "✍️ Écris ta note pour la commande de " + nm(r) + ". Je l'ajoute sur la commande." } }] };
@@ -438,7 +439,9 @@ function agentTunnelChk_(force) {
       } else if (/^prosp/i.test(st) && !o.p[r.row] && now - r.at >= TUN_ATTENTE_MIN_ * M) { // ----- B. numéro laissé sans commander -----
         var tx2 = "📲 *Numéro laissé sans commander*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) + "\nIl s'est arrêté avant « Commander », il y a " + Math.round((now - r.at) / M) + " min." +
           "\n👉 " + waLink_(tel, "t", cli_(r), r[1]) + "\n\n🔥 Écris-lui vite, le message est déjà prêt.";
-        agentReply_(tx2); envoye++; o.p[r.row] = 1; agentLog_("📲 Tunnel", "Prospect L" + r.row + " " + r[1] + " " + tel, tx2);
+        // Cédric ralentit sur WhatsApp (16/12) : si l'app sonne, le numéro laissé arrive seulement en notification
+        if (!pushBoss_("📲 Numéro laissé sans commander", nm(r) + " · " + info(r).replace(/\n/g, " · ") + " · il y a " + Math.round((now - r.at) / M) + " min. Touche ici : le message est prêt.", "pro" + r.row, waLink_(tel, "t", cli_(r), r[1]))) agentReply_(tx2);
+        envoye++; o.p[r.row] = 1; agentLog_("📲 Tunnel", "Prospect L" + r.row + " " + r[1] + " " + tel, tx2);
       }
     });
     var keep = {}; rows.forEach(function (r) { keep[r.row] = 1; }); // on oublie les vieilles lignes
@@ -1475,6 +1478,20 @@ function agentReply_(text) {
   var mn = AGENT_SRC_ === "cedric" || PropertiesService.getScriptProperties().getProperty("CEDRIC_TEL") ? agentMenu_(t) : null; // choix → sondage WhatsApp (un toucher)
   if (mn && mn.txt) { agentReply0_(mn.txt); if (agentSondage_("Ta réponse 👇", mn.l)) return; agentReply0_(mn.l.join("\n")); return; }
   agentReply0_(t);
+}
+// ---------- Alertes sonores de l'app (16/12) ----------
+// Les téléphones abonnés (Direction) sont gardés dans PUSH_SUBS. api/push.js chiffre et envoie. Jamais bloquant.
+function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_SUBS") || "[]"); } catch (e) { return []; } }
+function pushOn_() { return pushSubs_().length > 0; }
+function pushBoss_(title, body, tag, url) {
+  var ps = pushSubs_(); if (!ps.length || AGENT_DRY_) return false;
+  try {
+    var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/push", { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/" } }) });
+    var j = JSON.parse(r.getContentText() || "{}");
+    if (j.gone && j.gone.length) { var keep = ps.filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
+    return !!j.ok;
+  } catch (e) { return false; }
 }
 function agentReply0_(t) {
   try { CacheService.getScriptCache().put(agentSentKey_(t).slice(0, 240), "1", 1800); } catch (e) {}
@@ -2845,6 +2862,17 @@ function api(action, cred, p) {
   if (action === "agentLivOk") return { ok: !!p && String(p.k || "") === waKey_() && (!!livreurDe_(last8_(p.to)) || !!CacheService.getScriptCache().get("tunok_" + last8_(p.to))) }; // api/agent.js : n'écrit qu'aux livreurs de l'Équipe, ou au client du tunnel juste marqué (1er message)
   var me = auth_(cred), role = roleOf_(me.role);
   if (action === "login") return { nom: me.nom, role: role };
+  // Alertes sonores de l'app (16/12) : le téléphone de la Direction s'abonne, le Sheet lui envoie les alertes.
+  if (action === "pushSub" || action === "pushOff" || action === "pushTest") {
+    if (role !== "ceo") throw new Error("Réservé à la Direction");
+    if (action === "pushTest") return { ok: pushBoss_("🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque nouvelle commande.", "test") };
+    var ps = pushSubs_(), ep = String(p && (p.endpoint || p.sub && p.sub.endpoint) || "");
+    ps = ps.filter(function (x) { return x.endpoint !== ep; });
+    if (action === "pushSub") { var sb = p.sub || {}; if (!/^https:\/\//.test(ep) || !sb.keys || !sb.keys.p256dh || !sb.keys.auth) throw new Error("Abonnement invalide");
+      ps.push({ endpoint: ep, keys: { p256dh: String(sb.keys.p256dh), auth: String(sb.keys.auth) }, nom: me.nom, at: Date.now() }); ps = ps.slice(-5); }
+    PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(ps));
+    return { ok: true, n: ps.length };
+  }
 
   if (action === "data") {
     var ss = ss_(), sh = ss.getSheetByName("Commandes"), n = sh.getLastRow();

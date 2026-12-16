@@ -1672,6 +1672,7 @@ function renderDash() {
   const d = new Date();
   return `<p class="tg-h">${hello()} ${firstName()} 👋</p><p class="tg-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</p>
   ${(() => { const L = svData && svData.last ? new Date(svData.last).getTime() : 0, m = L ? Math.round((Date.now() - L) / 60000) : 0, h = new Date().getUTCHours(); return L && m >= 90 && h >= 9 && h <= 21 ? `<button class="db-alert" data-tabgo="wa" style="background:#FDECEA;color:#B3261E">🚨 WhatsApp : aucun message depuis <b>${m >= 120 ? Math.round(m / 60) + " h" : m + " min"}</b> · reconnecter ›</button>` : ""; })()}
+  ${pushBanner()}
   ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
   <section class="db-card"><h2>💰 Argent du jour</h2>
     ${(() => { const c = svData && svData.caisse; return c && !c.old ? `<div class="db-money" style="margin-bottom:8px"><div class="m main" style="flex:1"><b>${nF(c.now)}</b><span>💵 en main maintenant</span></div></div><p class="db-note" style="margin:-2px 0 10px">Ton compte de ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes ajoutées " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}${c.ent ? " + entrées " + nF(c.ent) : ""}</p>` : ""; })()}
@@ -3706,6 +3707,7 @@ function bind() {
   view.querySelectorAll("[data-addtask]").forEach(fm => fm.onsubmit = e => { e.preventDefault(); const i = fm.querySelector("input"), v = i.value.trim(); if (!v) return; i.value = ""; taskAdd(fm.dataset.addtask, v); });
   view.querySelectorAll("[data-feed]").forEach(b => b.onclick = () => { showFeed = !showFeed; render(); });
   view.querySelectorAll("[data-scroll]").forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.scroll); if (el) el.scrollIntoView({ behavior: "smooth" }); });
+  view.querySelectorAll("[data-push]").forEach(b => b.onclick = () => pushAct(b.dataset.push));
   view.querySelectorAll("[data-tabgo]").forEach(b => b.onclick = () => {
     tab = b.dataset.tabgo;
     if (b.dataset.filter) {
@@ -3849,6 +3851,38 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+/* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
+let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
+async function pushCheck() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { pushState = "non"; return; }
+  if (Notification.permission === "denied") { pushState = "bloque"; return; }
+  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off"; } catch (e) { pushState = "off"; }
+}
+function pushBanner() {
+  if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?" && tab === "s") render(); }); return ""; }
+  if (pushState === "off") return `<button class="db-alert" data-push="on">🔔 Active les alertes sonores sur ce téléphone <b>›</b></button>`;
+  if (pushState === "bloque") return `<p class="db-note" style="margin:0 0 10px">🔕 Les notifications sont bloquées. Va dans Réglages du téléphone → Applications → Chrome (ou WillShop) → Notifications → Autoriser.</p>`;
+  if (pushState === "on") return `<p class="db-note" style="margin:0 0 10px">🔔 Alertes sonores actives sur ce téléphone · <button class="linkbtn" data-push="test">Tester</button></p>`;
+  return "";
+}
+async function pushAct(what) {
+  try {
+    if (what === "test") { toast("Envoi du test…"); const r = await api("pushTest"); toast(r && r.ok ? "✅ Test envoyé : ton téléphone doit sonner" : "⚠️ Le test n'est pas parti. Les clés sont-elles dans Vercel ?"); return; }
+    if (pushState === "non") { toast("Ce téléphone ne peut pas recevoir les alertes. Ouvre l'app avec Chrome."); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { pushState = perm === "denied" ? "bloque" : "off"; render(); return; }
+    const k = await fetch("/api/push", { cache: "no-store" }).then(r => r.json()).catch(() => ({}));
+    if (!k.pub) { toast("⚠️ Il manque les clés dans Vercel (VAPID). Demande à Claude."); return; }
+    const raw = atob(k.pub.replace(/-/g, "+").replace(/_/g, "/")), key = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) { try { await sub.unsubscribe(); } catch (e) {} } // nouvelle clé = nouvel abonnement
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api("pushSub", { sub: sub.toJSON() });
+    pushState = "on"; render(); toast("✅ Alertes activées. Je t'envoie un test…");
+    const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
+  } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
+}
 const APP_V = 77; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
