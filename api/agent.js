@@ -343,6 +343,13 @@ module.exports = async function handler(req, res) {
         if (!v.ok || !v.data || !v.data.ok) return res.status(403).json({ error: "Ce numéro n'est pas un livreur de l'Équipe" });
         LIVOK[to] = Date.now(); }
       if (!CED.ok) return res.status(409).json({ error: "Puce de Cédric pas connectée" });
+      // 16/12 18h : la puce est limitée par WhatsApp (plus de nouvelles discussions). Elle n'écrit QU'AUX numéros avec qui une discussion existe déjà (ex. Leonel).
+      // Plus de 1er message automatique aux nouveaux clients du tunnel. Réactiver seulement avec la variable Vercel CED_NEW_CHATS=1.
+      if (process.env.CED_NEW_CHATS !== "1" && !body.check) {
+        let known = false;
+        try { const r0 = await fetch(`${url}/chat/findChats/${ced}`, { method: "POST", headers: h, body: "{}" }); const a0 = await r0.json(); known = (Array.isArray(a0) ? a0 : []).some(x => JSON.stringify([x.remoteJid, x.lastMessage && x.lastMessage.key]).includes(to)); } catch (e) {}
+        if (!known) return res.status(409).json({ error: "Pause : la puce n'ouvre plus de nouvelles discussions (limite WhatsApp)" });
+      }
       if (body.poll) {
         const values = (Array.isArray(body.poll.values) ? body.poll.values : []).map(v => String(v).slice(0, 100)).filter(Boolean).slice(0, 12);
         if (values.length < 2) return res.status(400).json({ error: "Il faut au moins 2 choix" });
