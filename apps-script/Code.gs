@@ -706,6 +706,21 @@ function agentCerveau_(txt, vocal) {
   else if (pq && agentQPerime_(pq)) { agentSkip_(pq.key); pr.deleteProperty("AGENT_Q"); if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, ""); }
   return true;
 }
+// REMISE À ZÉRO du 16/12 (« repartir propre ») : à lancer UNE FOIS depuis l'éditeur (Exécuter → remiseAZero).
+// Le Sheet a été vidé (copie complète : « Archive WillShop jusqu'au 16/12 » dans le Drive). Les lignes de Commandes ont bougé :
+// on efface la mémoire de Cédric qui pointe vers des numéros de ligne, et on pose la nouvelle base (caisse 28 000 F).
+// On GARDE les réglages : clés, puce, cerveau, règles, profil du boss, rappels, frais, notifications.
+function remiseAZero() {
+  var pr = PropertiesService.getScriptProperties();
+  ["AGENT_Q", "AGENT_WAIT", "AGENT_LAST", "AGENT_FOCUS", "AGENT_SKIP", "AGENT_ECART_PENDING", "AGENT_MATIN", "AGENT_DEJA", "AGENT_POLL",
+   "AGENT_VEILLE", "AGENT_CARTES", "AGENT_TUN", "AGENT_VER", "AGENT_BRAINQ", "AGENT_LBLMISS", "AGENT_FINH", "AGENT_RELMSG",
+   "LIV", "TUN_CLI", "TUN_RAP", "PUSH_DONE"].forEach(function (k) { pr.deleteProperty(k); });
+  pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: 28000, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
+  pr.setProperty("AGENT_DEPART", String(Date.now()));
+  try { agentSheet_().appendRow([new Date().toISOString(), "🧹 Remise à zéro", "Nouveau départ", "Caisse 28 000 F · stock Green Mask 0 · Kit Barbe 0 · 20 commandes en attente gardées", "", ""]); } catch (e) {}
+  Logger.log("Remise à zéro faite. Caisse = 28 000 F.");
+  return "ok";
+}
 // AVANT / APRÈS de la voix de Cédric (à lancer depuis l'éditeur). Rien n'est envoyé.
 function agentTestVoix() {
   var pr = PropertiesService.getScriptProperties(), K = ["AGENT_Q", "AGENT_WAIT", "AGENT_LAST", "AGENT_FOCUS", "AGENT_SKIP", "AGENT_CAISSE", "AGENT_ECART_PENDING", "AGENT_MATIN", "AGENT_CERVEAU"], snap = {};
