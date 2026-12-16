@@ -365,3 +365,11 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
   - **5 rendez-vous fixes** : 8 h (matin + suivi du jour), 12 h, 15 h, 18 h, 20 h (points argent [12,15,18,20], point tunnel [12,15,18,20]).
   - Alerte qui insiste : **seulement sur preuve** (plus de bouton « C'est fait ») : caisse comptée aujourd'hui, commande plus « Nouvelle », question de Cédric (AGENT_Q) répondue (2 h max).
   - Retour à WhatsApp si besoin : propriété `BOSS_CANAL` = `wa`.
+
+## 16/12/2026 soir — REMISE À ZÉRO (« repartir propre ») · app v140, Apps Script v93
+- Copie complète AVANT nettoyage : Sheet « Archive WillShop jusqu'au 16/12 » (Drive, id 1u6NEYTJoVFLzOyQvqgBk54j2Ut6Osvy9QNgUdDgUBbo). Tout l'historique est là.
+- Vidés (en-têtes gardés) : Commandes (sauf 20 en attente), Journal, Visites, Agent, Tâches, Mouvements, Pub, Caisse (remises livreur). Onglets supprimés : « Visites archive 29-10 », « Commandes archive 25-11 ».
+- Gardés : Équipe (Yasmine passée Actif = Non), Stock (prix inchangés ; Green Mask et Kit Barbe à 0, Kit Minceur 1), Messages, Suivi WA, Clients Pub, Liens (liens courts), Finances (perso), Dépenses.
+- Commandes gardées : Nouvelle/Confirmée du 15-16/12 à Ouaga (20 lignes). Exclues : autres villes, numéros faux, commandes IA sans lieu.
+- État de Cédric : fonction `remiseAZero()` (Code.gs, lancée une fois depuis l'éditeur) : efface la mémoire qui pointait vers des numéros de ligne (AGENT_Q/WAIT/LAST/FOCUS/SKIP/VEILLE/CARTES/TUN/VER…, LIV, TUN_CLI), caisse = 28 000 F, AGENT_DEPART = maintenant. Réglages gardés (clés, puce, cerveau, règles, profil, rappels, frais, notifications).
+- ATTENTION pour un futur nettoyage : supprimer des lignes de Commandes décale les numéros de ligne gardés par Cédric → lancer `remiseAZero()` TOUT DE SUITE après (entre les deux, Cédric a cru voir de « nouvelles » commandes ; rien n'est parti car la puce était déconnectée).
