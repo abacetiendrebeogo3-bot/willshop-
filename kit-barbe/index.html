@@ -253,6 +253,49 @@ body.drb-on{overflow:hidden}
 #drb .ben .bi .im .av{left:6px}#drb .ben .bi .im .ap{right:6px;background:#1C6B37}
 @keyframes resIn{0%{opacity:0;transform:translateX(-30px) scale(.9)}100%{opacity:1;transform:none}}
 #drb .recu div span:last-child{white-space:nowrap}
+
+/* ===== Thème premium noir & or (pack 12 000 F) ===== */
+#drb,#zoom{--bg:#0F0F10;--ink:#F4F1EA;--mut:#A9A395;--line:#2F2A1E;--soft:#1A1712;--gold:#D4AF37;--goldl:#F5D77A}
+body.drb-on{background:#000!important;color:var(--ink)}
+#drb .app{background:radial-gradient(120% 60% at 50% 0%,#1B1812 0%,#0F0F10 55%)}
+#drb header{background:#0A0A0A!important;border-bottom:1px solid rgba(212,175,55,.45)!important}
+#drb header .who b{color:var(--goldl);letter-spacing:.02em}
+#drb header .who span{color:var(--mut)}
+#drb .prog{background:linear-gradient(90deg,#9C7C1E,#F5D77A,#D4AF37)!important}
+#drb .urg{background:linear-gradient(90deg,#5E0A14,#8E1220,#5E0A14)!important;color:#F5D77A!important;border-bottom:1px solid rgba(212,175,55,.5)}
+#drb .bub{background:#1B1B1D!important;border:1px solid #2F2A1E!important;color:var(--ink)!important}
+#drb .bub b{color:var(--goldl)}
+#drb .me .bub{background:linear-gradient(135deg,#F5D77A,#D4AF37)!important;color:#141210!important;border:0!important}
+#drb .typing i{background:var(--gold)!important}
+#drb .hero{background:radial-gradient(110% 80% at 50% 0%,#24201A 0%,#121213 70%)!important;border:1px solid rgba(212,175,55,.55)!important;box-shadow:0 10px 30px rgba(0,0,0,.6),inset 0 0 0 1px rgba(245,215,122,.08)!important}
+#drb .hero .hq,#drb .hero .hq span{color:#F5D77A!important;text-shadow:0 2px 12px rgba(212,175,55,.35)}
+#drb .kbh .pk{box-shadow:0 12px 30px rgba(0,0,0,.7),0 0 0 1px rgba(212,175,55,.5)!important}
+#drb .ben{background:#141415!important;border:1px solid #2F2A1E!important}
+#drb .ben .bi{background:#1B1B1D!important;border:1.5px solid rgba(212,175,55,.35)!important;color:var(--ink)!important}
+#drb .ben .bi em{background:linear-gradient(135deg,#F5D77A,#D4AF37)!important;color:#141210!important}
+#drb .yourturn{color:var(--goldl)!important}
+#drb #dock{background:transparent!important}
+#drb .opt,#drb .opt.main{background:linear-gradient(180deg,#F5D77A,#D4AF37)!important;border:1.5px solid #F5D77A!important;color:#141210!important;box-shadow:0 3px 0 #8A6D17!important}
+#drb .opt:hover{background:linear-gradient(180deg,#FFE7A0,#E2BE4A)!important}
+#dock.yn .opt.n{background:#141415!important;border:1.5px solid rgba(212,175,55,.6)!important;color:var(--ink)!important;box-shadow:0 3px 0 #000!important}
+#drb .opt.ask{background:transparent!important;border:1.5px dashed rgba(212,175,55,.45)!important;color:var(--mut)!important;box-shadow:none!important}
+#drb .fld{background:#141415!important;border:1.5px solid rgba(212,175,55,.4)!important;color:var(--ink)!important}
+#drb .fld::placeholder{color:#7D776B}
+#drb .fld:focus{border-color:var(--goldl)!important;background:#19191B!important}
+#drb .form{background:transparent}
+#drb .cta{background:linear-gradient(180deg,#F5D77A,#D4AF37)!important;color:#141210!important;border:1.5px solid #F5D77A!important;box-shadow:0 3px 0 #8A6D17!important}
+#drb .qbtn{background:#141415!important;border:1.5px solid #2F2A1E!important;color:var(--ink)!important}
+#drb .qbtn.sel{background:linear-gradient(160deg,#221D12,#141415)!important;border:1.5px solid var(--gold)!important;box-shadow:0 0 0 1px rgba(245,215,122,.25),0 8px 22px rgba(212,175,55,.18)!important}
+#drb .qbtn b{color:var(--goldl)}
+#drb .qbtn em{display:block;font:800 24px 'Bricolage Grotesque',sans-serif;font-style:normal;color:#fff}
+#drb .qbtn small{color:var(--mut)!important}
+#drb .qbtn .pbadge{position:absolute;top:8px;right:10px;font:800 10.5px 'DM Sans',sans-serif;letter-spacing:.12em;color:#141210;background:linear-gradient(90deg,#F5D77A,#D4AF37);padding:3px 8px;border-radius:20px}
+#drb .note{background:#15140F!important;border-left:3px solid var(--gold);color:#D9D3C4!important}
+#drb .recu{background:#121213!important;border:1.5px dashed rgba(212,175,55,.6)!important;color:var(--ink)!important}
+#drb .recu .tot{border-top:1px solid rgba(212,175,55,.6)!important;color:var(--goldl)}
+#drb .cta#go{background:linear-gradient(180deg,#D21A2E,#9E0F1E)!important;color:#fff!important;border:1.5px solid #D4AF37!important;box-shadow:0 4px 18px rgba(206,17,38,.45)!important}
+#drb .go p{color:var(--mut)!important}
+#drb .qlink{color:var(--goldl)!important}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -538,7 +581,7 @@ track("Offre vue");
 bot([msg], function () {
 dock.className = "";
 dock.innerHTML = '<div class="form">' +
-'<div class="qty"><div class="qbtn sel one"><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse barbe et cheveux + 🎁 tuto offert</small></div></div>' +
+'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ PREMIUM</span><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse barbe et cheveux + 🎁 tuto offert</small></div></div>' +
 '<div class="note">' + (ouaga
 ? "🎁 <b>Bonus : livraison gratuite aujourd’hui</b><br>✓ Tu paies à la livraison"
 : "Paiement avant l’envoi par Mobile Money<br>On t’envoie le numéro sur WhatsApp") + '</div>' +
