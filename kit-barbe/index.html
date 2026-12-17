@@ -246,6 +246,7 @@ body.drb-on{overflow:hidden}
 #drb .kbh .hq{margin-top:8px}
 #drb .kbh .pkc{margin-top:6px;font:600 12px "DM Sans",sans-serif;color:#5E6B62}#drb .kbh .pkc b{color:#1F5FBF}
 #drb .qty .qbtn.one{flex:1;cursor:default}
+#dock.jr .opt{flex-basis:100%}#dock.jr .opt.ask{min-height:44px}
 @media (max-height:600px){#drb .qty .qbtn.one small{display:none}#drb .qty .qbtn.one{padding-top:6px;padding-bottom:6px}}
 #drb .bub.resimg{width:78%;max-width:78%;padding:0;overflow:hidden;display:block}
 #drb .bub.resimg img{display:block;width:100%;height:auto}#drb .bub.resimg div{padding:9px 12px;font-size:16px}
@@ -308,6 +309,21 @@ body.drb-on{background:#EFEADD!important}
 @keyframes kslide{0%{opacity:0;transform:translateX(160%) rotate(14deg)}70%{opacity:1;transform:translateX(-6px) rotate(-3deg)}100%{opacity:1;transform:none}}
 @media (max-width:340px){#drb .kbh .pd span{font-size:11px;padding:2px 6px}#drb .kbh .drop{gap:4px}#drb .kbh .p1 img{height:112px}#drb .kbh .p2 img{height:96px}#drb .kbh .p3 img{height:72px}#drb .kbh .p4 img{height:132px}}
 @media (max-height:640px){#drb .kbh .drop{height:150px}#drb .kbh .p1 img{height:110px}#drb .kbh .p2 img{height:94px}#drb .kbh .p3 img{height:72px}#drb .kbh .p4 img{height:128px}#drb .kbh .hpr b{font-size:38px}#drb .kbh .tuto{margin-top:6px}}
+
+/* ===== Vitrine en verre : les produits glissent un par un puis se regroupent au centre ===== */
+#drb .kbh .vitre{position:relative;margin:0 -4px;padding:14px 6px 0;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(228,238,242,.55) 55%,rgba(255,255,255,.9));border:1px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 0 #fff,inset 0 -18px 30px rgba(180,205,215,.25),0 8px 22px rgba(19,34,26,.08);overflow:hidden}
+#drb .kbh .vitre::before{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.9),transparent);transform:skewX(-15deg);animation:shine 1.2s ease 1.6s forwards;z-index:3;pointer-events:none}
+#drb .kbh .glass{display:block;height:12px;margin:2px -6px 0;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(170,200,212,.55));border-top:1px solid #fff;box-shadow:0 -2px 6px rgba(120,160,175,.25)}
+#drb .kbh .drop{position:relative;z-index:2}
+#drb .kbh .pd{opacity:0;animation:kglide .75s cubic-bezier(.22,1,.36,1) forwards!important}
+#drb .kbh .pd img{-webkit-box-reflect:below 1px linear-gradient(transparent 70%,rgba(255,255,255,.28))}
+#drb .kbh .p1{animation-delay:.1s!important}#drb .kbh .p3{animation-delay:.45s!important}#drb .kbh .p2{animation-delay:.8s!important}#drb .kbh .p4{animation-delay:1.15s!important}
+#drb .kbh .p1 span{animation-delay:.6s!important}#drb .kbh .p3 span{animation-delay:.95s!important}#drb .kbh .p2 span{animation-delay:1.3s!important}#drb .kbh .p4 span{animation-delay:1.65s!important}
+#drb .kbh .p4 .tim::after{animation-delay:1.9s!important}
+#drb .kbh .tuto{animation-delay:1.85s!important}
+#drb .kbh .hpr{animation-delay:2.05s!important}#drb .kbh .ln{animation-delay:2.35s!important}
+#drb .kbh{animation:none!important}
+@keyframes kglide{0%{opacity:0;transform:translateX(-115vw) skewX(-8deg)}60%{opacity:1}82%{transform:translateX(8px) skewX(2deg)}100%{opacity:1;transform:none}}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -450,7 +466,7 @@ var S = { qty: 1 };
 var PRIX = { ouaga: [12000], ville: [13000] };
 var PROD_PRIX = [12000];
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
-function total() { return PRIX[S.zone][S.qty - 1]; }
+function total() { return PRIX[S.zone][S.qty - 1] + (S.zone === "ouaga" ? (S.fee || 0) : 0); }
 
 /* Étape 1 : intérêt */
 var M = "https://willshop-app.vercel.app/media/kit-barbe/";
@@ -461,8 +477,8 @@ track("Arrivée");
 px("ViewContent", { content_name: "Kit Barbe", value: 12000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
-var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.05 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr"><small>Le pack complet</small><b>12 000<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
+var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.4 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><i class="glass"></i></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr"><small>Le tout à</small><b>12 000<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
@@ -565,6 +581,8 @@ function petitDernier() { var b = dock.querySelectorAll(".opt"); if (b.length) b
 function jour() {
 prog(62);
 var ouaga = S.zone === "ouaga";
+S.fee = 0;
+if (ouaga) return jourOuaga();
 var C = [];
 if (new Date().getUTCHours() < 18) C.push("Aujourd’hui"); /* heure de Ouaga */
 C.push("Demain", "Un autre jour");
@@ -573,6 +591,21 @@ ask(C, function (a) {
 if (a === "Un autre jour") return autreJour();
 S.day = a; track("Jour"); phoneStep();
 }, "");
+});
+}
+var JOUR_TXT = {};
+function jourOuaga() {
+var soir = new Date().getUTCHours() >= 18; /* heure de Ouaga */
+var A = soir ? "Demain matin 🎁 Livraison gratuite" : "Aujourd’hui 🎁 Livraison gratuite";
+var B = soir ? "Après-demain (+1 000 F)" : "Demain (+1 000 F)";
+JOUR_TXT[A] = soir ? "Demain matin" : "Aujourd’hui";
+JOUR_TXT[B] = soir ? "Après-demain" : "Demain";
+bot([soir ? "On te livre <b>demain matin</b>, à la première tournée 🚀<br>🎁 Livraison <b>gratuite</b> seulement pour la tournée de demain matin." : "On peut te livrer <b>aujourd’hui</b> 🚀<br>🎁 Livraison <b>gratuite</b> seulement si c’est aujourd’hui."], function () {
+ask([A, B], function (a) {
+S.day = JOUR_TXT[a]; S.fee = a === A ? 0 : 1000;
+track("Jour"); phoneStep();
+}, "jr");
+var b = dock.querySelectorAll(".opt"); if (b.length > 1) b[1].classList.add("ask");
 });
 }
 function autreJour() {
@@ -588,8 +621,8 @@ function offre() {
 prog(80);
 var ouaga = S.zone === "ouaga";
 var msg = ouaga
-? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". 🎁 <b>Bonus : livraison gratuite aujourd’hui</b>, et tu paies à la livraison."
-: "Pas de souci, on t’expédie ton pack à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". L’expédition coûte <b>1 000 F</b>, et le paiement se fait <b>avant l’envoi</b> par Mobile Money.";
+? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". " + (S.fee ? "Livraison : <b>1 000 F</b>." : "🎁 <b>Livraison gratuite</b>.") + " Tu paies à la livraison."
+: "Pas de souci, on t’expédie ton pack à " + esc(S.lieu) + " " + S.day.toLowerCase() + " (expédition <b>1 000 F</b>).<br>Pour ta confiance : on t’envoie d’abord une <b>vidéo de ton pack avec ton prénom</b>, tu paies par Mobile Money, puis on t’envoie la <b>photo du reçu</b> du transport.";
 px("OffreVue", { zone: S.zone }, true);
 track("Offre vue");
 bot([msg], function () {
@@ -597,8 +630,8 @@ dock.className = "";
 dock.innerHTML = '<div class="form">' +
 '<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ PREMIUM</span><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse bleue barbe et cheveux + 🎁 tuto offert</small></div></div>' +
 '<div class="note">' + (ouaga
-? "🎁 <b>Bonus : livraison gratuite aujourd’hui</b><br>✓ Tu paies à la livraison"
-: "Paiement avant l’envoi par Mobile Money<br>On t’envoie le numéro sur WhatsApp") + '</div>' +
+? (S.fee ? "🚚 Livraison 1 000 F" : "🎁 <b>Livraison gratuite</b>") + "<br>✓ Tu paies à la livraison"
+: "📹 Vidéo de ton pack avant de payer<br>🧾 Reçu du transport envoyé sur WhatsApp") + '</div>' +
 '<div class="recu" id="recu">' + recu() + '</div>' +
 '<button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt">Commander · ' + fmt(total()) + '</span></button>' +
 '</div>';
@@ -618,8 +651,8 @@ function waOrder() {
 var j = S.day.toLowerCase();
 var pb = S.pb ? " " + S.pb + "." : "";
 var t = S.zone === "ouaga"
-? "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(total()) + ", livraison offerte), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
-: "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + "." + pb;
+? "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(total()) + (S.fee ? ", livraison 1 000 F comprise" : ", livraison offerte") + "), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
+: "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + ". Envoyez-moi la vidéo du pack pour que je paie." + pb;
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
