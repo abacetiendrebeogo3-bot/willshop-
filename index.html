@@ -585,6 +585,58 @@ nav.tabs .in.n7 button{font-size:10px;letter-spacing:-.1px}
 .tf-bar{height:8px;border-radius:9px;background:var(--sunk);overflow:hidden}.tf-bar i{display:block;height:100%;background:var(--bx-fill);border-radius:9px}
 .tf em{font-style:normal;font-size:11.5px;color:var(--mut)}
 .tf.worst .tf-bar i{background:var(--bad)}.tf.worst em{color:var(--bad);font-weight:700}.tf.worst .tf-top span{font-weight:700}
+
+/* ===== Design v2 (17/12) : style clair vert, 4 écrans Direction ===== */
+body.v2{--bg:#eef1ed;--surface:#fff;--sunk:#eef1ed;--ink:#111;--mut:#6b726c;--faint:#9aa19b;--line:#e3e7e2;--bx:#111;--bx-fill:#111;--bx-soft:#eef1ed;--on-bx:#fff;--hero:#2f5a2a;--hero-mut:#d9e8d2;--gold:#2f7d3a;--gold-fill:#2f7d3a;--gold-soft:#e6f0e3;--ok:#2f7d3a;--ok-soft:#e6f0e3;--serif:var(--sans);--shadow:0 6px 18px rgba(0,0,0,.05);color-scheme:light;background:#eef1ed;color:#111}
+body.v2 header{background:#eef1ed;border-bottom:0}
+body.v2 #themeBtn{display:none}
+body.v2 .brand{color:#2f5a2a}
+body.v2 h1,body.v2 h2{font-family:var(--sans);font-weight:800;letter-spacing:-.3px}
+body.v2 :is(.card,.kpi,.alerts,.funnel,.db-card,.cash div,.bars){border:0;border-radius:22px;box-shadow:var(--shadow)}
+body.v2 .btn{border-radius:99px}
+body.v2 .btn.pri{background:#111;border-color:#111;color:#fff}
+body.v2 .s-back{display:none}
+body.v2 .wrap{padding-bottom:118px}
+body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+@media (max-width:999px){
+ body.v2 nav.tabs{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding:6px;border:0;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+ body.v2 nav.tabs .in{gap:2px}
+ body.v2 nav.tabs button{border-radius:99px;color:var(--mut);padding:7px 0 8px;font-size:10.5px;min-width:0}
+ body.v2 nav.tabs button[aria-selected="true"]{background:#111;color:#fff}
+ body.v2 nav.tabs button[aria-selected="true"]::before{display:none}
+ body.v2 nav.tabs .badge{top:2px}
+ body.v2 nav.tabs button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:374px){body.v2 nav.tabs button{font-size:9.5px;letter-spacing:-.2px}body.v2 nav.tabs svg{width:20px;height:20px}}
+.v2-hi{font:800 27px/1.1 var(--sans);letter-spacing:-.5px;margin:14px 0 2px}
+.v2-sub{color:var(--mut);font-size:14px;margin:0 0 4px}
+.v2-card{background:#fff;border-radius:26px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,.05);margin-top:12px}
+.v2-task{background:linear-gradient(170deg,#2f5a2a,#4f7f3e);color:#fff}
+.v2-pill{display:inline-block;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;background:#2f7d3a1a;color:#2f7d3a}
+.v2-task .v2-pill{background:rgba(255,255,255,.18);color:#fff}
+.v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
+.v2-task .i{color:#d9e8d2;font-size:14px;font-weight:600;margin-top:8px}
+.v2-big{display:flex;width:100%;min-height:56px;border-radius:99px;background:#111;color:#fff;font:800 18px var(--sans);justify-content:center;align-items:center;gap:8px;margin-top:14px;border:0;text-decoration:none;cursor:pointer}
+.v2-sec{display:flex;width:100%;min-height:50px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font:800 16px var(--sans);justify-content:center;align-items:center;margin-top:8px;border:0;cursor:pointer}
+.v2-fait{display:block;background:none;border:0;color:#e6f0e0;font:700 16px var(--sans);width:100%;padding:12px 0 2px;cursor:pointer}
+.v2-row{display:flex;gap:12px;margin-top:12px}.v2-row>*{flex:1;min-width:0;margin-top:0;text-align:left;border:0;font:inherit;color:inherit;cursor:pointer}
+.v2-lab{font-size:14px;color:var(--mut);font-weight:600}
+.v2-mid{font:800 28px/1.1 var(--sans);letter-spacing:-1px;margin-top:4px;white-space:nowrap}
+.v2-mid small{font-size:15px;color:var(--mut)}
+.v2-num{font:800 clamp(38px,12vw,46px)/1.05 var(--sans);letter-spacing:-1.5px;margin-top:6px;white-space:nowrap}
+.v2-num small{font-size:18px;color:var(--mut);letter-spacing:0}
+.v2-jauge{height:10px;background:#eef1ed;border-radius:99px;overflow:hidden;margin-top:10px}.v2-jauge i{display:block;height:100%;background:#2f7d3a;border-radius:99px}
+.v2-mini{font-size:12px;color:var(--mut);font-weight:600;margin-top:6px}
+.v2-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e5e8e4;font-size:15px}
+.v2-line:last-child{border:0}
+.v2-line b{white-space:nowrap}
+.v2-n{width:28px;height:28px;flex:none;border-radius:50%;background:#111;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+.v2-plus{color:#2f7d3a}.v2-moins{color:#e0601a}
+.v2-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.v2-grid button{background:#fff;border:0;border-radius:20px;padding:18px 14px;font:700 15px var(--sans);text-align:left;box-shadow:0 6px 18px rgba(0,0,0,.05);cursor:pointer;color:#111;min-height:64px}
+.v2-form{display:flex;gap:8px;margin-top:14px}
+.v2-form input{flex:1;min-width:0;font:800 19px var(--sans);padding:12px 16px;border-radius:18px;border:2px solid #d8ddd6;background:#fff;color:#111}
+.v2-form .v2-big{margin:0;width:auto;padding:0 20px;flex:none}
 </style>
 </head>
 <body>
@@ -655,10 +707,14 @@ const ICONS = {
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   stock: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   camp: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>',
+  s: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  argent: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/>',
+  ced: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/>',
+  plus: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   wa: '<path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.4L3 20.5l1.6-5.3A8.5 8.5 0 1 1 21 11.5z"/><path d="M9 10h.01M12.5 10h.01M16 10h.01"/>'
 };
 const ROLES = {
-  ceo:    [["home", "Accueil"], ["camp", "Campagne"], ["wa", "WhatsApp"], ["orders", "Commandes"], ["stock", "Stock"], ["team", "Équipe"], ["ai", "Assistant"]],
+  ceo:    [["s", "Aujourd'hui"], ["orders", "Commandes"], ["argent", "Argent"], ["ced", "Cédric"], ["plus", "Plus"]],
   sales:  [["day", "Ma journée"], ["wa", "WhatsApp"], ["home", "Accueil"], ["orders", "Commandes"], ["clients", "Clients"], ["ai", "Assistant"]],
   driver: [["runs", "Livraisons"], ["history", "Historique"]]
 };
@@ -1698,7 +1754,7 @@ function renderSimple() {
   const every = simpleScreens();
   const gl = sGroup ? every.filter(x => x.g === sGroup) : [];
   if (sGroup && sGStep >= gl.length) { sSeen.add(sGroup); sGroup = null; }
-  if (!sGroup) return role === "ceo" ? renderDash() : renderTiles(every);
+  if (!sGroup) return role === "ceo" ? renderToday() : renderTiles(every);
   const all = gl, i = sGStep, x = all[i], [gic, glb, gc] = grpOf(sGroup);
   const links = [...(x.links || []), ...(x.later ? [`<button class="linkbtn s-link" data-s="later:${x.key || ""}">Plus tard</button>`] : [])];
   const main = x.end ? `<button class="btn pri s-btn" data-s="ov">Vue d'ensemble</button><button class="btn s-btn" data-s="restart">Revoir étape par étape</button>`
@@ -3635,10 +3691,10 @@ function render() {
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
   const simple = tab === "s";
-  document.getElementById("nav").hidden = true; document.body.classList.toggle("is-simple", simple);
-  if (fab && (simple || tab === "ov")) fab.hidden = true;
+  const v2 = role === "ceo"; document.getElementById("nav").hidden = !v2; document.body.classList.toggle("v2", v2); document.body.classList.toggle("is-simple", simple);
+  if (fab && (simple || tab === "ov" || (role === "ceo" && tab !== "orders"))) fab.hidden = true;
   const y = window.scrollY;
-  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory };
+  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus, dash: renderDash };
   view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
@@ -3684,6 +3740,7 @@ function bind() {
   });
   view.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
   bindSimple();
+  bindV2();
   view.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { const v = b.dataset.rev; if (v === "end") { reviewStep = -1; store("ws_review", dayKey()); } else reviewStep = +v; window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { setRole("ceo", b.dataset.go); });
   view.querySelectorAll("[data-step-go]").forEach(b => b.onclick = () => { salesStep = Math.min(+b.dataset.stepGo, SALES_STEPS.length); if (salesStep >= SALES_STEPS.length) store("ws_dayDone", dayKey()); window.scrollTo(0, 0); render(); });
@@ -3861,6 +3918,81 @@ async function pushFait() {
   const k = new URLSearchParams(location.search).get("fait"); if (!k) return;
   history.replaceState(null, "", location.pathname);
   try { await api("pushDone", { k }); toast("✅ Noté, l'alerte s'arrête."); } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
+}
+
+/* ===== Design v2 (17/12) : Aujourd'hui (une tâche à la fois), Argent, Plus ===== */
+let tDone = new Set(); try { const x = JSON.parse(localStorage.getItem("ws_tdone") || "{}"); if (x.d === dayKey()) tDone = new Set(x.k); } catch (e) {}
+const tDoneAdd = k => { tDone.add(k); try { localStorage.setItem("ws_tdone", JSON.stringify({ d: dayKey(), k: [...tDone] })); } catch (e) {} };
+function dayMoney() {
+  const t0 = today(), on0 = d => d && sameDay(d, t0);
+  const livrees = orders.filter(o => o.livreeLe && on0(o.livreeLe) && is(o, /^livr/i));
+  const payees = orders.filter(o => o.payeLe && on0(o.payeLe) && !is(o, /^annul/i));
+  const enc = payees.reduce((n, o) => n + (Number(o.prix) || 0), 0);
+  const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
+  const pubT = pubFor(t0), pub = pubT || 0;
+  return { livrees, payees, enc, cout, pubT, pub, reste: enc - pub - cout };
+}
+const nN = n => nF(n).replace(/\s*F$/, "");
+const caisseSlot = () => { const h = new Date().getHours(); return [20, 18, 15, 12].find(x => h >= x) || 0; };
+function todayTasks() {
+  const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(o.nom || o.lieu || o.zone || "le client");
+  const tel = o => { const w = waNumber(o.tel); return w ? "tel:+" + w : "tel:" + esc(o.tel); };
+  b.call.forEach(({ o }) => T.push({ k: "c" + o.row, t: `Appelle ${nm(o)} pour confirmer sa commande ${esc(o.produit)}.`, i: [o.source, nF(o.prix), o.lieu || o.zone].filter(Boolean).map(esc).join(" · "),
+    main: `<a class="v2-big" href="${tel(o)}">📞 Appeler ${nm(o)}</a><button class="v2-sec" data-tconf="${o.row}">✓ C'est confirmé</button>` }));
+  const wa = svData ? svAlerts().length : 0;
+  if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
+  const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
+  if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
+  const sl = caisseSlot();
+  if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
+  const rel = b.relance.length + (b.promesse || []).length;
+  if (rel) T.push({ k: "rel", t: `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.`, i: "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
+  const y0 = new Date(t0.getTime() - DAY);
+  if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tabgo="camp">📣 Noter la pub</button>` });
+  stockStats().filter(x => x.dispo <= 0).forEach(x => T.push({ k: "st" + x.produit, t: `Le stock de ${esc(x.produit)} est fini.`, i: "Pense à racheter avant de relancer la pub", main: `<button class="v2-big" data-tabgo="stock">📦 Voir le stock</button>` }));
+  if (b.fid.length) T.push({ k: "fid", t: `${nb(b.fid.length, "ancien client")} à recontacter.`, i: "Un client content rachète plus facilement", main: `<button class="v2-big" data-todo="fid">⭐ Voir les clients</button>` });
+  return T.filter(x => !tDone.has(x.k));
+}
+function renderToday() {
+  const T = todayTasks(), x = T[0], m = dayMoney(), d = new Date();
+  const liv = m.livrees.length, chez = orders.filter(o => is(o, /^(en livr|reprog)/i)).length;
+  return `<p class="v2-hi">${hello()} ${firstName()} 👋</p><p class="v2-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))} · ${T.length ? nb(T.length, "tâche") + " restante" + (T.length > 1 ? "s" : "") : "rien en attente"}</p>
+  ${pushBanner()}
+  ${x ? `<section class="v2-card v2-task" aria-live="polite"><span class="v2-pill">À faire maintenant</span><p>${x.t}</p>${x.i ? `<div class="i">${x.i}</div>` : ""}${x.main}<button class="v2-fait" data-tdone="${esc(x.k)}">C'est fait → tâche suivante</button></section>`
+    : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
+  <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
+  <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
+  ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
+  <p class="sub" style="text-align:center;margin-top:20px"><span class="meta">Version ${APP_V}</span></p>`;
+}
+function renderArgent() {
+  if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
+  const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
+  return `<p class="v2-hi">Argent</p><p class="v2-sub">Aujourd'hui</p>
+  <section class="v2-card"><div class="v2-lab">Caisse${ok ? " · argent en main" : ""}</div><div class="v2-num">${ok ? nN(c.now) : "?"} <small>F</small></div>
+    ${ok ? `<div class="v2-mini">Compté ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}</div>` : `<div class="v2-mini">Pas encore comptée aujourd'hui</div>`}
+    <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
+  <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Entré</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div></div></div>
+  <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées − pub${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
+  ${m.payees.length || m.pubT ? `<section class="v2-card" style="padding:4px 18px">${m.payees.map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)}</span><b class="v2-plus">+${nF(o.prix)}</b></div>`).join("")}${m.pubT ? `<div class="v2-line"><span>Pub</span><b class="v2-moins">−${nF(m.pub)}</b></div>` : ""}</section>` : ""}
+  <div class="v2-grid"><button data-tabgo="stock">📦 Stock</button><button data-tabgo="home">📊 Tableau complet</button></div>`;
+}
+function renderPlus() {
+  const L = [["wa", "💬 WhatsApp"], ["camp", "📣 Campagne pub"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"], ["home", "📊 Tableau complet"], ["dash", "🗂 Ancien accueil"]];
+  return `<p class="v2-hi">Plus</p><p class="v2-sub">Tout le reste de l'app</p><div class="v2-grid">${L.map(([k, l]) => `<button data-tabgo="${k}">${l}</button>`).join("")}</div>`;
+}
+function bindV2() {
+  view.querySelectorAll("[data-tdone]").forEach(b => b.onclick = () => { tDoneAdd(b.dataset.tdone); window.scrollTo(0, 0); render(); });
+  view.querySelectorAll("[data-tconf]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.tconf); if (o) setStatut(o, "Confirmée"); });
+  const f = document.getElementById("v2Caisse");
+  if (f) f.onsubmit = async e => {
+    e.preventDefault(); const v = parseInt(String(document.getElementById("v2CaisseIn").value).replace(/\D/g, ""), 10);
+    if (!v && v !== 0) { toast("Écris le montant"); return; }
+    const bt = f.querySelector("button"); bt.disabled = true; bt.textContent = "…";
+    try { await api("cedric", { text: "J'ai " + v + " F en caisse", id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, 1); tDoneAdd("caisse" + caisseSlot()); toast("💰 Caisse notée : " + F(v) + " F"); cedFil = null; await loadSv(true); }
+    catch (err) { toast("⚠️ " + (err.message || "Pas de connexion. Réessaie.")); }
+    render();
+  };
 }
 /* ---------- Fil Cédric dans l'app (16/12) : Cédric ne parle plus au boss sur WhatsApp ---------- */
 let cedFil = null, cedBusy = false, cedSeen = +(localStorage.getItem("ws_cedseen") || 0);
