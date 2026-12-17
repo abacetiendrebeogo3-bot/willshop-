@@ -243,7 +243,8 @@ body.drb-on{overflow:hidden}
 #drb .bub.res i{font-style:normal;font-size:26px;flex:none}
 #drb .kbh .pk{display:block;width:100%;max-width:330px;margin:0 auto;border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.18);opacity:0;animation:kdrop .55s forwards}
 @media (max-height:640px){#drb .kbh .pk{max-width:250px}}
-#drb .kbh .hq{margin-top:10px}
+#drb .kbh .hq{margin-top:8px}
+#drb .kbh .pkc{margin-top:6px;font:600 12px "DM Sans",sans-serif;color:#5E6B62}#drb .kbh .pkc b{color:#1F5FBF}
 #drb .qty .qbtn.one{flex:1;cursor:default}
 @media (max-height:600px){#drb .qty .qbtn.one small{display:none}#drb .qty .qbtn.one{padding-top:6px;padding-bottom:6px}}
 #drb .bub.resimg{width:78%;max-width:78%;padding:0;overflow:hidden;display:block}
@@ -443,7 +444,7 @@ px("ViewContent", { content_name: "Kit Barbe", value: 12000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
 var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (1.15 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><img class="pk" src="' + M + 'pack.jpg" alt="Pack Barbe Complet : kit pousse barbe + tondeuse, 12 000 F"><div class="hq">' + q + '</div></div></div></div>');
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><img class="pk" src="' + M + 'pack.jpg" alt="Pack Barbe Complet : kit pousse barbe + tondeuse, 12 000 F"><div class="pkc">Image d’illustration · tondeuse livrée en <b>bleu</b></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
@@ -468,7 +469,7 @@ var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).
 bot(["Résultat en 3 semaines 👇", { card: h }], function () {
 var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");
 setTimeout(function () {
-bot(["Et avec ta tondeuse ✂️ tu te coiffes chez toi : <b>barbe ET cheveux</b>.", { card: '<div class="bub resimg"><img src="' + M + 'coiffeur.jpg" alt="Un homme vient chez le coiffeur avec sa propre tondeuse"><div>Ta tondeuse à toi, même chez le coiffeur 👌<br>🎁 <b>Tuto vidéo offert</b> pour bien l’utiliser</div></div>' }], function () {
+bot(["Et avec ta tondeuse ✂️ tu te coiffes chez toi : <b>barbe ET cheveux</b>.", { card: '<div class="bub resimg"><img src="' + M + 'coiffeur.jpg" alt="Un homme vient chez le coiffeur avec sa propre tondeuse"><div>Ta tondeuse à toi (livrée en bleu), même chez le coiffeur 👌<br>🎁 <b>Tuto vidéo offert</b> pour bien l’utiliser</div></div>' }], function () {
 setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(40); zone(); }, 1200);
 });
 }, 2300);
@@ -574,7 +575,7 @@ track("Offre vue");
 bot([msg], function () {
 dock.className = "";
 dock.innerHTML = '<div class="form">' +
-'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ PREMIUM</span><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse barbe et cheveux + 🎁 tuto offert</small></div></div>' +
+'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ PREMIUM</span><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse bleue barbe et cheveux + 🎁 tuto offert</small></div></div>' +
 '<div class="note">' + (ouaga
 ? "🎁 <b>Bonus : livraison gratuite aujourd’hui</b><br>✓ Tu paies à la livraison"
 : "Paiement avant l’envoi par Mobile Money<br>On t’envoie le numéro sur WhatsApp") + '</div>' +
@@ -589,7 +590,7 @@ function kits() { return "Pack Barbe Complet"; }
 function setQty(n) { S.qty = n; document.querySelectorAll('#drb .qty .qbtn').forEach(function (b, i) { b.classList.toggle('sel', i === n - 1); }); document.getElementById('recu').innerHTML = recu(); document.getElementById('gotxt').textContent = 'Commander · ' + fmt(total()); }
 function recu() {
 var liv = total() - prodPrix();
-return '<div><span>' + kits() + ' (kit + tondeuse)</span><span>' + fmt(prodPrix()) + '</span></div>' +
+return '<div><span>' + kits() + ' (kit + tondeuse bleue)</span><span>' + fmt(prodPrix()) + '</span></div>' +
 '<div><span>' + (S.zone === "ouaga" ? "Livraison à " : "Expédition à ") + esc(S.lieu) + '</span><span>' + (liv ? "+ " + fmt(liv) : "🎁 Gratuite") + '</span></div>' +
 '<div class="tot"><span>Total à payer</span><span>' + fmt(total()) + '</span></div>';
 }
@@ -597,8 +598,8 @@ function waOrder() {
 var j = S.day.toLowerCase();
 var pb = S.pb ? " " + S.pb + "." : "";
 var t = S.zone === "ouaga"
-? "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse (" + fmt(total()) + ", livraison offerte), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
-: "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + "." + pb;
+? "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(total()) + ", livraison offerte), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
+: "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + "." + pb;
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
