@@ -4,7 +4,7 @@
 <meta name="description" content="Ta barbe ne pousse pas ? Pack Barbe Complet : kit pousse barbe (shampoing + huile + baume) + tondeuse barbe et cheveux + tuto vidéo offert, 12 000 F. Livraison offerte à Ouaga, tu paies à la réception.">
 <meta property="og:title" content="Pack Barbe Complet + tondeuse · 12 000 F">
 <meta property="og:description" content="Barbe pleine en 3 semaines. Livraison offerte à Ouaga, tu paies à la réception.">
-<meta property="og:image" content="https://willshop-app.vercel.app/media/kit-barbe/pack.jpg">
+<meta property="og:image" content="https://willshop-app.vercel.app/media/kit-barbe/kit.jpg">
 <script>
 /* Pixel Meta « youcan pixel » (web, compte pub WillShop) — pas d'envoi avec ?test */
 if (!/[?&]test/.test(location.search)) {
@@ -290,6 +290,24 @@ body.drb-on{background:#EFEADD!important}
 #drb .recu .tot{border-top:1px solid var(--goldl)!important;color:var(--deep)}
 #drb .cta#go{background:linear-gradient(180deg,#D21A2E,#A8101F)!important;color:#fff!important;border:1.5px solid #E9C85A!important;box-shadow:0 4px 16px rgba(206,17,38,.3)!important}
 #drb .qlink{color:var(--deep)!important}
+
+/* ===== Intro motion design : 3 produits tombent + tondeuse glisse + tuto + prix ===== */
+#drb .kbh .drop{gap:7px;height:178px}
+#drb .kbh .p1 img{height:128px}#drb .kbh .p2 img{height:110px}#drb .kbh .p3 img{height:84px}
+#drb .kbh .p4{animation:kslide .7s cubic-bezier(.2,1.3,.4,1) .85s forwards!important}
+#drb .kbh .p4 .tim{position:relative;overflow:hidden;border-radius:10px}
+#drb .kbh .p4 img{height:150px;box-shadow:none!important;mix-blend-mode:multiply}
+#drb .kbh .p4 .tim::after{content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:skewX(-12deg);animation:shine .9s ease 1.5s forwards}
+#drb .kbh .p4 span{animation-delay:1.25s!important;background:#1F5FBF!important}
+#drb .kbh .pd span{background:#0F4A25}
+#drb .kbh .tuto{display:inline-block;margin-top:10px;font:800 14px 'DM Sans',sans-serif;color:#13221A;background:linear-gradient(90deg,#F6DB7A,#D9B23A);border-radius:20px;padding:5px 14px;opacity:0;animation:stamp .45s cubic-bezier(.2,1.5,.4,1) 1.45s forwards;box-shadow:0 4px 12px rgba(201,162,39,.35)}
+#drb .kbh .hpr{margin-top:8px;animation-delay:1.7s!important}
+#drb .kbh .hpr b{position:relative;color:#0F4A25!important}
+#drb .kbh .hpr small{color:#8A7A4A}
+#drb .kbh .ln{animation-delay:2s!important;background:linear-gradient(90deg,#D9B23A,#F6DB7A)!important}
+@keyframes kslide{0%{opacity:0;transform:translateX(160%) rotate(14deg)}70%{opacity:1;transform:translateX(-6px) rotate(-3deg)}100%{opacity:1;transform:none}}
+@media (max-width:340px){#drb .kbh .pd span{font-size:11px;padding:2px 6px}#drb .kbh .drop{gap:4px}#drb .kbh .p1 img{height:112px}#drb .kbh .p2 img{height:96px}#drb .kbh .p3 img{height:72px}#drb .kbh .p4 img{height:132px}}
+@media (max-height:640px){#drb .kbh .drop{height:150px}#drb .kbh .p1 img{height:110px}#drb .kbh .p2 img{height:94px}#drb .kbh .p3 img{height:72px}#drb .kbh .p4 img{height:128px}#drb .kbh .hpr b{font-size:38px}#drb .kbh .tuto{margin-top:6px}}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -443,8 +461,8 @@ track("Arrivée");
 px("ViewContent", { content_name: "Kit Barbe", value: 12000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
-var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (1.15 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><img class="pk" src="' + M + 'pack.jpg" alt="Pack Barbe Complet : kit pousse barbe + tondeuse, 12 000 F"><div class="pkc">Image d’illustration · tondeuse livrée en <b>bleu</b></div><div class="hq">' + q + '</div></div></div></div>');
+var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.05 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr"><small>Le pack complet</small><b>12 000<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
@@ -469,7 +487,9 @@ var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).
 bot(["Résultat en 3 semaines 👇", { card: h }], function () {
 var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");
 setTimeout(function () {
-bot(["Et avec ta tondeuse ✂️ tu te coiffes chez toi : <b>barbe ET cheveux</b>.", { card: '<div class="bub resimg"><img src="' + M + 'coiffeur.jpg" alt="Un homme vient chez le coiffeur avec sa propre tondeuse"><div>Ta tondeuse à toi (livrée en bleu), même chez le coiffeur 👌<br>🎁 <b>Tuto vidéo offert</b> pour bien l’utiliser</div></div>' }], function () {
+var TD = [["✂️", "Ta <b>barbe</b> bien tracée"], ["💈", "Tes <b>cheveux</b> coupés chez toi"], ["✨", "Des <b>contours</b> nets"], ["🤝", "Ta tondeuse à toi, même chez le <b>coiffeur</b>"]];
+var tc = '<div class="ben kb">' + TD.map(function (x, i) { var d = (0.25 + i * 0.4).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><i>' + x[0] + '</i><span>' + x[1] + '</span><em style="animation-delay:' + (0.6 + i * 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
+bot(["Et avec ta tondeuse bleue ✂️ :", { card: tc }, "🎁 <b>Tuto vidéo offert</b> pour bien l’utiliser."], function () {
 setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(40); zone(); }, 1200);
 });
 }, 2300);
