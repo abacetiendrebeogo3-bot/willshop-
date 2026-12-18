@@ -3906,7 +3906,11 @@ let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléph
 async function pushCheck() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { pushState = "non"; return; }
   if (Notification.permission === "denied") { pushState = "bloque"; return; }
-  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off"; } catch (e) { pushState = "off"; }
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off";
+    // 18/12 : le téléphone se ré-inscrit à chaque ouverture (si le Sheet l'a perdu, les alertes n'arrivaient plus sans qu'on le voie)
+    if (pushState === "on" && (realRole || role) === "ceo") api("pushSub", { sub: sub.toJSON() }).catch(() => {});
+  } catch (e) { pushState = "off"; }
 }
 function pushBanner() {
   if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?" && tab === "s") render(); }); return ""; }
