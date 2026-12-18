@@ -304,6 +304,8 @@ body.drb-on{background:#EFEADD!important}
 #drb .kbh .tuto{display:inline-block;margin-top:10px;font:800 14px 'DM Sans',sans-serif;color:#13221A;background:linear-gradient(90deg,#F6DB7A,#D9B23A);border-radius:20px;padding:5px 14px;opacity:0;animation:stamp .45s cubic-bezier(.2,1.5,.4,1) 1.45s forwards;box-shadow:0 4px 12px rgba(201,162,39,.35)}
 #drb .kbh .hpr{margin-top:8px;animation-delay:1.7s!important}
 #drb .kbh .hpr b{position:relative;color:#0F4A25!important}
+#drb .kbh .hval b{display:block;font-size:30px!important;line-height:1.1;letter-spacing:-.5px}#drb .kbh .hval small{display:block;margin-top:4px;font-size:15px}
+@media (max-height:640px){#drb .kbh .hval b{font-size:25px!important}}
 #drb .kbh .hpr small{color:#8A7A4A}
 #drb .kbh .ln{animation-delay:2s!important;background:linear-gradient(90deg,#D9B23A,#F6DB7A)!important}
 @keyframes kslide{0%{opacity:0;transform:translateX(160%) rotate(14deg)}70%{opacity:1;transform:translateX(-6px) rotate(-3deg)}100%{opacity:1;transform:none}}
@@ -480,7 +482,7 @@ px("ViewContent", { content_name: "Kit Barbe", value: 12000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
 var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.4 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><i class="glass"></i></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr"><small>Le tout à</small><b>12 000<sup>F</sup></b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><i class="glass"></i></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr hval"><b>Barbe pleine + coupe nette</b><small>chez toi, sans le coiffeur</small><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
