@@ -389,5 +389,5 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Page : https://willshop-app.vercel.app/duo-lako/ (`duo-lako/index.html`), fabriqué depuis `kit-barbe/index.html` (script de build hors dépôt).
 - Produit client : Poudre magique LAKO 1 kg + Lave Pavé Ultra 5 L = 13 000 F + 1 000 F livraison partout = 14 000 F. Vendeuse « Awa · LAKO Ménage ».
 - WhatsApp des commandes : 226 75 81 00 68 (numéro de l'étiquette, à confirmer). PAS de pixel (à ajouter quand le client aura le sien).
-- Envoi au Sheet WillShop avec le produit « Duo LAKO (client) » — ce ne sont PAS des commandes WillShop à livrer.
+- Client : BAKIS GROUP SARL (pas WillShop). Prototype à montrer : `ESSAI = true`, rien n'est envoyé au Sheet. Logo « BG » provisoire.
 - Bienfaits en tuiles emoji en attendant les images (tableau `RES`).

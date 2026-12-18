@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Duo Nettoyage LAKO · 13 000 F</title>
+<title>Duo Nettoyage LAKO · Bakis Group SARL</title>
 <meta name="description" content="Pavés noircis, carreaux sales, tuyaux bouchés ? Poudre magique LAKO 1 kg + Lave Pavé Ultra 5 L à 13 000 F. Tu paies à la livraison.">
 <meta property="og:title" content="Duo Nettoyage LAKO · 13 000 F">
 <meta property="og:description" content="Ta cour et ta maison propres comme neuves. Tu paies à la livraison.">
@@ -250,7 +250,7 @@ body.drb-on{overflow:hidden}
 @keyframes resIn{0%{opacity:0;transform:translateX(-30px) scale(.9)}100%{opacity:1;transform:none}}
 #drb .recu div span:last-child{white-space:nowrap}
 
-/* ===== Thème premium clair, couleurs WillShop (vert + or) ===== */
+/* ===== Thème premium clair, couleurs vert + or ===== */
 #drb,#zoom{--bg:#FAF7F0;--ink:#13221A;--mut:#5E6B62;--green:#1C6B37;--deep:#0F4A25;--line:#EADFC4;--gold:#C9A227;--goldl:#E9C85A}
 body.drb-on{background:#EFEADD!important}
 #drb .app{background:radial-gradient(120% 50% at 50% 0%,#FFFDF7 0%,#FAF7F0 60%)}
@@ -325,8 +325,8 @@ body.drb-on{background:#EFEADD!important}
 </style>
 <div id="drb"><div class="app">
 <header>
-<img class="av" id="hav" style="width:46px;height:46px" src="https://willshop-app.vercel.app/media/green-mask/logo.jpg" alt="LAKO">
-<div class="who" style="flex:1"><b>Awa · LAKO Ménage</b><span><i class="dot"></i>Conseillère ménage · en ligne</span></div>
+<img class="av" id="hav" style="width:46px;height:46px" src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2750%27 fill=%27%231565C0%27/%3E%3Ctext x=%2750%27 y=%2762%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27800%27 font-size=%2736%27 fill=%27%23fff%27%3EBG%3C/text%3E%3C/svg%3E" alt="Bakis Group SARL">
+<div class="who" style="flex:1"><b>Awa · Bakis Group SARL</b><span><i class="dot"></i>Conseillère ménage · en ligne</span></div>
 <div class="prog" id="prog" style="width:0"></div>
 </header>
 <div class="urg" id="urg"><div class="tk"><span>🔥 Duo à 13 000 F · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Plus que <i class="stk">8</i> duos</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison 1 000 F partout</span><span>🔥 Duo à 13 000 F · finit dans <i class="cd">--:--:--</i></span><span>⚠️ Plus que <i class="stk">8</i> duos</span><span>💵 Tu paies à la livraison</span><span>🚚 Livraison 1 000 F partout</span></div></div>
@@ -341,9 +341,9 @@ body.drb-on{background:#EFEADD!important}
 
 <script>
 var WA = "22675810068";
-var IMG = "https://willshop-app.vercel.app/media/duo-lako/duo.jpg";
+var IMG = "/media/duo-lako/duo.jpg";
 var BABY = document.getElementById("baby").innerHTML;
-var AV = '<img class="av" src="https://willshop-app.vercel.app/media/green-mask/logo.jpg" alt="">';
+var AV = '<img class="av" src="data:image/svg+xml;utf8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ccircle cx=%2750%27 cy=%2750%27 r=%2750%27 fill=%27%231565C0%27/%3E%3Ctext x=%2750%27 y=%2762%27 text-anchor=%27middle%27 font-family=%27Arial%27 font-weight=%27800%27 font-size=%2736%27 fill=%27%23fff%27%3EBG%3C/text%3E%3C/svg%3E" alt="">';
 
 
 /* ---------- Son : voix du téléphone + petits effets ---------- */
@@ -467,7 +467,7 @@ function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F";
 function total() { return PRIX[S.zone][S.qty - 1]; }
 
 /* Étape 1 : intérêt */
-var M = "https://willshop-app.vercel.app/media/duo-lako/";
+var M = "/media/duo-lako/";
 var INTRO_ASK = null;
 function start() {
 S = { qty: 1 };
@@ -647,7 +647,7 @@ var t = S.zone === "ouaga"
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
-var ESSAI = /\/essai\//.test(location.pathname) || /[?&]test/.test(location.search);
+var ESSAI = true; /* Prototype Bakis Group : rien n'est envoyé au Sheet */
 /* Compte à rebours promo (heure de Ouaga = UTC) */
 var STOCK_OFFRES = 8; /* à mettre à jour quand le stock change */
 var PROMO_FIN = (function () { var n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 23, 59, 59); })();
