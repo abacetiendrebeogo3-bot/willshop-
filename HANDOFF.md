@@ -38,6 +38,7 @@
 - Les 3 rôles utilisent le design 4 écrans (classe `v2` sur body, barre du bas). Direction : Aujourd'hui (`renderToday`), Commandes, Argent, Cédric, Plus (WhatsApp, Campagne, Stock, Clients, Équipe, Assistant). Commerciale : Aujourd'hui (`renderDay`), Commandes, WhatsApp, Clients, Assistant. Livreur : Livraisons, Historique.
 - Supprimés : revue du matin, tuiles, parcours pas à pas (`renderSimple`), vue d'ensemble, ancien tableau de bord (`renderDash`), ancien accueil (`renderHome`), bascule Direction/Commercial/Livreur, « Mon argent » du téléphone (remplacé par les 4 caisses ; l'assistant lit les caisses via `caissesForAI`), outil `caisse_maj` de l'assistant. Commandes IA à vérifier : en haut de Commandes (`iaHtml`).
 - Outils utilisés : suppression des fonctions jamais appelées (analyse acorn) et des règles CSS dont les classes n'existent plus (postcss). index.html : 351 Ko → ~287 Ko.
+- Remise à zéro totale 18/12 14h27 (Apps Script v98), archive « Archive WillShop jusqu'au 18/12 ». 14h33 (v99) : onglet Messages (discussions WhatsApp lues) vidé aussi avec `viderWhatsApp()` (4 890 messages, copie dans l'archive) ; `remiseAZero` vide désormais Messages ; `viderLignes_` évite l'erreur « impossible de supprimer toutes les lignes non figées ». Suivi WA (marques perso/pause) gardé.
 
 ## 3. Google Sheet : les onglets
 
