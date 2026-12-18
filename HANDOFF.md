@@ -402,3 +402,4 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 
 ## 18/12/2026 — Client Bakis Group SARL (Duo LAKO)
 - Prototype tunnel + app livré en fichier HTML hors ligne (pas sur Vercel, à la demande de Wilfried). Rien dans ce dépôt.
+- 18/12 (v149) — **Livreur dans l'app** (choix de Wilfried) : le livreur active « 🔔 alertes sonores » en haut de « Mes livraisons ». Abonnement marqué `r: "driver"` dans `PUSH_SUBS` ; `pushBoss_` n'envoie qu'à la Direction, `pushTo_(nom, …)` au livreur. Chaque message de Cédric au livreur (`livEnvoi_`, texte ou sondage) sonne aussi sur son téléphone (`livPush_`, propriété `LIV_PUSH`) et re-sonne toutes les 5 min (`livInsist_` dans `pushInsist_`) tant qu'il n'a pas ouvert l'app (preuve : action `pushVu` à l'ouverture / retour dans l'app, propriété `LIV_VU`), 2 h max. Limites web : pas d'écran plein comme un appel, pas de passage du « Ne pas déranger » sans réglage Android (exception à ajouter par l'utilisateur).

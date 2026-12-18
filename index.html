@@ -748,6 +748,7 @@ async function load(quiet) {
     banner(""); render(); cvAuto();
     if ((realRole || role) !== "driver") loadSv(true);
     pushFait();
+    if ((realRole || role) === "driver") api("pushVu").catch(() => {}); // il a ouvert l'app : l'alerte qui insiste s'arrête
     if ((realRole || role) === "ceo" && cedFil === null && tab !== "ced") cedLoad();
     if (new URLSearchParams(location.search).get("cedric")) { history.replaceState(null, "", location.pathname); tab = "ced"; render(); }
     const qs = new URLSearchParams(location.search), nt = qs.get("noter"), qt = qs.get("tab");
@@ -1603,7 +1604,7 @@ function renderRuns() {
   const cashAll = driverOrders().filter(o => o.payeLe && /esp/i.test(o.paiement) && o.payePar === (me || o.payePar) && !o.remisLe && !is(o, /^annul/i));
   const cash = cashAll.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0);
   const declared = cashAll.filter(o => pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0);
-  return `<h1>Mes livraisons</h1>${meSelect()}
+  return `<h1>Mes livraisons</h1>${pushBanner()}${meSelect()}
     <section class="hero" aria-label="Ma journée de livraison"><span class="eyebrow">Aujourd'hui</span><div class="big">${now.length} à livrer</div>
       <div class="row2"><span><b>${doneToday.length}</b> livrée${doneToday.length > 1 ? "s" : ""}</span><span>Encaissé <b>${F(doneToday.reduce((s, o) => s + o.prix, 0))}</b></span><span>Espèces à remettre <b>${F(cash)}</b></span></div></section>
     ${realRole === "driver" && cash > 0 ? `<div class="remind" style="margin-top:12px"><span class="eyebrow">Ce soir</span><b>Tu as ${F(cash)} en espèces à remettre à Wilfried</b><div class="actions"><button class="btn pri" id="remiseBtn">J'ai remis ${F(cash)}</button></div></div>` : ""}
@@ -3590,6 +3591,7 @@ function bindCed() {
 }
 // le fil se met à jour tout seul quand l'app est ouverte (toutes les 60 s)
 setInterval(() => { if (cred && (realRole || role) === "ceo" && !cedBusy && document.visibilityState === "visible" && (tab === "ced" || tab === "s")) cedLoad(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && (realRole || role) === "driver") api("pushVu").catch(() => {}); });
 /* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
 let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
 async function pushCheck() {
@@ -3598,11 +3600,11 @@ async function pushCheck() {
   try {
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off";
     // 18/12 : le téléphone se ré-inscrit à chaque ouverture (si le Sheet l'a perdu, les alertes n'arrivaient plus sans qu'on le voie)
-    if (pushState === "on" && (realRole || role) === "ceo") api("pushSub", { sub: sub.toJSON() }).catch(() => {});
+    if (pushState === "on" && /^(ceo|driver)$/.test(realRole || role)) api("pushSub", { sub: sub.toJSON() }).catch(() => {});
   } catch (e) { pushState = "off"; }
 }
 function pushBanner() {
-  if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?" && tab === "s") render(); }); return ""; }
+  if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?") render(); }); return ""; }
   if (pushState === "off") return `<button class="db-alert" data-push="on">🔔 Active les alertes sonores sur ce téléphone <b>›</b></button>`;
   if (pushState === "bloque") return `<p class="db-note" style="margin:0 0 10px">🔕 Les notifications sont bloquées. Va dans Réglages du téléphone → Applications → Chrome (ou WillShop) → Notifications → Autoriser.</p>`;
   if (pushState === "on") return `<p class="db-note" style="margin:0 0 10px">🔔 Alertes sonores actives sur ce téléphone · <button class="linkbtn" data-push="test">Tester</button></p>`;
@@ -3626,7 +3628,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 148; // même numéro que willshop-vN dans sw.js
+const APP_V = 149; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

@@ -888,6 +888,7 @@ function livEnvoi_(tel, text, poll) {
   var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/agent", { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify(p) });
   var ok = r.getResponseCode() === 200, j = {}; try { j = JSON.parse(r.getContentText() || "{}"); } catch (e) {}
   if (!ok) agentLog_("🛵 Livreur", String(text || poll.name).slice(0, 200), "échec " + r.getResponseCode() + " " + r.getContentText().slice(0, 200));
+  try { livPush_(tel, poll ? poll.name + "\n" + (poll.values || []).join(" · ") : text); } catch (e) {}
   return poll ? (ok ? String(j.id || "") || "?" : "") : ok;
 }
 // Mise à jour d'une commande au nom de quelqu'un (le livreur : seulement statut, note, jour ; le boss : tout)
@@ -1531,14 +1532,22 @@ function filCedric_(de, t) { if (AGENT_DRY_) return; try { var v = String(t || "
 function filGet_(n) { var sh = filSheet_(), L = sh.getLastRow(); if (L < 2) return []; var f = Math.max(2, L - (n || 40) + 1); return sh.getRange(f, 1, L - f + 1, 3).getDisplayValues().map(function (r, i) { return { i: f + i, at: r[0], de: r[1], t: r[2] }; }); }
 function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_SUBS") || "[]"); } catch (e) { return []; } }
 function pushOn_() { return pushSubs_().length > 0; }
+// 18/12 : chaque abonnement porte r = "driver" pour un livreur (sinon = Direction). Le boss et le livreur ne reçoivent que LEURS alertes.
 function pushBoss_(title, body, tag, url, fait) {
-  var ps = pushSubs_(); if (!ps.length || AGENT_DRY_) return false;
+  var ps = pushSubs_().filter(function (x) { return x.r !== "driver"; }); if (!ps.length || AGENT_DRY_) return false;
   PUSH_QUIET_ = Date.now(); // les messages de Cédric qui suivent tout de suite vont dans le fil sans re-sonner
+  return pushSend_(ps, title, body, tag, url, fait);
+}
+function pushTo_(nom, title, body, tag, url) {
+  var ps = pushSubs_().filter(function (x) { return x.r === "driver" && x.nom === nom; }); if (!ps.length || AGENT_DRY_) return false;
+  return pushSend_(ps, title, body, tag, url, false);
+}
+function pushSend_(ps, title, body, tag, url, fait) {
   try {
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/push", { method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/", fait: !!fait } }) });
     var j = JSON.parse(r.getContentText() || "{}");
-    if (j.gone && j.gone.length) { try { agentLog_("🔔 Alertes", "Abonnement expiré retiré", j.gone.length + " · statuts " + JSON.stringify(j.statuts)); } catch (e) {} var keep = ps.filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
+    if (j.gone && j.gone.length) { try { agentLog_("🔔 Alertes", "Abonnement expiré retiré", j.gone.length + " · statuts " + JSON.stringify(j.statuts)); } catch (e) {} var keep = pushSubs_().filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
     return !!j.ok;
   } catch (e) { return false; }
 }
@@ -1547,10 +1556,26 @@ function pushBoss_(title, body, tag, url, fait) {
 // Fini SEULEMENT sur preuve (demande de Wilfried) : commande plus « Nouvelle », caisse comptée aujourd'hui, question de Cédric répondue.
 function pushDoneGet_() { var d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), o = {}; try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty("PUSH_DONE") || "{}"); } catch (e) {} return o.d === d ? o : { d: d, k: {} }; }
 function pushDoneSet_(k) { if (!k) return; var o = pushDoneGet_(); o.k[k.slice(0, 40)] = 1; PropertiesService.getScriptProperties().setProperty("PUSH_DONE", JSON.stringify(o)); }
+// Livreur dans l'app (18/12) : chaque message de Cédric au livreur sonne aussi sur son téléphone, et re-sonne toutes les 5 min
+// tant qu'il n'a pas ouvert l'app (preuve : action pushVu envoyée par l'app à l'ouverture), 2 h max.
+function livPush_(tel, text) {
+  var lv = livreurDe_(last8_(tel)); if (!lv) return;
+  var t = String(text || "").replace(/^[\u2063\s]+/, "").replace(/\*/g, "").slice(0, 300);
+  if (!pushTo_(lv.nom, "🛵 Cédric", t, "liv", "/")) return;
+  var pr = PropertiesService.getScriptProperties(), o = {}; try { o = JSON.parse(pr.getProperty("LIV_PUSH") || "{}"); } catch (e) {}
+  o[lv.nom] = { at: Date.now(), t: t }; pr.setProperty("LIV_PUSH", JSON.stringify(o));
+}
+function livInsist_() {
+  var pr = PropertiesService.getScriptProperties(), o = {}, vu = {}, now = Date.now();
+  try { o = JSON.parse(pr.getProperty("LIV_PUSH") || "{}"); vu = JSON.parse(pr.getProperty("LIV_VU") || "{}"); } catch (e) {}
+  Object.keys(o).forEach(function (nom) { var x = o[nom];
+    if (x && x.at > (vu[nom] || 0) && now - x.at > 5 * 60000 && now - x.at < 2 * 3600000) pushTo_(nom, "🛵 Cédric attend ta réponse", x.t, "liv", "/"); });
+}
 function pushInsist_() {
   if (!pushOn_() || AGENT_DRY_) return;
   var c = CacheService.getScriptCache(); if (c.get("push_ins")) return; c.put("push_ins", "1", 240); // au plus une fois toutes les 4-5 min
   var h = Number(Utilities.formatDate(new Date(), "GMT", "H")); if (h < 7 || h >= 22) return;
+  try { livInsist_(); } catch (e) {}
   var done = pushDoneGet_().k, now = Date.now(), M = 60000, n = 0;
   // 1. Bilan du matin (argent + stock) : à partir de 8 h, tant que la caisse n'est pas comptée aujourd'hui
   if (h >= 8 && !done.matin) {
@@ -3169,13 +3194,15 @@ function api(action, cred, p) {
     return { fil: filGet_(40) };
   }
   if (action === "pushDone") { if (role !== "ceo") throw new Error("Réservé à la Direction"); pushDoneSet_(String(p && p.k || "")); return { ok: true }; }
+  if (action === "pushVu") { if (role === "driver") { var vu = {}; try { vu = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_VU") || "{}"); } catch (e) {} vu[me.nom] = Date.now(); PropertiesService.getScriptProperties().setProperty("LIV_VU", JSON.stringify(vu)); } return { ok: true }; }
   if (action === "pushSub" || action === "pushOff" || action === "pushTest") {
-    if (role !== "ceo") throw new Error("Réservé à la Direction");
+    if (role !== "ceo" && role !== "driver") throw new Error("Réservé à la Direction et au livreur");
+    if (action === "pushTest" && role === "driver") return { ok: pushTo_(me.nom, "🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque commande à livrer.", "test") };
     if (action === "pushTest") return { ok: pushBoss_("🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque nouvelle commande.", "test") };
     var ps = pushSubs_(), ep = String(p && (p.endpoint || p.sub && p.sub.endpoint) || "");
     ps = ps.filter(function (x) { return x.endpoint !== ep; });
     if (action === "pushSub") { var sb = p.sub || {}; if (!/^https:\/\//.test(ep) || !sb.keys || !sb.keys.p256dh || !sb.keys.auth) throw new Error("Abonnement invalide");
-      ps.push({ endpoint: ep, keys: { p256dh: String(sb.keys.p256dh), auth: String(sb.keys.auth) }, nom: me.nom, at: Date.now() }); ps = ps.slice(-5); }
+      ps.push({ endpoint: ep, keys: { p256dh: String(sb.keys.p256dh), auth: String(sb.keys.auth) }, nom: me.nom, r: role === "driver" ? "driver" : "", at: Date.now() }); ps = ps.slice(-5); }
     PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(ps));
     return { ok: true, n: ps.length };
   }
