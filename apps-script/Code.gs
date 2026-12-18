@@ -715,8 +715,14 @@ function agentCerveau_(txt, vocal) {
 // Garde : Équipe, Reglages, Stock (produits), Visites, Suivi WA, Liens, Agent, Fil Cédric, Clients Pub.
 // Vide seulement les discussions WhatsApp lues (onglet Messages) : le compteur « X attendent ta réponse » repart de 0.
 // Copie avant : « Archive WillShop jusqu'au 18/12 ». Les nouveaux messages continuent d'arriver normalement.
+// Supprime les lignes 2+ (Google refuse de supprimer TOUTES les lignes non figées : on en ajoute une vide avant).
+function viderLignes_(sh) {
+  var n = sh.getLastRow(); if (n < 2) return;
+  if (n >= sh.getMaxRows()) sh.insertRowAfter(n);
+  sh.deleteRows(2, n - 1);
+}
 function viderWhatsApp() {
-  var sh = msgSheet_(), n = sh.getLastRow(); if (n > 1) sh.deleteRows(2, n - 1);
+  var sh = msgSheet_(), n = sh.getLastRow(); viderLignes_(sh);
   try { agentSheet_().appendRow([new Date().toISOString(), "🧹 WhatsApp vidé", "Nouveau départ", (n - 1) + " messages retirés (copie : Archive WillShop jusqu'au 18/12).", "", ""]); } catch (e) {}
   Logger.log("WhatsApp vidé : " + Math.max(0, n - 1) + " messages retirés.");
   return "ok";
@@ -724,7 +730,7 @@ function viderWhatsApp() {
 function remiseAZero() {
   var ss = ss_();
   ["Commandes", "Journal", "Mouvements", "Caisse", "Mouvements caisses", "Defi30", "Idees", "Pub", "Dépenses", "Tâches", "Messages"].forEach(function (nom) {
-    var sh = ss.getSheetByName(nom); if (!sh) return; var n = sh.getLastRow(); if (n > 1) sh.deleteRows(2, n - 1);
+    var sh = ss.getSheetByName(nom); if (sh) viderLignes_(sh);
   });
   var st = ss.getSheetByName("Stock"); if (st && st.getLastRow() > 1) { var k = st.getLastRow() - 1; st.getRange(2, 2, k, 1).setValues(Array(k).fill([0])); st.getRange(2, 6, k, 1).setValue(stamp_()); }
   var pr = PropertiesService.getScriptProperties();
