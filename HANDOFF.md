@@ -52,6 +52,7 @@
 - Expédition (v151, Apps Script v105) : choix « 📦 Expédition » dans « Qui livre ? » (colonne Livreur = « Expédition »). Répartie dès que la commande est PAYÉE (même pas livrée), comme livrée par le boss (frais local 1 000 F dans Moi). Les frais d'expédition payés par le client (ex. 4 500 = 3 500 + 1 000) restent hors caisses pour payer la compagnie.
 - 18/12 18h35 (Apps Script v106) : répartition dès que la commande est PAYÉE (colonne « Payé le »), pas seulement livrée. Annulée / échec / prospect → parts retirées. caisAuto_ tourne aussi après un paiement ou un changement de livreur.
 - Nouveau produit (v152, Apps Script v107) : `caisRegAuto_` crée ses parts dans Réglages (Stock = prix d'achat, Pub = 25 % du prix arrondi, reste Moi/Dettes 50/50, frais livreur 1 000).
+- 6 CAISSES (v153, Apps Script v108) : + Charges (loyer, électricité, transport) et Croissance (nouveau produit, étagère, matériel). Reglages col I « Part Charges », J « Part Croissance ». Kit Barbe 1900/1500/500/500, reste Moi/Dettes 50/50 ; Green Mask 1000/1000/250/250. Nouveau produit : 8 % du prix chacune. Livreur : ses frais pris dans Moi/Dettes puis Croissance/Charges si ça manque. `passer6Caisses()` (une fois) a refait les ventes déjà rangées.
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 3. Google Sheet : les onglets

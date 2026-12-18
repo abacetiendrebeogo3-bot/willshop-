@@ -787,9 +787,9 @@ async function change(o, local, patch, okText) {
   const prev = { ...o }; Object.assign(o, local); panel = null; render();
   try {
     const r = await api("update", { row: o.row, patch }); if (okText) toast(okText);
-    if (r && r.caisses) { // Ajout C : le serveur range l'argent tout seul dans les 4 caisses
+    if (r && r.caisses) { // Ajout C : le serveur range l'argent tout seul dans les 6 caisses
       caisses = r.caisses; render();
-      if (r.rang) setTimeout(() => toast("💰 Argent rangé dans les 4 caisses"), 1800);
+      if (r.rang) setTimeout(() => toast("💰 Argent rangé dans les 6 caisses"), 1800);
       else if (/^livr/i.test(patch.statut || "") && cvPending().rep.includes(o)) setTimeout(() => cvRep(o), 600);
     }
   }
@@ -3264,14 +3264,14 @@ function renderToday() {
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
-  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 4px 0"><div class="v2-lab">💰 Tes 4 caisses</div><button class="linkbtn" data-tn="split">Répartir de l'argent</button></div>${cvGrid()}` : ""}
+  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 4px 0"><div class="v2-lab">💰 Tes 6 caisses</div><button class="linkbtn" data-tn="split">Répartir de l'argent</button></div>${cvGrid()}` : ""}
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
-  return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 4 caisses</p>${cvSection()}
+  return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
   <section class="v2-card"><div class="v2-lab">Caisse réelle (comptée avec Cédric)</div><div class="v2-num">${ok ? nN(c.now) : "?"} <small>F</small></div>
     ${ok ? `<div class="v2-mini">Compté ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}</div>` : `<div class="v2-mini">Pas encore comptée aujourd'hui</div>`}
     <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
@@ -3281,10 +3281,10 @@ function renderArgent() {
   ${cvHist()}
   <div class="v2-grid"><button data-tabgo="stock">📦 Stock</button><button data-tabgo="plus">••• Plus</button></div>`;
 }
-/* ---------- 4 caisses (18/12) : chaque vente livrée est rangée dans Stock, Pub, Moi, Dettes ---------- */
+/* ---------- 6 caisses (18/12) : chaque vente payée est rangée dans Stock, Pub, Charges, Croissance, Moi, Dettes ---------- */
 let caisses = null, cvShown = false, cvCtx = null;
-const CV = [["Stock", "📦"], ["Pub", "📣"], ["Moi", "🙋"], ["Dettes", "🧾"]];
-const CVMOT = { Stock: ["Achat stock"], Pub: ["Facebook", "TikTok"], Moi: ["Repas", "Transport", "Famille"], Dettes: ["Remboursement"] };
+const CV = [["Stock", "📦"], ["Pub", "📣"], ["Charges", "🏠"], ["Croissance", "🌱"], ["Moi", "🙋"], ["Dettes", "🧾"]];
+const CVMOT = { Stock: ["Achat stock"], Pub: ["Facebook", "TikTok"], Charges: ["Loyer", "Électricité", "Transport"], Croissance: ["Nouveau produit", "Étagère", "Matériel"], Moi: ["Repas", "Transport", "Famille"], Dettes: ["Remboursement"] };
 const cvId = o => "L" + o.row + "-" + String(o.tel || "").replace(/\D/g, "").slice(-8);
 const cvNorm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function cvGuess(o) { // produit(s) de la commande d'après les noms des Réglages
@@ -3309,7 +3309,7 @@ function cvAlert(k) {
   return ["", ""];
 }
 function cvSection() {
-  if (!caisses) return `<section class="v2-card"><div class="v2-lab">Les 4 caisses</div><div class="v2-mini">Pas encore disponibles : il faut recoller le nouveau Code.gs dans Apps Script (Déployer → Nouvelle version).</div></section>`;
+  if (!caisses) return `<section class="v2-card"><div class="v2-lab">Les 6 caisses</div><div class="v2-mini">Pas encore disponibles : il faut recoller le nouveau Code.gs dans Apps Script (Déployer → Nouvelle version).</div></section>`;
   const pd = cvPending(), n = pd.rep.length + pd.ret.length;
   return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Produit pas reconnu : dis ce qui a été vendu</div><div class="v2-mid">${n} vente${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Choisir le produit</button></section>` : ""}
   ${cvGrid()}
@@ -3336,16 +3336,16 @@ function cvRanger() { const pd = cvPending(); if (pd.ret.length) return cvRet(pd
 function cvAuto() { return; if (cvShown || !caisses || document.getElementById("cvVoile")) return; const pd = cvPending(); if (pd.rep.length + pd.ret.length) { cvShown = true; cvRanger(); } }
 function cvRep(o, items) {
   items = items || cvGuess(o); cvCtx = { o, items };
-  const reg = caisses.reg, tot = { Stock: 0, Pub: 0, Moi: 0, Dettes: 0 };
-  items.forEach(it => { const p = reg.find(x => x.n === it.produit); if (!p) return; const r = p.prix - p.st - p.pub, mo = Math.round(r * p.moi / 100); tot.Stock += p.st * it.q; tot.Pub += p.pub * it.q; tot.Moi += mo * it.q; tot.Dettes += (r - mo) * it.q; });
+  const reg = caisses.reg, tot = { Stock: 0, Pub: 0, Charges: 0, Croissance: 0, Moi: 0, Dettes: 0 };
+  items.forEach(it => { const p = reg.find(x => x.n === it.produit); if (!p) return; const r = p.prix - p.st - p.pub - (p.ch || 0) - (p.cr || 0), mo = Math.round(r * p.moi / 100); tot.Stock += p.st * it.q; tot.Pub += p.pub * it.q; tot.Charges += (p.ch || 0) * it.q; tot.Croissance += (p.cr || 0) * it.q; tot.Moi += mo * it.q; tot.Dettes += (r - mo) * it.q; });
   const p0 = items.length && reg.find(x => x.n === items[0].produit), f = p0 ? (p0.liv === undefined ? 1000 : p0.liv) : 0, fm = p0 ? Math.round(f * p0.moi / 100) : 0;
-  if (f) { if (drivers.includes(o.payePar || o.livreur)) { tot.Moi = Math.max(0, tot.Moi - fm); tot.Dettes = Math.max(0, tot.Dettes - (f - fm)); } else { const dx = Math.min(f - fm, tot.Dettes); tot.Dettes -= dx; tot.Moi += dx; } } // 18/12 : frais livreur
+  if (f) { if (drivers.includes(o.payePar || o.livreur)) { let a = Math.min(fm, tot.Moi), b = Math.min(f - fm, tot.Dettes); tot.Moi -= a; tot.Dettes -= b; let mq = f - a - b; ["Moi", "Dettes", "Croissance", "Charges"].forEach(k => { const c = Math.min(mq, tot[k]); tot[k] -= c; mq -= c; }); } else { const dx = Math.min(f - fm, tot.Dettes); tot.Dettes -= dx; tot.Moi += dx; } } // 18/12 : frais livreur
   const nom = items.map(i => i.produit + (i.q > 1 ? " × " + i.q : "")).join(" + ") || "Vente";
   cvOpen(`<h2>${esc(nom)} livré ✅</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · payé ${nF(o.prix)}</p>
     <label>Produit vendu (touche pour corriger)</label>
     <div class="cv-ch">${reg.map(p => { const it = items.find(i => i.produit === p.n); return `<button class="${it ? "on" : ""}" data-cvp="${esc(p.n)}">${esc(p.n)}</button>`; }).join("")}</div>
     ${items.length ? `${items.length === 1 ? `<div class="cv-qt" style="margin-top:8px"><button data-cvq="-1" aria-label="Moins">−</button><b>Quantité ${items[0].q}</b><button data-cvq="1" aria-label="Plus">+</button></div>` : ""}
-    <p style="margin-top:12px">Range l'argent comme ça :</p><div class="cv-bx">${[["Stock", "📦 Au stock"], ["Pub", "📣 Mobile Money pub"], ["Moi", "🙋 Pour toi"], ["Dettes", "🧾 Pour les dettes"]].map(([k, l]) => `<div class="v2-line"><span>${l}</span><b>${nF(tot[k])}</b></div>`).join("")}</div>
+    <p style="margin-top:12px">Range l'argent comme ça :</p><div class="cv-bx">${[["Stock", "📦 Au stock"], ["Pub", "📣 Mobile Money pub"], ["Charges", "🏠 Charges (loyer…)"], ["Croissance", "🌱 Croissance"], ["Moi", "🙋 Pour toi"], ["Dettes", "🧾 Pour les dettes"]].map(([k, l]) => `<div class="v2-line"><span>${l}</span><b>${nF(tot[k])}</b></div>`).join("")}</div>
     <button class="v2-big" data-cv="okrep">C'est fait</button>` : `<p style="margin-top:12px">Choisis le produit vendu. S'il n'est pas dans la liste, ajoute-le dans ⚙️ Réglages.</p>`}
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
@@ -3366,12 +3366,13 @@ function cvMove(k, type) {
     <button class="v2-big" data-cv="okmove">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
   setTimeout(() => { const i = document.getElementById("cvMt"); if (i) i.focus(); }, 50);
 }
-function cvReg() { cvCtx = { reg: (caisses.reg.length ? caisses.reg : [{ n: "", prix: 0, st: 0, pub: 0, moi: 50, pj: 0 }]).map(p => ({ ...p })) }; cvRegDraw(); }
+function cvReg() { cvCtx = { reg: (caisses.reg.length ? caisses.reg : [{ n: "", prix: 0, st: 0, pub: 0, ch: 0, cr: 0, moi: 50, pj: 0, liv: 1000 }]).map(p => ({ ...p })) }; cvRegDraw(); }
 function cvRegDraw() {
-  const R = p => p.prix - p.st - p.pub, M = p => Math.round(R(p) * p.moi / 100);
-  cvOpen(`<h2>Réglages des caisses</h2><p class="v2-mini" style="font-size:13px">Par produit, sans la livraison. Le reste (prix − stock − pub) est partagé entre Moi et Dettes.</p>
+  const R = p => p.prix - p.st - p.pub - (p.ch || 0) - (p.cr || 0), M = p => Math.round(R(p) * p.moi / 100);
+  cvOpen(`<h2>Réglages des caisses</h2><p class="v2-mini" style="font-size:13px">Par produit, sans la livraison. Le reste (prix − stock − pub − charges − croissance) est partagé entre Moi et Dettes.</p>
     ${cvCtx.reg.map((p, i) => `<div class="cv-bx" style="padding:12px 14px"><input data-ri="${i}" data-rf="n" value="${esc(p.n)}" placeholder="Nom du produit" style="font-weight:800" maxlength="60">
     <div class="cv-g3"><div><label>Prix</label><input data-ri="${i}" data-rf="prix" inputmode="numeric" value="${p.prix}"></div><div><label>Part stock</label><input data-ri="${i}" data-rf="st" inputmode="numeric" value="${p.st}"></div><div><label>Part pub</label><input data-ri="${i}" data-rf="pub" inputmode="numeric" value="${p.pub}"></div>
+    <div><label>Charges</label><input data-ri="${i}" data-rf="ch" inputmode="numeric" value="${p.ch || 0}"></div><div><label>Croissance</label><input data-ri="${i}" data-rf="cr" inputmode="numeric" value="${p.cr || 0}"></div><div><label>Livreur</label><input data-ri="${i}" data-rf="liv" inputmode="numeric" value="${p.liv === undefined ? 1000 : p.liv}"></div>
     <div><label>% Moi</label><input data-ri="${i}" data-rf="moi" inputmode="numeric" value="${p.moi}"></div><div><label>% Dettes</label><input disabled value="${100 - p.moi}"></div><div><label>Pub / jour</label><input data-ri="${i}" data-rf="pj" inputmode="numeric" value="${p.pj}"></div></div>
     <div class="v2-mini">Reste ${nF(R(p))} → Moi ${nF(M(p))} · Dettes ${nF(R(p) - M(p))}</div></div>`).join("")}
     <button class="cv-sort" style="background:#fff" data-cv="addp">＋ Ajouter un produit</button><button class="v2-big" data-cv="okreg">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
@@ -3399,7 +3400,7 @@ async function cvClick(e) {
   if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
   if (b.dataset.tnp) return tnAchat(b.dataset.tnp);
   if (b.dataset.tnl) { const o = orders.find(x => x.row === +b.dataset.tnl); cvClose(); if (!o) return; if (o.payeLe) deliverPaid(o); else { tab = "orders"; sh = { row: o.row, v: "pay", deliver: true }; render(); } return; }
-  if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 4 caisses")) { render(); cvRanger(); } return; }
+  if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 6 caisses")) { render(); cvRanger(); } return; }
   if (a === "okret") { if (await cvSave("caisseRetour", { id: cvId(cvCtx.o) }, "↩ Parts retirées des caisses")) { render(); cvRanger(); } return; }
   if (a === "okmove") {
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), mo = document.getElementById("cvMo").value.trim(), k = cvCtx.k;
@@ -3502,8 +3503,8 @@ function tnLivr() {
     <button class="cv-x" data-cv="close">Fermer</button>`);
 }
 function tnSplitParts(m) { // mêmes proportions qu'une vente du produit principal
-  const p = caisses.reg[0]; if (!p || !p.prix) return null; const r = p.prix - p.st - p.pub, mo = Math.round(r * p.moi / 100), part = { Stock: p.st, Pub: p.pub, Moi: mo, Dettes: r - mo };
-  const o = {}; let reste = m; ["Stock", "Pub", "Moi"].forEach(k => { o[k] = Math.round(m * part[k] / p.prix); reste -= o[k]; }); o.Dettes = reste; return o;
+  const p = caisses.reg[0]; if (!p || !p.prix) return null; const r = p.prix - p.st - p.pub - (p.ch || 0) - (p.cr || 0), mo = Math.round(r * p.moi / 100), part = { Stock: p.st, Pub: p.pub, Charges: p.ch || 0, Croissance: p.cr || 0, Moi: mo, Dettes: r - mo };
+  const o = {}; let reste = m; ["Stock", "Pub", "Charges", "Croissance", "Moi"].forEach(k => { o[k] = Math.round(m * part[k] / p.prix); reste -= o[k]; }); o.Dettes = reste; return o;
 }
 function tnSplit() {
   cvCtx = {}; const p = caisses.reg[0];
@@ -3638,7 +3639,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 152; // même numéro que willshop-vN dans sw.js
+const APP_V = 153; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -3769,10 +3770,10 @@ function iaHtml() { // commandes créées par l'IA, à vérifier (en haut de Com
       <div class="actions"><button class="btn small pri" data-iaok="${o.row}">✅ C'est bon</button><button class="btn small" data-iaedit="${o.row}">Corriger</button><button class="btn small ghost" data-iano="${o.row}">Pas une commande</button></div></div>`).join("")}</article>` : "";
   return html;
 }
-function caissesForAI() { // 18/12 : l'assistant voit les 4 caisses et le défi (remplace l'ancien « Mon argent » du téléphone)
+function caissesForAI() { // 18/12 : l'assistant voit les 6 caisses et le défi (remplace l'ancien « Mon argent » du téléphone)
   if (realRole !== "ceo" || !caisses) return "";
   const s = caisses.soldes, d = caisses.defi;
-  return `\n\nCaisses de WillShop : Stock ${F(s.Stock)}, Pub ${F(s.Pub)}, Moi ${F(s.Moi)}, Dettes ${F(s.Dettes)}.` + (d ? ` Défi 30 jours : jour ${Math.min(30, d.serie)}/30, fonds ${F(d.fonds)} / 50 000 F, ${d.moy} kits/jour (objectif 5).` : "");
+  return `\n\nCaisses de WillShop : Stock ${F(s.Stock)}, Pub ${F(s.Pub)}, Charges ${F(s.Charges || 0)}, Croissance ${F(s.Croissance || 0)}, Moi ${F(s.Moi)}, Dettes ${F(s.Dettes)}.` + (d ? ` Défi 30 jours : jour ${Math.min(30, d.serie)}/30, fonds ${F(d.fonds)} / 50 000 F, ${d.moy} kits/jour (objectif 5).` : "");
 }
 function bindDaily() {
   const find = r => orders.find(o => o.row === Number(r));

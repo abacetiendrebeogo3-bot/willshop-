@@ -2949,11 +2949,12 @@ function agentFin_(per) {
   var e = Object.keys(o.ent).map(function (k) { return k + " " + fmtF_(o.ent[k]); }).join(", "), s = Object.keys(o.sort).sort(function (x, y) { return o.sort[y] - o.sort[x]; }).slice(0, 4).map(function (k) { return k + " " + fmtF_(o.sort[k]); }).join(", ");
   return "💰 *Ton argent " + lab + "*\n➕ " + (e || "0 F") + "\n➖ " + (s || "0 F") + (o.caisse ? " (dont " + fmtF_(o.caisse) + " pris dans la caisse WillShop)" : "") + "\n= " + fmtF_(o.entTot - o.sortPerso);
 }
-// ---------- 4 caisses (18/12) : Stock, Pub, Moi, Dettes ----------
-// Onglet « Reglages » : Produit | Prix de vente | Part Stock | Part Pub | % Moi | % Dettes | Budget pub/jour
+// ---------- 6 caisses (18/12) : Stock, Pub, Charges, Croissance, Moi, Dettes ----------
+// Onglet « Reglages » : Produit | Prix de vente | Part Stock | Part Pub | % Moi | % Dettes | Budget pub/jour | Frais livreur | Part Charges | Part Croissance
+// Charges = loyer, électricité, transport. Croissance = nouveau produit, étagère, matériel (demande de Wilfried, 18/12 soir).
 // Onglet « Mouvements caisses » : Date | ID commande | Produit | Caisse | Type | Montant | Motif | Par
 // (« Mouvements » existe déjà pour le stock : on ne le touche pas.) Rien n'est supprimé : une erreur = mouvement inverse.
-var CAISSES_ = ["Stock", "Pub", "Moi", "Dettes"];
+var CAISSES_ = ["Stock", "Pub", "Charges", "Croissance", "Moi", "Dettes"];
 function caisReg_() {
   var ss = ss_(), sh = ss.getSheetByName("Reglages");
   if (!sh) {
@@ -2965,10 +2966,11 @@ function caisReg_() {
     PropertiesService.getScriptProperties().setProperty("CAIS_DEBUT", Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"));
   }
   var n = sh.getLastRow();
-  if (sh.getRange(1, 8).getValue() !== "Frais livreur") sh.getRange(1, 8).setValue("Frais livreur");
-  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 8).getValues().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
+  if (sh.getRange(1, 8).getValue() !== "Frais livreur") sh.getRange(1, 8, 1, 3).setValues([["Frais livreur", "Part Charges", "Part Croissance"]]);
+  if (sh.getRange(1, 9).getValue() !== "Part Charges") sh.getRange(1, 9, 1, 2).setValues([["Part Charges", "Part Croissance"]]);
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 10).getValues().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
     var moi = Number(r[4]); if (!(moi >= 0 && moi <= 100)) moi = 50;
-    return { n: String(r[0]).trim(), prix: Number(r[1]) || 0, st: Number(r[2]) || 0, pub: Number(r[3]) || 0, moi: moi, pj: Number(r[6]) || 0, liv: r[7] === "" || r[7] === null ? 1000 : Number(r[7]) || 0 };
+    return { n: String(r[0]).trim(), prix: Number(r[1]) || 0, st: Number(r[2]) || 0, pub: Number(r[3]) || 0, moi: moi, pj: Number(r[6]) || 0, liv: r[7] === "" || r[7] === null ? 1000 : Number(r[7]) || 0, ch: Number(r[8]) || 0, cr: Number(r[9]) || 0 };
   });
 }
 function caisMvSheet_() {
@@ -2998,8 +3000,8 @@ function caisParts_(reg, items) {
     var p = reg.filter(function (x) { return x.n.toLowerCase() === String(it.produit || "").toLowerCase(); })[0], q = Math.round(Number(it.q) || 0);
     if (!p) throw new Error("Produit « " + it.produit + " » absent des Réglages");
     if (q < 1 || q > 50) throw new Error("Quantité invalide");
-    var reste = p.prix - p.st - p.pub, moi = Math.round(reste * p.moi / 100);
-    lignes.push({ p: p.n, Stock: p.st * q, Pub: p.pub * q, Moi: moi * q, Dettes: (reste - moi) * q });
+    var reste = p.prix - p.st - p.pub - p.ch - p.cr, moi = Math.round(reste * p.moi / 100);
+    lignes.push({ p: p.n, Stock: p.st * q, Pub: p.pub * q, Charges: p.ch * q, Croissance: p.cr * q, Moi: moi * q, Dettes: (reste - moi) * q });
   });
   return lignes;
 }
@@ -3010,19 +3012,26 @@ function caisLivAdj_(lignes, reg, parLivreur) {
   if (!lignes.length) return lignes;
   var l = lignes[0], p = reg.filter(function (x) { return x.n === l.p; })[0]; if (!p || !p.liv) return lignes;
   var f = p.liv, fm = Math.round(f * p.moi / 100);
-  if (parLivreur) { l.Moi = Math.max(0, l.Moi - fm); l.Dettes = Math.max(0, l.Dettes - (f - fm)); l.liv = f; }
+  if (parLivreur) { // le livreur garde ses frais : pris dans Moi et Dettes, puis (si ça ne suffit pas) dans Croissance et Charges
+    var manque = 0, a = Math.min(fm, l.Moi), b = Math.min(f - fm, l.Dettes); l.Moi -= a; l.Dettes -= b; manque = f - a - b;
+    if (manque > 0 && l.Moi > 0) { var c0 = Math.min(manque, l.Moi); l.Moi -= c0; manque -= c0; }
+    if (manque > 0 && l.Dettes > 0) { var c1 = Math.min(manque, l.Dettes); l.Dettes -= c1; manque -= c1; }
+    ["Croissance", "Charges"].forEach(function (k) { if (manque > 0 && l[k] > 0) { var c = Math.min(manque, l[k]); l[k] -= c; manque -= c; } });
+    l.liv = f; }
   else if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") { var dx = Math.min(f - fm, l.Dettes); l.Dettes -= dx; l.Moi += dx; }
   return lignes;
 }
 // 18/12 : nouveau produit dans le Stock → ses parts sont créées toutes seules dans Réglages (modifiables ensuite) :
-// Stock = prix d'achat, Pub = 25 % du prix (arrondi à 100 F), le reste partagé Moi / Dettes 50/50, frais livreur 1 000 F.
+// Stock = prix d'achat, Pub = 25 % du prix, Charges et Croissance = 8 % du prix chacune (arrondis à 100 F),
+// le reste partagé Moi / Dettes 50/50, frais livreur 1 000 F.
 function caisRegAuto_(nom, achat, vente) {
   if (!(vente > 0)) return false;
   var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }, t = nrm(nom);
   if (caisReg_().some(function (p) { var w = nrm(p.n).split(/\s+/); return w.every(function (x) { return t.indexOf(x) >= 0; }) || nrm(nom).split(/\s+/).every(function (x) { return nrm(p.n).indexOf(x) >= 0; }); })) return false;
-  var pub = Math.round(vente * 0.25 / 100) * 100, st = Math.min(achat || 0, vente - pub);
-  ss_().getSheetByName("Reglages").appendRow([nom, vente, st, pub, 50, 50, 0, 1000]);
-  journal_("App", "Réglages des caisses : " + nom + " ajouté (stock " + st + " · pub " + pub + ")", "", "", "");
+  var pub = Math.round(vente * 0.25 / 100) * 100, st = Math.min(achat || 0, vente - pub), h = Math.round(vente * 0.08 / 100) * 100;
+  h = Math.max(0, Math.min(h, Math.floor((vente - pub - st) / 2 / 100) * 100));
+  ss_().getSheetByName("Reglages").appendRow([nom, vente, st, pub, 50, 50, 0, 1000, h, h]);
+  journal_("App", "Réglages des caisses : " + nom + " ajouté (stock " + st + " · pub " + pub + " · charges " + h + " · croissance " + h + ")", "", "", "");
   return true;
 }
 // La commande a-t-elle été livrée par un livreur ?
@@ -3090,7 +3099,7 @@ function bilan21Texte_() {
   var cd = caisData_(), s = cd.soldes, d = cd.defi, f = function (x) { return fmtF_(x || 0); };
   var t = "📊 *Bilan du " + today + "*\n\n🛒 Commandes reçues : " + recues + " · livrées : " + livrees + " · annulées : " + annulees +
     "\n📣 Pub dépensée : " + (pub ? f(pub) : "pas notée") + (pub && livrees ? " · " + f(Math.round(pub / livrees)) + " par vente livrée" : pub ? " · aucune vente livrée" : "") +
-    "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
+    "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🏠 Charges " + f(s.Charges) + " · 🌱 Croissance " + f(s.Croissance) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
   if (d) t += "\n\n🎯 Défi : jour " + Math.min(30, d.serie) + "/30 · fonds " + f(d.fonds) + " / 50 000 F · " + String(d.moy).replace(".", ",") + " kits/jour" +
     (d.pubAuj === null ? "\n👉 Dis dans l'app si la pub a tourné aujourd'hui (écran Argent), sinon la série repart à 0." : "");
   try {
@@ -3153,8 +3162,7 @@ function caisAuto_() {
       var dl = stampDate_(r[16]) || (expe ? stampDate_(r[18]) : null) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
       var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
-      var lv = caisParLivreur_(r);
-      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
+      caisVenteRows_(reg, r, id, now).forEach(function (x) { out.push(x); });
       faits.push({ row: row, produit: r[1] });
     } else if ((net[id] || 0) > 0) {
       Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] + "|" + a[1] === id + "|" + a[1] && a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Retour / annulée (auto)", "App"]); });
@@ -3162,6 +3170,27 @@ function caisAuto_() {
   });
   if (out.length) { var msh = caisMvSheet_(); msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out); }
   return faits;
+}
+function caisVenteRows_(reg, r, id, now) {
+  var items = caisGuess_(reg, r[1], r[2]), lv = caisParLivreur_(r), out = []; if (!items.length) return out;
+  caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
+  return out;
+}
+// 18/12 soir : passage à 6 caisses. À lancer UNE fois dans l'éditeur : chaque vente déjà rangée est retirée puis refaite avec les nouvelles parts.
+function passer6Caisses() {
+  var lk = LockService.getScriptLock(); lk.waitLock(10000);
+  try {
+    var reg = caisReg_(), netKP = {}, net = {}; caisMv_().forEach(function (x) { if (!x.id) return; net[x.id] = (net[x.id] || 0) + x.m; var kk = x.id + "|" + x.k + "|" + x.p; netKP[kk] = (netKP[kk] || 0) + x.m; });
+    var cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow(), now = stamp_(), out = [];
+    cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
+      var id = caisId_(i + 2, r[6]); if (!(net[id] > 0)) return;
+      var neuf = caisVenteRows_(reg, r, id, now); if (!neuf.length) return;
+      Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Passage à 6 caisses", "App"]); });
+      neuf.forEach(function (x) { x[6] = x[6].replace(/^Vente (livrée|payée) \(auto\)/, "Vente $1 (6 caisses)"); out.push(x); });
+    });
+    if (out.length) { var msh = caisMvSheet_(); msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out); }
+    Logger.log(JSON.stringify(out)); Logger.log(JSON.stringify(caisSoldes_(caisMv_())));
+  } finally { lk.releaseLock(); }
 }
 // Rappels liés aux actions + 2 questions (12 h, 20 h 30). Déclencheur agentTunnel (toutes les 5 min).
 function toutNoterTick_() {
@@ -3611,10 +3640,11 @@ function api(action, cred, p) {
         var lst = (p.prod || []).filter(function (x) { return String(x.n || "").trim(); }).slice(0, 30);
         if (!lst.length) throw new Error("Aucun produit");
         caisReg_(); var rs = ss_().getSheetByName("Reglages"), rn = rs.getLastRow();
-        if (rn > 1) rs.getRange(2, 1, rn - 1, 7).clearContent();
-        rs.getRange(2, 1, lst.length, 7).setValues(lst.map(function (x) {
+        if (rn > 1) rs.getRange(2, 1, rn - 1, 10).clearContent();
+        var N0 = function (v) { return Math.max(0, Math.round(Number(v) || 0)); };
+        rs.getRange(2, 1, lst.length, 10).setValues(lst.map(function (x) {
           var moi = Math.max(0, Math.min(100, Math.round(Number(x.moi) || 0)));
-          return [String(x.n).trim().slice(0, 60), Math.max(0, Math.round(Number(x.prix) || 0)), Math.max(0, Math.round(Number(x.st) || 0)), Math.max(0, Math.round(Number(x.pub) || 0)), moi, 100 - moi, Math.max(0, Math.round(Number(x.pj) || 0))];
+          return [String(x.n).trim().slice(0, 60), N0(x.prix), N0(x.st), N0(x.pub), moi, 100 - moi, N0(x.pj), x.liv === undefined || x.liv === null || x.liv === "" ? 1000 : N0(x.liv), N0(x.ch), N0(x.cr)];
         }));
         journal_(me.nom, "Réglages des caisses modifiés", "", "", lst.map(function (x) { return x.n; }).join(", "));
         return caisData_();
@@ -3639,8 +3669,8 @@ function api(action, cred, p) {
       } else if (action === "caisseSplit") { // argent déjà en main (sans commande) → réparti comme une vente du produit principal
         var mts = Math.round(Number(p.montant) || 0), rg0 = caisReg_()[0]; if (!rg0 || !rg0.prix) throw new Error("Règle d'abord un produit dans Réglages");
         if (!(mts > 0) || mts > 50000000) throw new Error("Montant invalide");
-        var r0 = rg0.prix - rg0.st - rg0.pub, mo0 = Math.round(r0 * rg0.moi / 100), part = { Stock: rg0.st, Pub: rg0.pub, Moi: mo0, Dettes: r0 - mo0 }, reste = mts, lig = [];
-        ["Stock", "Pub", "Moi"].forEach(function (k) { var v = Math.round(mts * part[k] / rg0.prix); reste -= v; lig.push([k, v]); }); lig.push(["Dettes", reste]);
+        var r0 = rg0.prix - rg0.st - rg0.pub - rg0.ch - rg0.cr, mo0 = Math.round(r0 * rg0.moi / 100), part = { Stock: rg0.st, Pub: rg0.pub, Charges: rg0.ch, Croissance: rg0.cr, Moi: mo0, Dettes: r0 - mo0 }, reste = mts, lig = [];
+        ["Stock", "Pub", "Charges", "Croissance", "Moi"].forEach(function (k) { var v = Math.round(mts * part[k] / rg0.prix); reste -= v; lig.push([k, v]); }); lig.push(["Dettes", reste]);
         var msp = caisMvSheet_(), mot = String(p.motif || "Argent en main").trim().slice(0, 100);
         lig.forEach(function (l) { if (l[1] > 0) msp.appendRow([nowS, "", "", l[0], "Entrée", l[1], mot + " (réparti)", me.nom]); });
       } else if (action === "achatStock") {
