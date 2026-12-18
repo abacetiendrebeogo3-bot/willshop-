@@ -72,9 +72,9 @@ function auth_(cred) {
 function stockRows_() {
   var sh = ss_().getSheetByName("Stock"); if (!sh) return [];
   var n = sh.getLastRow(); if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, 6).getDisplayValues().map(function (r, i) {
+  return sh.getRange(2, 1, n - 1, 7).getDisplayValues().map(function (r, i) {
     return { row: i + 2, produit: String(r[0]).trim(), stock: Number(String(r[1]).replace(/[^0-9-]/g, "")) || 0, seuil: Number(String(r[2]).replace(/\D/g, "")) || 0,
-      achat: Number(String(r[3]).replace(/\D/g, "")) || 0, vente: Number(String(r[4]).replace(/\D/g, "")) || 0, maj: r[5] };
+      achat: Number(String(r[3]).replace(/\D/g, "")) || 0, vente: Number(String(r[4]).replace(/\D/g, "")) || 0, maj: r[5], photo: String(r[6] || "").trim() };
   }).filter(function (x) { return x.produit; });
 }
 // « Green Mask Stick x2 » avec quantité 1 = 2 unités du produit « Green Mask Stick »
@@ -90,6 +90,8 @@ function moveStock_(item, delta, type, by, note) {
   sh.getRange(item.row, 2).setValue(after);
   sh.getRange(item.row, 6).setValue(stamp_());
   ss_().getSheetByName("Mouvements").appendRow([stamp_(), item.produit, type, delta, after, by, String(note || "").slice(0, 200)]);
+  var seuil = item.seuil > 0 ? item.seuil : 3; // Ajout C : alerte quand le stock atteint le seuil (3 par défaut)
+  if (delta < 0 && after <= seuil && item.stock > seuil) try { pushBoss_("📦 Stock bas", "Stock " + item.produit + " : plus que " + after + ". Prévois l'achat avec la caisse Stock.", "stockbas", "/?noter=achat"); } catch (e) {}
   item.stock = after;
   return after;
 }
@@ -111,7 +113,7 @@ function remises_() {
 var FIELDS = {
   ceo:    { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   sales:  { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
-  driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8 }
+  driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8, prix: 4 } // prix : « Combien as-tu encaissé ? » (Ajout C)
 };
 
 // ---------- Tâches de la commerciale ----------
@@ -361,7 +363,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} try { bilan21_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} try { bilan21_(); } catch (e) {} try { toutNoterTick_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -2995,9 +2997,13 @@ function kitsParJour_(mv, reg) {
 }
 function defiData_(reg, mv, soldes) {
   var sh = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour"]), n = sh.getLastRow();
-  var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 2).getDisplayValues(), pub = {};
-  rows.forEach(function (r) { pub[String(r[0]).replace(/^'/, "")] = /^oui/i.test(r[1]) ? 1 : 0; });
+  var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 4).getDisplayValues(), pub = {}, note = 0, noteAuj = false;
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", now = new Date(), today = jourStr_(now);
+  rows.forEach(function (r) {
+    var dj = String(r[0]).replace(/^'/, ""), ymd = dj.slice(6, 10) + "-" + dj.slice(3, 5) + "-" + dj.slice(0, 2);
+    if (String(r[1]).trim()) pub[dj] = /^oui/i.test(r[1]) ? 1 : 0;
+    if (/^oui/i.test(r[3]) && (!deb || ymd >= deb)) { note++; if (dj === today) noteAuj = true; }
+  });
   var serie = 0, d = new Date(now.getTime());
   if (pub[today] === undefined) d.setUTCDate(d.getUTCDate() - 1); // pas encore répondu aujourd'hui : la série d'hier compte
   for (var i = 0; i < 400; i++) {
@@ -3010,7 +3016,7 @@ function defiData_(reg, mv, soldes) {
   var ish = defiSheet_("Idees", ["Date", "Idée", "Statut"]), inb = ish.getLastRow();
   var idees = inb < 2 ? [] : ish.getRange(2, 1, inb - 1, 3).getDisplayValues().map(function (r, x) { return { i: x + 2, d: String(r[0]).replace(/^'/, ""), t: r[1], s: r[2] }; });
   return { serie: serie, pubAuj: pub[today] === undefined ? null : pub[today], fonds: fonds, moy: moy, kitsAuj: Math.round((kj[today] || 0) * 10) / 10,
-    vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees };
+    vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees, note: note, noteAuj: noteAuj };
 }
 // ---------- Bilan automatique de 21 h (18/12, lot 3) ----------
 // Une fois par jour, entre 21 h et 22 h (déclencheur agentTunnel, toutes les 5 min) : notification + message dans le fil Cédric de l'app.
@@ -3034,6 +3040,11 @@ function bilan21Texte_() {
     "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
   if (d) t += "\n\n🎯 Défi : jour " + Math.min(30, d.serie) + "/30 · fonds " + f(d.fonds) + " / 50 000 F · " + String(d.moy).replace(".", ",") + " kits/jour" +
     (d.pubAuj === null ? "\n👉 Dis dans l'app si la pub a tourné aujourd'hui (écran Argent), sinon la série repart à 0." : "");
+  try {
+    var dp = depPersoJour_(today);
+    t += "\n\n🧾 Dépenses perso : " + (dp.tot ? f(dp.tot) + " (" + dp.n + ")" : "aucune notée") + (dp.hors.length ? "\n🔴 Sorties d'une autre caisse que Moi : " + dp.hors.join(", ") : "");
+    if (d) t += "\n📝 Jours où tout a été noté : " + d.note + "/30" + (d.noteAuj ? "" : " (pas encore aujourd'hui)");
+  } catch (e) {}
   if (enLiv + ouvertes) t += "\n\n⚠️ Pas encore marquées « livrée » ou « annulée » : " + (enLiv ? enLiv + " en livraison" : "") + (enLiv && ouvertes ? " · " : "") + (ouvertes ? ouvertes + " reçue" + (ouvertes > 1 ? "s" : "") + " aujourd'hui pas traitée" + (ouvertes > 1 ? "s" : "") : "") + ".";
   return { t: t, court: recues + " reçues · " + livrees + " livrées · Pub " + (pub ? f(pub) : "pas notée") + " · Fonds " + f(d ? d.fonds : s.Stock + s.Pub) + (enLiv + ouvertes ? " · ⚠️ " + (enLiv + ouvertes) + " à mettre à jour" : "") };
 }
@@ -3046,6 +3057,85 @@ function bilan21_() {
   filCedric_("Cédric", b.t);
   pushBoss_("📊 Bilan du jour", b.court, "bilan21", "/?cedric=1");
 }
+// ---------- Ajout C « tout noter » (18/12) ----------
+// Onglet « Depenses_Perso » : Date | Heure | Montant | Motif | Caisse utilisée
+function depPersoSheet_() { return defiSheet_("Depenses_Perso", ["Date", "Heure", "Montant", "Motif", "Caisse utilisée"]); }
+function depPersoJour_(jour) {
+  var sh = depPersoSheet_(), n = sh.getLastRow(), tot = 0, nb = 0, hors = [];
+  (n < 2 ? [] : sh.getRange(2, 1, n - 1, 5).getDisplayValues()).forEach(function (r) {
+    if (String(r[0]).replace(/^'/, "") !== jour) return; var m = Number(String(r[2]).replace(/\D/g, "")) || 0; tot += m; nb++;
+    if (r[4] && r[4] !== "Moi") hors.push(fmtF_(m) + " " + r[3] + " (caisse " + r[4] + ")");
+  });
+  return { tot: tot, n: nb, hors: hors };
+}
+// « dd/MM/yyyy HH:mm:ss » → Date (GMT = heure de Ouaga)
+function stampDate_(s) { var m = /(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(s || "")); return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0))) : null; }
+// Produits d'une commande d'après les noms des Réglages (même règle que l'app : l'offre Green Mask = 2 sticks)
+function caisGuess_(reg, produit, qte) {
+  var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }, t = nrm(produit);
+  return reg.filter(function (p) { return p.n && nrm(p.n).split(/\s+/).every(function (w) { return t.indexOf(w) >= 0; }); }).map(function (p) {
+    var q = Math.max(1, Math.round(Number(qte) || 1)); if (/green/i.test(p.n) && !/x\s*2/i.test(produit)) q = Math.max(1, Math.round(q / 2));
+    return { produit: p.n, q: q };
+  });
+}
+// Range tout seul l'argent des ventes livrées (depuis CAIS_DEBUT) et retire les parts d'une commande qui n'est plus livrée.
+// À appeler sous verrou. Renvoie les ventes rangées.
+function caisAuto_() {
+  var reg = caisReg_(); if (!reg.length) return [];
+  var net = {}, netKP = {}; caisMv_().forEach(function (x) { if (!x.id) return; net[x.id] = (net[x.id] || 0) + x.m; var kk = x.id + "|" + x.k + "|" + x.p; netKP[kk] = (netKP[kk] || 0) + x.m; });
+  var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
+  if (n < 2) return [];
+  var now = stamp_(), out = [], faits = [];
+  cs.getRange(2, 1, n - 1, 18).getDisplayValues().forEach(function (r, i) {
+    var row = i + 2, id = caisId_(row, r[6]);
+    if (/^livr/i.test(r[8])) {
+      if (id in net) return;
+      var dl = stampDate_(r[16]) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
+      if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
+      var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
+      caisParts_(reg, items).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], "Vente livrée (auto)", "App"]); }); });
+      faits.push({ row: row, produit: r[1] });
+    } else if ((net[id] || 0) > 0) {
+      Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] + "|" + a[1] === id + "|" + a[1] && a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Retour / annulée (auto)", "App"]); });
+    }
+  });
+  if (out.length) { var msh = caisMvSheet_(); msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out); }
+  return faits;
+}
+// Rappels liés aux actions + 2 questions (12 h, 20 h 30). Déclencheur agentTunnel (toutes les 5 min).
+function toutNoterTick_() {
+  if (AGENT_DRY_) return;
+  var lk = LockService.getScriptLock(); if (lk.tryLock(5000)) { try { caisAuto_(); } catch (e) {} finally { lk.releaseLock(); } }
+  var now = new Date(), h = Number(Utilities.formatDate(now, "GMT", "H")), mi = Number(Utilities.formatDate(now, "GMT", "m")), pr = PropertiesService.getScriptProperties(), today = jourStr_(now);
+  if (h === 12 && pr.getProperty("TN12") !== today) { pr.setProperty("TN12", today); pushBoss_("🧾 Dépenses perso", "As-tu des dépenses perso depuis ce matin ? Touche pour les noter.", "tn12", "/?noter=perso"); }
+  if (h === 20 && mi >= 30 && pr.getProperty("TN2030") !== today) {
+    pr.setProperty("TN2030", today); var dd = null; try { dd = defiData_(caisReg_(), caisMv_(), caisSoldes_(caisMv_())); } catch (e) {}
+    if (!dd || !dd.noteAuj) pushBoss_("📝 Dernière chance", "Dépenses perso, achats stock ou livraisons pas encore notés ? Réponds « Tout est noté » dans l'app.", "tn2030", "/?noter=fin");
+  }
+  if (h < 7 || h >= 22) return;
+  var cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow(); if (n < 2) return;
+  var vu = {}; try { vu = JSON.parse(pr.getProperty("CONF6") || "{}"); } catch (e) {}
+  var lst = [];
+  cs.getRange(2, 1, n - 1, 18).getDisplayValues().forEach(function (r, i) {
+    if (!/^(confirm|en livr)/i.test(r[8])) return; var dm = stampDate_(String(r[17]).split("·").pop()); if (!dm || now - dm < 6 * 3600000) return;
+    var id = caisId_(i + 2, r[6]); if (vu[id]) return; vu[id] = today; lst.push((r[5] || r[4] || "client") + " (" + r[1] + ")");
+  });
+  if (lst.length) {
+    pushBoss_("⏳ Livrée ou annulée ?", (lst.length === 1 ? "Commande " + lst[0] : lst.length + " commandes : " + lst.slice(0, 3).join(", ") + (lst.length > 3 ? "…" : "")) + " : livrée ou annulée ? Confirmée depuis plus de 6 h.", "conf6", "/?tab=orders");
+    var ks = Object.keys(vu); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(function (k) { delete vu[k]; });
+    pr.setProperty("CONF6", JSON.stringify(vu));
+  }
+}
+function photoProduit_(nom, dataUrl) {
+  try {
+    var m = /^data:(image\/\w+);base64,(.+)$/.exec(dataUrl); if (!m) return "";
+    var it = DriveApp.getFoldersByName("WillShop photos produits"), dir = it.hasNext() ? it.next() : DriveApp.createFolder("WillShop photos produits");
+    var f = dir.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nom.replace(/[^\w -]/g, "") + "-" + Date.now() + ".jpg"));
+    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    return f.getId();
+  } catch (e) { return ""; }
+}
+function testCaisAuto() { var r = caisAuto_(); Logger.log("Rangées : " + JSON.stringify(r)); return r; }
 function testBilan21() { var t = bilan21Texte_().t; Logger.log(t); return t; } // essai depuis l'éditeur : n'envoie rien
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
@@ -3103,7 +3193,7 @@ function api(action, cred, p) {
     if (role === "driver") out = out.filter(function (x) { return x.v[14] === me.nom; });
     var t = team_();
     var res = { rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
-    if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj }; });
+    if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj, photo: x.photo }; });
     var rem = remises_();
     if (role === "driver") res.remises = rem.filter(function (x) { return x.livreur === me.nom; }).slice(-10);
     if (role !== "driver") { try { res.agent = agentData_(); } catch (e) { res.agent = null; } }
@@ -3118,6 +3208,7 @@ function api(action, cred, p) {
       var from = Math.max(2, vn - 3000);
       res.visits = vn < 2 ? [] : vs.getRange(from, 1, vn - from + 1, 4).getDisplayValues();
       try { res.pub = pubRows_(); } catch (e) { res.pub = []; }
+      try { var lka = LockService.getScriptLock(); if (lka.tryLock(5000)) { try { caisAuto_(); } finally { lka.releaseLock(); } } } catch (e) {}
       try { res.caisses = caisData_(); } catch (e) { res.caisses = null; }
       res.team = t.map(function (m) { return { nom: m.nom, role: m.role, tel: m.tel, actif: m.actif, pin: !!m.pin }; });
     }
@@ -3241,6 +3332,14 @@ function api(action, cred, p) {
           if (st) moveStock_(st.item, nowDelivered ? -st.units : st.units, nowDelivered ? "Sortie (livraison)" : "Retour (livraison annulée)", me.nom, "Commande ligne " + row + " · " + before[6]);
         }
       }
+      if (patch.statut !== undefined && patch.statut !== before[8]) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses
+        var faits = []; try { faits = caisAuto_(); } catch (e) {}
+        if (role === "driver" && /^livr/i.test(patch.statut)) try {
+          var mt0 = patch.prix || String(before[3]).replace(/\D/g, ""), rg = faits.some(function (x) { return x.row === row; });
+          pushBoss_("🛵 Livré", (patch.produit || before[1]) + " livré chez " + (before[5] || before[4] || "le client") + ", " + mt0 + " F encaissés par " + me.nom + ". " + (rg ? "Argent rangé dans les caisses." : "Produit pas reconnu : range l'argent dans l'app.") + " L'argent est chez " + me.nom + " jusqu'à la remise du soir.", "livre" + row, "/?tab=argent");
+        } catch (e) {}
+        if (role === "ceo") return { ok: true, caisses: caisData_(), rang: faits.length };
+      }
       return { ok: true };
     } finally {
       lock.releaseLock();
@@ -3318,9 +3417,13 @@ function api(action, cred, p) {
     if (!name) throw new Error("Nom manquant");
     var ssh = ss_().getSheetByName("Stock"), ex = stockRows_().filter(function (x) { return x.produit.toLowerCase() === name.toLowerCase(); })[0];
     var seuil = Math.max(0, Math.round(Number(p.seuil) || 0)), achat = Math.max(0, Math.round(Number(p.achat) || 0)), vente = Math.max(0, Math.round(Number(p.vente) || 0));
-    if (ex) { ssh.getRange(ex.row, 3, 1, 3).setValues([[seuil, achat || "", vente || ""]]); ssh.getRange(ex.row, 6).setValue(stamp_()); }
-    else ssh.appendRow([name, 0, seuil, achat || "", vente || "", stamp_()]);
-    return { ok: true };
+    var photo = ex ? ex.photo : "";
+    if (p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.photo)) photo = photoProduit_(name, p.photo) || photo;
+    if (ssh.getRange(1, 7).getValue() !== "Photo") ssh.getRange(1, 7).setValue("Photo");
+    if (ex) { ssh.getRange(ex.row, 3, 1, 3).setValues([[seuil, achat || "", vente || ""]]); ssh.getRange(ex.row, 6, 1, 2).setValues([[stamp_(), photo]]); }
+    else ssh.appendRow([name, 0, seuil, achat || "", vente || "", stamp_(), photo]);
+    if (ex && achat && achat !== ex.achat) journal_(me.nom, "Prix d'achat " + name + " : " + ex.achat + " → " + achat + " F", "", "", "");
+    return { ok: true, photo: photo };
   }
   if (action === "taskDone") {
     if (role === "driver") throw new Error("Réservé à l'équipe commerciale");
@@ -3453,6 +3556,35 @@ function api(action, cred, p) {
     } finally { lkc.releaseLock(); }
   }
 
+  // ---------- Ajout C « tout noter » (18/12) ----------
+  if (action === "depPerso" || action === "achatStock" || action === "toutNote") {
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var lkn = LockService.getScriptLock(); lkn.waitLock(10000);
+    try {
+      var nowS = stamp_(), soldes = caisSoldes_(caisMv_());
+      if (action === "depPerso") {
+        var mtp = Math.round(Number(p.montant) || 0), mop = String(p.motif || "").trim().slice(0, 120) || "Sans motif", kp = CAISSES_.indexOf(p.caisse) >= 0 ? p.caisse : "Moi";
+        if (!(mtp > 0) || mtp > 10000000) throw new Error("Montant invalide");
+        if (mtp > soldes[kp]) throw new Error("La caisse " + kp + " n'a que " + soldes[kp] + " F");
+        caisMvSheet_().appendRow([nowS, "", "", kp, "Sortie", mtp, "Perso · " + mop, me.nom]);
+        depPersoSheet_().appendRow(["'" + jourStr_(new Date()), "'" + Utilities.formatDate(new Date(), "GMT", "HH:mm"), mtp, mop, kp]);
+      } else if (action === "achatStock") {
+        var ita = stockRows_().filter(function (x) { return x.produit === p.produit; })[0]; if (!ita) throw new Error("Produit introuvable");
+        var qa = Math.round(Number(p.qte) || 0), mta = Math.round(Number(p.montant) || 0);
+        if (!(qa > 0) || qa > 10000) throw new Error("Quantité invalide");
+        if (!(mta > 0)) throw new Error("Écris le montant payé");
+        if (mta > soldes.Stock) throw new Error("La caisse Stock n'a que " + soldes.Stock + " F");
+        caisMvSheet_().appendRow([nowS, "", ita.produit, "Stock", "Sortie", mta, "Achat stock · " + qa + " " + ita.produit, me.nom]);
+        moveStock_(ita, qa, "Achat", me.nom, mta + " F (caisse Stock)");
+      } else {
+        var dsh2 = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour", "Tout noté"]), td = jourStr_(new Date()), dn2 = dsh2.getLastRow(), at2 = -1;
+        if (dsh2.getRange(1, 4).getValue() !== "Tout noté") dsh2.getRange(1, 4).setValue("Tout noté");
+        if (dn2 > 1) dsh2.getRange(2, 1, dn2 - 1, 1).getDisplayValues().forEach(function (r, x) { if (String(r[0]).replace(/^'/, "") === td) at2 = x + 2; });
+        if (at2 > 0) dsh2.getRange(at2, 4).setValue("oui"); else dsh2.appendRow(["'" + td, "", "", "oui"]);
+      }
+      return caisData_();
+    } finally { lkn.releaseLock(); }
+  }
   if (action === "taskAdd") {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var texte = String(p.texte || "").trim().slice(0, 200), qui = String(p.qui || "").trim();

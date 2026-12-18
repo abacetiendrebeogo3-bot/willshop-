@@ -489,6 +489,10 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-form input{flex:1;min-width:0;font:800 19px var(--sans);padding:12px 16px;border-radius:18px;border:2px solid #d8ddd6;background:#fff;color:#111}
 .v2-form .v2-big{margin:0;width:auto;padding:0 20px;flex:none}
 /* 4 caisses (18/12) */
+.tn-fab{position:fixed;right:max(16px,calc(50% - 200px));bottom:96px;width:62px;height:62px;border-radius:50%;background:#2f7d3a;color:#fff;border:0;font:300 38px/1 var(--sans);box-shadow:0 8px 20px rgba(47,125,58,.45);z-index:40;cursor:pointer}
+.tn-ch{display:flex;flex-direction:column;gap:10px}.tn-ch button{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:0;border-radius:18px;padding:14px;font:800 17px var(--sans);color:#111;cursor:pointer}.tn-ch button span{font-size:28px}.tn-ch small{display:block;font:600 13px var(--sans);color:#6b726c}
+.tn-ok{background:#eaf3e6;color:#24572c;border-radius:14px;padding:11px;font-weight:700;margin-top:8px}.tn-ko{background:#fde8e6;color:#8a1f16;border-radius:14px;padding:11px;font-weight:700;margin-top:8px}
+.ph-img{width:56px;height:56px;flex:none;border-radius:14px;object-fit:cover;background:#dfe5dc}
 .cv-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .cv-g .v2-card{margin:0;padding:14px;border:3px solid transparent}
 .cv-g .rouge{border-color:#d63a2f;background:#fdeceb}.cv-g .orange{border-color:#e0601a;background:#fdf1e8}
@@ -586,7 +590,7 @@ const I_MAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const I_SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></svg>';
 
 /* ---------- État ---------- */
-let sample = null, cred = null, myName = "", realRole = null, drivers = [], stock = [], moves = [], stockPanel = null, remises = [], journal = [], agentInfo = null;
+let pPhoto = "", sample = null, cred = null, myName = "", realRole = null, drivers = [], stock = [], moves = [], stockPanel = null, remises = [], journal = [], agentInfo = null;
 let orders = [], visits = [], team = [], tasks = [];
 let loaded = false, visitsLoaded = false, teamLoaded = false, lastSync = null;
 let role = "ceo";
@@ -746,6 +750,8 @@ async function load(quiet) {
     pushFait();
     if ((realRole || role) === "ceo" && cedFil === null && tab !== "ced") cedLoad();
     if (new URLSearchParams(location.search).get("cedric")) { history.replaceState(null, "", location.pathname); tab = "ced"; render(); }
+    const qs = new URLSearchParams(location.search), nt = qs.get("noter"), qt = qs.get("tab");
+    if ((nt || qt) && (realRole || role) === "ceo") { history.replaceState(null, "", location.pathname); if (qt === "argent" || qt === "orders") tab = qt; else tab = "s"; render(); if (nt === "perso") tnPerso(); else if (nt === "achat") tnAchat(); else if (nt === "fin") tnMenu(); }
   } catch (e) {
     if (!e.net && /PIN|essais/i.test(e.message)) { logout("Ton code a changé. Reconnecte-toi."); }
     else { banner("Pas de connexion pour le moment. Les dernières données restent affichées."); document.getElementById("sync").textContent = "Hors ligne"; }
@@ -779,10 +785,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && cr
 async function change(o, local, patch, okText) {
   const prev = { ...o }; Object.assign(o, local); panel = null; render();
   try {
-    await api("update", { row: o.row, patch }); if (okText) toast(okText);
-    if (caisses && patch.statut && (realRole || role) === "ceo") { // 4 caisses : ranger l'argent tout de suite (ou le retirer)
-      const pd = cvPending();
-      if (pd.rep.includes(o)) cvRep(o); else if (pd.ret.includes(o)) cvRet(o);
+    const r = await api("update", { row: o.row, patch }); if (okText) toast(okText);
+    if (r && r.caisses) { // Ajout C : le serveur range l'argent tout seul dans les 4 caisses
+      caisses = r.caisses; render();
+      if (r.rang) setTimeout(() => toast("💰 Argent rangé dans les 4 caisses"), 1800);
+      else if (/^livr/i.test(patch.statut || "") && cvPending().rep.includes(o)) setTimeout(() => cvRep(o), 600);
     }
   }
   catch (e) { Object.assign(o, prev); render(); banner("Pas enregistré : " + esc(e.message)); }
@@ -1570,12 +1577,12 @@ function driverCard(o) {
       <a class="btn small" href="${esc(waLink(o.tel, "Bonjour 👋 c'est le livreur WillShop pour ton " + (o.produit || "colis") + ". Je suis en route, tu es où exactement ?"))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
       <a class="btn small" href="${esc(mapLink(o))}" target="_blank" rel="noopener">${I_MAP} Itinéraire</a>
     </div>
-    ${p === "pay" ? `<div class="panel"><span class="eyebrow">Comment le client a payé ?</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
+    ${p === "pay" ? `<div class="panel"><span class="eyebrow">Combien as-tu encaissé ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant encaissé" style="margin:6px 0 10px"><span class="eyebrow">Comment le client a payé ?</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "fail" ? `<div class="panel"><span class="eyebrow">Pourquoi ça n'a pas marché ?</span><div class="opts">${MOTIFS.map(m => `<button class="btn small" data-fail="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "later" ? `<div class="panel"><span class="eyebrow">Nouveau jour de livraison</span><div class="opts">${next.map((d, i) => `<button class="btn small" data-later="${d.getTime()}">${i === 0 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : `<div class="big-actions">
-        ${is(o, /^en livr/i) ? `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">Livré ✓</button>` : `<button class="btn pri" data-act="go">Je pars</button>`}
-        ${is(o, /^en livr/i) ? `<button class="btn" data-act="fail">Échec</button>` : `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">Livré ✓</button>`}
+        ${is(o, /^en livr/i) ? `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">${o.payeLe ? "Livré ✓" : "Livré et encaissé"}</button>` : `<button class="btn pri" data-act="go">Je pars</button>`}
+        ${is(o, /^en livr/i) ? `<button class="btn" data-act="fail">Échec</button>` : `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">${o.payeLe ? "Livré ✓" : "Livré et encaissé"}</button>`}
         <button class="btn ghost" data-act="later">Reprogrammer</button>
         ${is(o, /^en livr/i) ? "" : `<button class="btn ghost" data-act="fail">Échec</button>`}
       </div>`}
@@ -1842,22 +1849,22 @@ function renderStock() {
     const p = stockPanel && stockPanel.produit === x.produit ? stockPanel.type : null;
     const lab = { entree: ["Combien d'unités sont arrivées ?", "Ajouter au stock"], inventaire: ["Combien en as-tu compté ?", "Corriger le stock"], perte: ["Combien d'unités perdues ou cassées ?", "Retirer du stock"] };
     return `<article class="card" data-prod="${esc(x.produit)}">
-      <div class="c-top"><div><div class="who">${esc(x.produit)}</div><div class="meta">Seuil d'alerte : ${x.seuil}${x.vente ? " · vendu " + F(x.vente) + " l'unité" : ""}</div></div>
+      <div class="c-top"><div style="display:flex;gap:10px;align-items:center;min-width:0;flex:1">${x.photo ? `<img class="ph-img" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.photo)}&sz=w200" alt="" loading="lazy">` : ""}<div><div class="who">${esc(x.produit)}</div><div class="meta">Seuil d'alerte : ${x.seuil || 3}${x.achat ? " · acheté " + F(x.achat) : ""}${x.vente ? " · vendu " + F(x.vente) : ""}</div></div></div>
         <div style="text-align:right"><div class="amt" style="font-size:26px">${x.stock}</div><span class="pill ${lvl[0]}">${lvl[1]}</span></div></div>
       <div class="stats"><span>Réservé <b>${x.reserve}</b></span><span>Disponible <b>${x.dispo}</b></span><span>Vendu 7 j <b>${x.sold7}</b></span><span>${x.days === null ? "Pas encore de ventes" : "Tient encore <b>" + x.days + " j</b>"}</span></div>
       ${p ? `<form class="panel" data-stockform="${p}"><span class="eyebrow">${lab[p][0]}</span>
           <input class="field" name="q" type="number" inputmode="numeric" min="0" required placeholder="Quantité" aria-label="Quantité">
           <input class="field" name="n" placeholder="Note (fournisseur, raison…)" aria-label="Note">
           <div class="actions"><button class="btn pri" type="submit">${lab[p][1]}</button><button class="btn ghost" type="button" data-stockclose="1">Annuler</button></div></form>`
-        : `<div class="actions"><button class="btn small pri" data-stock="entree">+ Entrée</button><button class="btn small" data-stock="inventaire">Inventaire</button><button class="btn small ghost" data-stock="perte">Perte</button></div>`}
+        : `<div class="actions"><button class="btn small" data-pedit="${esc(x.produit)}">✏️ Modifier</button><button class="btn small pri" data-stock="entree">+ Entrée</button><button class="btn small" data-stock="inventaire">Inventaire</button><button class="btn small ghost" data-stock="perte">Perte</button></div>`}
     </article>`;
   };
   return `<h1>Stock</h1><p class="sub">Le stock baisse tout seul quand une commande passe en « Livrée ». « Réservé » = commandes confirmées pas encore livrées.</p>
     ${value ? `<section class="hero"><span class="eyebrow">Valeur du stock (prix d'achat)</span><div class="big">${F(value)}</div></section>` : ""}
     <h2>Produits <span class="count">${st.length}</span></h2>
     <div class="list">${st.length ? st.map(card).join("") : empty("Ajoute ton premier produit ci-dessous.")}</div>
-    <h2>Ajouter ou modifier un produit</h2>
-    <form class="form" id="prodForm"><input class="field" id="pNom" placeholder="Nom exact (ex : Kit Minceur)" aria-label="Nom du produit" required>
+    <h2 id="prodTitre">Ajouter ou modifier un produit</h2>
+    <form class="form" id="prodForm"><label style="display:flex;gap:10px;align-items:center;cursor:pointer"><img class="ph-img" id="pPhImg" alt="" hidden><span class="btn small" style="pointer-events:none">📷 Photo du produit</span><input type="file" id="pPhoto" accept="image/*" hidden></label><input class="field" id="pNom" placeholder="Nom exact (ex : Kit Minceur)" aria-label="Nom du produit" required>
       <input class="field" id="pSeuil" type="number" inputmode="numeric" min="0" placeholder="Seuil d'alerte" aria-label="Seuil d'alerte">
       <input class="field" id="pAchat" type="number" inputmode="numeric" min="0" placeholder="Prix d'achat (F)" aria-label="Prix d'achat">
       <input class="field" id="pVente" type="number" inputmode="numeric" min="0" placeholder="Prix de vente (F)" aria-label="Prix de vente">
@@ -3014,7 +3021,7 @@ function bind() {
   view.querySelectorAll('[data-act="go"]').forEach(b => b.onclick = () => { const o = findO(b); if (o) startRun(o); });
   ["pay", "fail", "later"].forEach(k => view.querySelectorAll(`[data-act="${k}"]`).forEach(b => b.onclick = () => { panel = { row: +b.closest("[data-row]").dataset.row, kind: k }; render(); }));
   view.querySelectorAll('[data-act="close"]').forEach(b => b.onclick = () => { panel = null; render(); });
-  view.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const o = findO(b); if (o) delivered(o, b.dataset.pay); });
+  view.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const o = findO(b); if (!o) return; const i = document.getElementById("drvAmt" + o.row), n = i ? Math.round(+i.value || 0) : 0; if (i && !(n > 0)) { toast("Écris combien tu as encaissé"); i.focus(); return; } delivered(o, b.dataset.pay, n && n !== o.prix ? { prix: n } : {}); });
   view.querySelectorAll("[data-fail]").forEach(b => b.onclick = () => { const o = findO(b); if (o) failed(o, b.dataset.fail); });
   view.querySelectorAll("[data-later]").forEach(b => b.onclick = () => { const o = findO(b); if (o) reschedule(o, new Date(+b.dataset.later)); });
   view.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
@@ -3076,8 +3083,15 @@ function bind() {
   view.querySelectorAll("[data-stockform]").forEach(f => f.onsubmit = e => { e.preventDefault(); const q = Math.round(+f.q.value); if (!(q >= 0)) return; stockMove(f.closest("[data-prod]").dataset.prod, f.dataset.stockform, q, f.n.value.trim()); });
   const pf = document.getElementById("prodForm");
   if (pf) pf.onsubmit = async e => { e.preventDefault(); const nom = document.getElementById("pNom").value.trim(); if (!nom) return;
-    try { await api("stockProduct", { produit: nom, seuil: +document.getElementById("pSeuil").value || 0, achat: +document.getElementById("pAchat").value || 0, vente: +document.getElementById("pVente").value || 0 }); toast(nom + " enregistré"); pf.reset(); load(true); }
-    catch (err) { banner("Pas enregistré : " + esc(err.message)); } };
+    const bt = pf.querySelector('[type="submit"]'); bt.disabled = true; bt.textContent = "…";
+    try { await api("stockProduct", { produit: nom, seuil: +document.getElementById("pSeuil").value || 0, achat: +document.getElementById("pAchat").value || 0, vente: +document.getElementById("pVente").value || 0, photo: pPhoto || "" }); toast(nom + " enregistré"); pPhoto = ""; pf.reset(); load(true); }
+    catch (err) { banner("Pas enregistré : " + esc(err.message)); }
+    bt.disabled = false; bt.textContent = "Enregistrer"; };
+  const pph = document.getElementById("pPhoto");
+  if (pph) pph.onchange = () => { const f = pph.files[0]; if (!f) return; const img = new Image(), u = URL.createObjectURL(f); // photo réduite (≈ 500 px) avant l'envoi
+    img.onload = () => { const k = Math.min(1, 500 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); pPhoto = c.toDataURL("image/jpeg", .75); URL.revokeObjectURL(u); const pi = document.getElementById("pPhImg"); pi.src = pPhoto; pi.hidden = false; };
+    img.src = u; };
+  view.querySelectorAll("[data-pedit]").forEach(b => b.onclick = () => { const x = stock.find(y => y.produit === b.dataset.pedit); if (!x) return; document.getElementById("pNom").value = x.produit; document.getElementById("pSeuil").value = x.seuil || ""; document.getElementById("pAchat").value = x.achat || ""; document.getElementById("pVente").value = x.vente || ""; pPhoto = ""; const pi = document.getElementById("pPhImg"); if (x.photo) { pi.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(x.photo) + "&sz=w200"; pi.hidden = false; } else pi.hidden = true; document.getElementById("prodForm").scrollIntoView({ behavior: "smooth", block: "center" }); document.getElementById("pAchat").focus(); });
   view.querySelectorAll("[data-member]").forEach(b => b.onclick = () => { const m = team.find(x => x.nom === b.dataset.member); if (m) { m.actif = b.dataset.actif === "1"; render(); setMember(m, { actif: m.actif }, m.nom + (m.actif ? " réactivé" : " désactivé")); } });
   const lo = document.getElementById("out"); if (lo) lo.onclick = () => logout("");
   const ms = document.getElementById("meSel"); if (ms) ms.onchange = () => { me = ms.value; store("ws_me", me); render(); };
@@ -3236,19 +3250,20 @@ function todayTasks() {
 function renderToday() {
   const T = todayTasks(), x = T[0], m = dayMoney(), d = new Date();
   const liv = m.livrees.length, chez = orders.filter(o => is(o, /^(en livr|reprog)/i)).length;
-  return `<p class="v2-hi">${hello()} ${firstName()} 👋</p><p class="v2-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))} · ${T.length ? nb(T.length, "tâche") + " restante" + (T.length > 1 ? "s" : "") : "rien en attente"}</p>
+  return `${tnFab()}<p class="v2-hi">${hello()} ${firstName()} 👋</p><p class="v2-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))} · ${T.length ? nb(T.length, "tâche") + " restante" + (T.length > 1 ? "s" : "") : "rien en attente"}</p>
   ${pushBanner()}
   ${x ? `<section class="v2-card v2-task" aria-live="polite"><span class="v2-pill">À faire maintenant</span><p>${x.t}</p>${x.i ? `<div class="i">${x.i}</div>` : ""}${x.main}<button class="v2-fait" data-tdone="${esc(x.k)}">C'est fait → tâche suivante</button></section>`
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
+  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div class="v2-lab" style="margin:14px 4px 0">💰 Tes 4 caisses</div>${cvGrid()}` : ""}
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
-  return `<p class="v2-hi">Argent</p><p class="v2-sub">Tes 4 caisses</p>${cvSection()}
+  return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 4 caisses</p>${cvSection()}
   <section class="v2-card"><div class="v2-lab">Caisse réelle (comptée avec Cédric)</div><div class="v2-num">${ok ? nN(c.now) : "?"} <small>F</small></div>
     ${ok ? `<div class="v2-mini">Compté ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}</div>` : `<div class="v2-mini">Pas encore comptée aujourd'hui</div>`}
     <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
@@ -3275,8 +3290,8 @@ function cvGuess(o) { // produit(s) de la commande d'après les noms des Réglag
 function cvPending() {
   if (!caisses || (realRole || role) !== "ceo") return { rep: [], ret: [] };
   const deb = caisses.debut ? new Date(caisses.debut + "T00:00:00Z") : null, f = caisses.faites || {};
-  const rep = orders.filter(o => { const d = o.livreeLe || o.modifLe; return o.row < 100000 && /^livr/i.test(o.statut) && !(cvId(o) in f) && d && (!deb || d >= deb); });
-  const ret = orders.filter(o => o.row < 100000 && !/^livr/i.test(o.statut) && (f[cvId(o)] || 0) > 0);
+  const rep = orders.filter(o => { const d = o.livreeLe || o.modifLe; return o.row < 100000 && /^livr/i.test(o.statut) && !(cvId(o) in f) && d && (!deb || d >= deb) && !cvGuess(o).length; }); // le reste est rangé tout seul par le serveur
+  const ret = [];
   return { rep, ret };
 }
 function cvAlert(k) {
@@ -3288,9 +3303,13 @@ function cvAlert(k) {
 function cvSection() {
   if (!caisses) return `<section class="v2-card"><div class="v2-lab">Les 4 caisses</div><div class="v2-mini">Pas encore disponibles : il faut recoller le nouveau Code.gs dans Apps Script (Déployer → Nouvelle version).</div></section>`;
   const pd = cvPending(), n = pd.rep.length + pd.ret.length;
-  return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Argent à ranger dans les caisses</div><div class="v2-mid">${n} commande${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Ranger l'argent</button></section>` : ""}
-  <div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}<button class="cv-sort" data-cvs="${k}">Sortie</button></div>`; }).join("")}</div>
+  return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Produit pas reconnu : dis ce qui a été vendu</div><div class="v2-mid">${n} vente${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Choisir le produit</button></section>` : ""}
+  ${cvGrid()}
   <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-cv="entree">＋ Entrée d'argent</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>${cvDefi()}`;
+}
+function cvGrid() {
+  if (!caisses) return "";
+  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}<button class="cv-sort" data-cvs="${k}">Sortir</button></div>`; }).join("")}</div>`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -3306,7 +3325,7 @@ function cvOpen(h) {
 }
 function cvClose() { const d = document.getElementById("cvVoile"); if (d) d.remove(); }
 function cvRanger() { const pd = cvPending(); if (pd.ret.length) return cvRet(pd.ret[0]); if (pd.rep.length) return cvRep(pd.rep[0]); cvClose(); toast("Tout est rangé ✓"); }
-function cvAuto() { if (cvShown || !caisses || document.getElementById("cvVoile")) return; const pd = cvPending(); if (pd.rep.length + pd.ret.length) { cvShown = true; cvRanger(); } }
+function cvAuto() { return; if (cvShown || !caisses || document.getElementById("cvVoile")) return; const pd = cvPending(); if (pd.rep.length + pd.ret.length) { cvShown = true; cvRanger(); } }
 function cvRep(o, items) {
   items = items || cvGuess(o); cvCtx = { o, items };
   const reg = caisses.reg, tot = { Stock: 0, Pub: 0, Moi: 0, Dettes: 0 };
@@ -3363,6 +3382,11 @@ async function cvClick(e) {
   if (b.dataset.cvq) { const it = cvCtx.items.map(x => ({ ...x })); it[0].q = Math.max(1, Math.min(50, it[0].q + +b.dataset.cvq)); return cvRep(cvCtx.o, it); }
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
+  if (b.dataset.tn) return tnClick(b);
+  if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
+  if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
+  if (b.dataset.tnp) return tnAchat(b.dataset.tnp);
+  if (b.dataset.tnl) { const o = orders.find(x => x.row === +b.dataset.tnl); cvClose(); if (!o) return; if (o.payeLe) deliverPaid(o); else { tab = "orders"; sh = { row: o.row, v: "pay", deliver: true }; render(); } return; }
   if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 4 caisses")) { render(); cvRanger(); } return; }
   if (a === "okret") { if (await cvSave("caisseRetour", { id: cvId(cvCtx.o) }, "↩ Parts retirées des caisses")) { render(); cvRanger(); } return; }
   if (a === "okmove") {
@@ -3383,7 +3407,9 @@ function cvDefi() {
   return `<section class="v2-card cv-df"><div class="v2-lab">🎯 Défi 30 jours</div><div class="v2-mid">Jour ${j}<small> / 30</small></div><div class="v2-jauge"><i style="width:${j / 30 * 100}%"></i></div>
     <div style="margin-top:6px"><div class="v2-line"><span>${c1 ? "✅" : "⏳"} Pub sans coupure</span><b class="${c1 ? "v2-plus" : "v2-moins"}">${d.serie} j d'affilée</b></div>
     <div class="v2-line"><span>${c2 ? "✅" : "⏳"} Fonds (stock + pub)</span><b class="${c2 ? "v2-plus" : "v2-moins"}">${nN(d.fonds)} / 50 000</b></div>
-    <div class="v2-line"><span>${c3 ? "✅" : "⏳"} Ventes / jour (7 j)</span><b class="${c3 ? "v2-plus" : "v2-moins"}">${String(d.moy).replace(".", ",")} / 5 kits</b></div></div>
+    <div class="v2-line"><span>${c3 ? "✅" : "⏳"} Ventes / jour (7 j)</span><b class="${c3 ? "v2-plus" : "v2-moins"}">${String(d.moy).replace(".", ",")} / 5 kits</b></div>
+    <div class="v2-line"><span>${d.noteAuj ? "✅" : "📝"} Jours où tout a été noté</span><b class="${(d.note || 0) >= 30 ? "v2-plus" : "v2-moins"}">${d.note || 0} / 30</b></div></div>
+    ${d.noteAuj ? "" : `<button class="cv-sort" style="background:#111;color:#fff" data-tn="fin">✅ Tout est noté aujourd'hui</button>`}
     ${d.vert ? `<div class="v2-pill" style="display:block;text-align:center;padding:10px;margin-top:10px">🔓 Étape suivante débloquée : tu peux ajouter UN nouveau produit</div>` : ""}
     <div class="v2-lab" style="margin-top:14px">Ce soir : la pub a tourné aujourd'hui ?</div>
     <div class="cv-on"><button class="${d.pubAuj === 1 ? "on" : ""}" data-cvpub="1">✓ Oui</button><button class="${d.pubAuj === 0 ? "on" : ""}" data-cvpub="0">✕ Non</button></div></section>
@@ -3411,8 +3437,77 @@ function cvIdee() {
     <input id="cvIdt" autocomplete="off" maxlength="300" placeholder="ex : vendre des parfums"><button class="v2-big" data-cv="okidee">Ranger dans la boîte</button><button class="cv-x" data-cv="close">Annuler</button>`);
   setTimeout(() => { const i = document.getElementById("cvIdt"); if (i) i.focus(); }, 50);
 }
+/* ---------- Ajout C « tout noter » (18/12) : bouton + → dépense perso, achat stock, livraison ---------- */
+const tnFab = () => (realRole || role) === "ceo" && caisses ? `<button class="tn-fab" data-tn="menu" aria-label="Noter une dépense, un achat ou une livraison">+</button>` : "";
+function tnParse(t) {
+  const x = String(t || "").replace(/(\d)[\s.\u202f\u00a0](?=\d{3}(?!\d))/g, "$1"), m = x.match(/\d{2,8}/);
+  const motif = x.replace(/\d{2,8}\s*(f\b|fcfa\b|francs?\b|frs?\b)?/i, "").replace(/\s+/g, " ").trim();
+  return { m: m ? +m[0] : 0, motif: motif ? motif.charAt(0).toUpperCase() + motif.slice(1) : "" };
+}
+function tnMenu() {
+  cvCtx = {};
+  cvOpen(`<h2>Noter quoi ?</h2><div class="tn-ch">
+    <button data-tn="perso"><span>🧾</span><div>Dépense perso<small>Repas, essence, crédit… sort de la caisse Moi</small></div></button>
+    <button data-tn="achat"><span>📦</span><div>Achat stock<small>Sort de la caisse Stock, le stock monte</small></div></button>
+    <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button></div>
+    <button class="cv-x" data-cv="close">Fermer</button>`);
+}
+function tnPerso() {
+  cvCtx = {};
+  cvOpen(`<h2>🧾 Dépense perso</h2><input id="tnT" class="cv-mt" autocomplete="off" placeholder="ex : 1 500 F repas midi">
+    <p class="v2-mini" style="font-size:13px">🎤 Pour parler : touche le micro du clavier et dis « 1 500 F repas midi ».</p>
+    <div class="cv-ch" style="margin-top:8px">${["Repas", "Essence", "Crédit", "Sortie", "Famille", "Transport"].map(m => `<button data-tnm="${m}">${m}</button>`).join("")}</div>
+    <div id="tnA"></div><button class="v2-big" data-tn="okperso">Noter</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  const i = document.getElementById("tnT"), a = document.getElementById("tnA");
+  i.oninput = () => { const p = tnParse(i.value), moi = caisses.soldes.Moi || 0; a.innerHTML = p.m ? `<div class="${p.m > moi ? "tn-ko" : "tn-ok"}">${F(p.m)}${p.motif ? " · " + esc(p.motif) : ""} → caisse Moi (${F(moi)})</div>` : ""; };
+  setTimeout(() => i.focus(), 50);
+}
+function tnPersoCaisse(p) {
+  cvCtx = { perso: p };
+  cvOpen(`<h2>Caisse Moi vide</h2><div class="tn-ko">Il reste ${F(caisses.soldes.Moi || 0)} dans Moi. Cette dépense de ${F(p.m)} sort de quelle caisse ?</div>
+    <div class="tn-ch" style="margin-top:12px">${["Dettes", "Pub", "Stock"].map(k => `<button data-tnk="${k}" ${(caisses.soldes[k] || 0) < p.m ? "disabled style=\"opacity:.45\"" : ""}><span>💰</span><div>${k}<small>Solde ${F(caisses.soldes[k] || 0)} · noté en rouge dans le bilan</small></div></button>`).join("")}</div>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
+}
+async function tnPersoSave(p, k) {
+  if (await cvSave("depPerso", { montant: p.m, motif: p.motif || "Sans motif", caisse: k }, "✅ " + F(p.m) + " notés (caisse " + k + ")")) { cvClose(); render(); }
+}
+function tnAchat(prod) {
+  const L = stock.filter(x => x.produit); if (!L.length) { toast("Ajoute d'abord un produit dans Stock"); return; }
+  const x = L.find(y => y.produit === prod) || L[0]; cvCtx = { achat: x.produit };
+  cvOpen(`<h2>📦 Achat stock</h2><div class="cv-ch">${L.map(y => `<button class="${y.produit === x.produit ? "on" : ""}" data-tnp="${esc(y.produit)}">${esc(y.produit)}</button>`).join("")}</div>
+    <div class="cv-g3" style="grid-template-columns:1fr 1.4fr;margin-top:10px"><div><label>Quantité</label><input id="tnQ" inputmode="numeric" value="10"></div><div><label>Montant payé</label><input id="tnM" inputmode="numeric" placeholder="${x.achat ? "≈ " + nN(10 * x.achat) : "ex : 19 000"}"></div></div>
+    <div class="tn-ok" id="tnS">Caisse Stock : ${F(caisses.soldes.Stock || 0)} · en stock : ${x.stock}</div>
+    <button class="v2-big" data-tn="okachat">Noter l'achat</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  const q = document.getElementById("tnQ"), m = document.getElementById("tnM");
+  q.oninput = () => { if (x.achat) m.placeholder = "≈ " + nN((+q.value || 0) * x.achat); };
+}
+function tnLivr() {
+  const L = orders.filter(o => o.row < 100000 && is(o, /^(confirm|en livr|reprog)/i));
+  cvCtx = {};
+  cvOpen(`<h2>🛵 Livraison</h2>${L.length ? L.slice(0, 30).map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")}<br><span class="v2-mini" style="margin:0">${esc(o.produit)} · ${F(o.prix)} · ${esc(o.statut)}</span></span><button class="cv-sort" style="width:auto;margin:0;padding:9px 14px;background:#2f7d3a;color:#fff" data-tnl="${o.row}">Livrée</button></div>`).join("") : `<p>Aucune commande confirmée ou en livraison.</p>`}
+    <button class="cv-x" data-cv="close">Fermer</button>`);
+}
+async function tnClick(b) {
+  const a = b.dataset.tn;
+  if (a === "menu") return tnMenu(); if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
+  if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté : " + ((caisses.defi && caisses.defi.note) || 0) + "/30"); } return; }
+  if (a === "okperso") {
+    const p = tnParse(document.getElementById("tnT").value); if (!p.m) return toast("Écris le montant, ex : 1 500 repas");
+    if (!p.motif) return toast("Ajoute le motif (repas, essence…)");
+    if (p.m > (caisses.soldes.Moi || 0)) return tnPersoCaisse(p);
+    return tnPersoSave(p, "Moi");
+  }
+  if (a === "okachat") {
+    const q = Math.round(+String(document.getElementById("tnQ").value).replace(/\D/g, "") || 0), x = stock.find(y => y.produit === cvCtx.achat);
+    const m = Math.round(+String(document.getElementById("tnM").value).replace(/\D/g, "") || 0) || (x && x.achat ? q * x.achat : 0);
+    if (!q) return toast("Écris la quantité"); if (!m) return toast("Écris le montant payé");
+    if (m > (caisses.soldes.Stock || 0)) return toast("❌ La caisse Stock n'a que " + F(caisses.soldes.Stock || 0));
+    if (await cvSave("achatStock", { produit: cvCtx.achat, qte: q, montant: m }, "✅ +" + q + " " + cvCtx.achat + " · −" + F(m) + " caisse Stock")) { if (x) x.stock += q; cvClose(); render(); load(true); }
+  }
+}
 function bindCv() {
   bindCvDefi();
+  view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
   view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => cvMove(b.dataset.cvs, "sortie"));
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
@@ -3499,7 +3594,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 145; // même numéro que willshop-vN dans sw.js
+const APP_V = 146; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
