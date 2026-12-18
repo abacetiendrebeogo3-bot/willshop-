@@ -2986,10 +2986,45 @@ function caisMv_() {
   });
 }
 function caisSoldes_(mv) { var s = {}; CAISSES_.forEach(function (k) { s[k] = 0; }); mv.forEach(function (x) { if (s[x.k] !== undefined) s[x.k] += x.m; }); return s; }
+// ---------- Enveloppes de la caisse Moi (18/12 soir, demande de Wilfried) ----------
+// Tout ce qui entre dans Moi est partagé : Besoins 60 % (maison, famille, nourriture, essence, mégas), Plaisir 20 %, Épargne 20 % (réglable, propriété ENV_PCT).
+// Onglet « Enveloppes » : Date | Enveloppe | Type | Montant | Motif | Par. Les dépenses passent par l'action envMove
+// (ligne « Enveloppe X · motif » dans Mouvements caisses). Tout autre mouvement de Moi (ventes, retours…) est partagé selon les %.
+var ENV_ = ["Besoins", "Plaisir", "Épargne"];
+function envPct_() {
+  var d = { "Besoins": 60, "Plaisir": 20, "Épargne": 20 };
+  try { var o = JSON.parse(PropertiesService.getScriptProperties().getProperty("ENV_PCT") || "null"); if (o && ENV_.every(function (k) { return o[k] >= 0; })) return o; } catch (e) {}
+  return d;
+}
+function envSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName("Enveloppes");
+  if (!sh) { sh = ss.insertSheet("Enveloppes"); sh.appendRow(["Date", "Enveloppe", "Type", "Montant", "Motif", "Par"]); sh.setFrozenRows(1); }
+  return sh;
+}
+function envMv_() {
+  var sh = envSheet_(), n = sh.getLastRow();
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 6).getDisplayValues().map(function (r) { var m = Number(String(r[3]).replace(/[^\d]/g, "")) || 0; return { d: r[0], e: r[1], m: /sortie/i.test(r[2]) ? -m : m, mo: r[4] }; });
+}
+function envSoldes_(mv) { var s = {}; ENV_.forEach(function (k) { s[k] = 0; }); mv.forEach(function (x) { if (s[x.e] !== undefined) s[x.e] += x.m; }); return s; }
+function envSync_(mv) { // partage dans les enveloppes ce qui a bougé dans Moi depuis la dernière fois (sous verrou)
+  var lk = LockService.getScriptLock(), held = lk.hasLock(); if (!held && !lk.tryLock(5000)) return;
+  try {
+    mv = caisMv_();
+    var tot = 0; mv.forEach(function (x) { if (x.k === "Moi" && !/^Enveloppe /.test(x.mo)) tot += x.m; });
+    var pr = PropertiesService.getScriptProperties(), base = Number(pr.getProperty("ENV_BASE") || 0), d = tot - base; if (!d) return;
+    var pc = envPct_(), now = stamp_(), rows = [], reste = Math.abs(d);
+    ENV_.forEach(function (k, i) { var v = i < ENV_.length - 1 ? Math.round(Math.abs(d) * pc[k] / 100) : reste; reste -= i < ENV_.length - 1 ? v : 0; if (v) rows.push([now, k, d > 0 ? "Entrée" : "Sortie", v, d > 0 ? "Part de Moi" : "Retiré de Moi (retour / correction)", "App"]); });
+    if (rows.length) { var sh = envSheet_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 6).setValues(rows); }
+    pr.setProperty("ENV_BASE", String(tot));
+  } finally { if (!held) lk.releaseLock(); }
+}
+function envData_() { var mv = envMv_(); return { pct: envPct_(), soldes: envSoldes_(mv), mv: mv.slice(-20) }; }
 function caisData_() {
-  var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null;
+  try { envSync_(); } catch (e) {}
+  var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null, env = null;
+  try { env = envData_(); } catch (e) {}
   try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
-  return { reg: reg, mv: mv.slice(-300), soldes: so, defi: defi, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  return { reg: reg, mv: mv.slice(-300), soldes: so, defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -3652,6 +3687,32 @@ function api(action, cred, p) {
       if (out.length) msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out);
       return caisData_();
     } finally { lkc.releaseLock(); }
+  }
+
+  if (action === "envMove" || action === "envReg") {
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var lke = LockService.getScriptLock(); lke.waitLock(10000);
+    try {
+      envSync_();
+      if (action === "envReg") {
+        var np = {}, tp = 0; ENV_.forEach(function (k) { np[k] = Math.max(0, Math.min(100, Math.round(Number((p.pct || {})[k]) || 0))); tp += np[k]; });
+        if (tp !== 100) throw new Error("Le total doit faire 100 % (là : " + tp + " %)");
+        PropertiesService.getScriptProperties().setProperty("ENV_PCT", JSON.stringify(np));
+        return caisData_();
+      }
+      var ek = ENV_.indexOf(p.env) >= 0 ? p.env : "", em = Math.round(Number(p.montant) || 0), emo = String(p.motif || "").trim().slice(0, 120) || "Sans motif";
+      if (!ek) throw new Error("Enveloppe inconnue"); if (!(em > 0) || em > 10000000) throw new Error("Montant invalide");
+      var es = envSoldes_(envMv_()), ici = Math.max(0, Math.min(em, es[ek])), rest = em - ici, fr = ENV_.indexOf(p.from) >= 0 && p.from !== ek ? p.from : "";
+      if (rest > 0 && !fr) throw new Error("Il manque " + rest + " F dans " + ek);
+      if (rest > 0 && es[fr] < rest) throw new Error(fr + " n'a que " + es[fr] + " F");
+      var moiS = caisSoldes_(caisMv_()).Moi; if (em > moiS) throw new Error("La caisse Moi n'a que " + moiS + " F");
+      var nowE = stamp_(), txt = emo + (rest > 0 ? " (dont " + rest + " F pris dans " + fr + ")" : ""), esh = envSheet_();
+      if (ici) esh.appendRow([nowE, ek, "Sortie", ici, emo, me.nom]);
+      if (rest) esh.appendRow([nowE, fr, "Sortie", rest, emo + " (pour " + ek + ")", me.nom]);
+      caisMvSheet_().appendRow([nowE, "", "", "Moi", "Sortie", em, "Enveloppe " + ek + " · " + txt, me.nom]);
+      depPersoSheet_().appendRow(["'" + jourStr_(new Date()), "'" + Utilities.formatDate(new Date(), "GMT", "HH:mm"), em, ek + " · " + emo, "Moi"]);
+      return caisData_();
+    } finally { lke.releaseLock(); }
   }
 
   // ---------- Ajout C « tout noter » (18/12) ----------

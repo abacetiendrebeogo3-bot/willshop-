@@ -3317,7 +3317,7 @@ function cvSection() {
 }
 function cvGrid() {
   if (!caisses) return "";
-  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}<button class="cv-sort" data-cvs="${k}">Sortir</button></div>`; }).join("")}</div>`;
+  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -3394,6 +3394,7 @@ async function cvClick(e) {
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
   if (b.dataset.tn) return tnClick(b);
+  if (b.dataset.ev || b.dataset.evreg || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
   if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
   if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
@@ -3477,6 +3478,67 @@ function tnPerso() {
   i.oninput = () => { const p = tnParse(i.value), moi = caisses.soldes.Moi || 0; a.innerHTML = p.m ? `<div class="${p.m > moi ? "tn-ko" : "tn-ok"}">${F(p.m)}${p.motif ? " · " + esc(p.motif) : ""} → caisse Moi (${F(moi)})</div>` : ""; };
   setTimeout(() => i.focus(), 50);
 }
+/* ---------- Enveloppes de la caisse Moi (18/12 soir) : Besoins / Plaisir / Épargne ---------- */
+const ENV = [["Besoins", "🏠", "Maison, famille, nourriture, essence, mégas", ["Nourriture", "Famille", "Essence", "Mégas"]], ["Plaisir", "🎉", "Habits, sorties, copine", ["Sortie", "Habits", "Copine"]], ["Épargne", "🎯", "Objectifs, imprévus", ["Épargne", "Projet", "Imprévu"]]];
+function envOpen() {
+  const e = caisses && caisses.env; if (!e) { toast("Recharge l'app : les enveloppes arrivent"); return; }
+  cvCtx = {};
+  cvOpen(`<h2>👛 Mes enveloppes</h2><p class="v2-mini" style="font-size:13px">Tout ce qui entre dans Moi (${F(caisses.soldes.Moi || 0)}) est partagé tout seul.</p>
+    ${ENV.map(([k, i, d]) => `<div class="cv-bx" style="padding:12px 14px"><div class="v2-line" style="border:0;padding:0"><span><b>${i} ${k}</b><br><span class="v2-mini" style="margin:0">${d}</span></span><span class="v2-mini" style="margin:0;font-weight:800;color:#2f7d3a;white-space:nowrap">${e.pct[k]} %</span></div>
+    <div class="v2-mid" style="margin-top:4px">${nN(e.soldes[k] || 0)}<small> F</small></div><button class="cv-sort" data-ev="${k}">Sortir</button></div>`).join("")}
+    <button class="cv-sort" style="background:#fff" data-evreg="1">⚙️ Changer les %</button>
+    ${e.mv.length ? `<div class="cv-bx" style="padding:4px 14px">${e.mv.slice(-6).reverse().map(x => `<div class="v2-line"><span><span class="v2-mini" style="margin:0">${esc(String(x.d).slice(0, 16))} · ${esc(x.e)}</span><br>${esc(x.mo)}</span><b class="${x.m > 0 ? "v2-plus" : "v2-moins"}">${x.m > 0 ? "+" : "−"}${nN(Math.abs(x.m))}</b></div>`).join("")}</div>` : ""}
+    <button class="cv-x" data-cv="close">Fermer</button>`);
+}
+function envSortir(k, p) {
+  const e = caisses.env, d = ENV.find(x => x[0] === k); cvCtx = { env: k };
+  cvOpen(`<h2>${d[1]} Sortir de ${k}</h2><p class="v2-mini" style="font-size:14px">Solde : ${F(e.soldes[k] || 0)}</p>
+    <label>Montant</label><input id="evM" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 2 000" value="${p ? p.m : ""}">
+    <label>Motif</label><div class="cv-ch">${d[3].map(m => `<button data-evm="${esc(m)}">${esc(m)}</button>`).join("")}</div>
+    <input id="evMo" style="margin-top:8px" autocomplete="off" placeholder="ou écris le motif" maxlength="120" value="${p ? esc(p.motif || "") : ""}"><div id="evEr"></div>
+    <button class="v2-big" data-evok="1">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  if (!p) setTimeout(() => { const i = document.getElementById("evM"); if (i) i.focus(); }, 50);
+}
+function envChoix(p) { // dépense perso du bouton + : dans quelle enveloppe ?
+  const e = caisses.env; cvCtx = { envp: p };
+  cvOpen(`<h2>🧾 ${F(p.m)} · ${esc(p.motif)}</h2><p>Ça sort de quelle enveloppe ?</p>
+    <div class="tn-ch" style="margin-top:12px">${ENV.map(([k, i, d]) => `<button data-evc="${k}"><span>${i}</span><div>${k}<small>Solde ${F(e.soldes[k] || 0)} · ${d}</small></div></button>`).join("")}</div>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
+}
+async function envSave(k, m, motif, from) {
+  const e = caisses.env, sol = e.soldes[k] || 0;
+  if (m > sol && !from) {
+    const manque = m - sol, aut = ENV.filter(([x]) => x !== k && (e.soldes[x] || 0) >= manque), er = document.getElementById("evEr");
+    const h = `<div class="tn-ko">Il manque ${F(manque)} dans ${k}.</div>${aut.length ? `<p style="margin-top:8px">Prendre le reste dans :</p><div class="cv-ch">${aut.map(([x, i]) => `<button data-evf="${x}">${i} ${x} (${F(e.soldes[x] || 0)})</button>`).join("")}</div>` : `<p style="margin-top:8px">Aucune enveloppe n'a assez. Dépense refusée.</p>`}`;
+    cvCtx = { env: k, m, motif };
+    if (er) er.innerHTML = h; else envSortir(k, { m, motif }), document.getElementById("evEr").innerHTML = h;
+    return;
+  }
+  if (await cvSave("envMove", { env: k, montant: m, motif, from: from || "" }, "✅ " + F(m) + " notés (" + k + ")")) { cvClose(); render(); }
+}
+function envReg() {
+  const e = caisses.env; cvCtx = {};
+  cvOpen(`<h2>⚙️ Les % de tes enveloppes</h2><p class="v2-mini" style="font-size:13px">Le total doit faire 100 %. Ça compte pour les prochaines entrées.</p>
+    ${ENV.map(([k, i]) => `<label>${i} ${k}</label><input data-evp="${k}" inputmode="numeric" value="${e.pct[k]}">`).join("")}
+    <button class="v2-big" data-evregok="1">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
+}
+async function envClick(b) {
+  if (b.dataset.ev) return envSortir(b.dataset.ev);
+  if (b.dataset.evreg) return envReg();
+  if (b.dataset.evm) { document.getElementById("evMo").value = b.dataset.evm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
+  if (b.dataset.evc) return envSave(b.dataset.evc, cvCtx.envp.m, cvCtx.envp.motif);
+  if (b.dataset.evf) return envSave(cvCtx.env, cvCtx.m, cvCtx.motif, b.dataset.evf);
+  if (b.dataset.evok) {
+    const m = Math.round(+String(document.getElementById("evM").value).replace(/\D/g, "") || 0), mo = document.getElementById("evMo").value.trim();
+    if (!m) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris le motif");
+    return envSave(cvCtx.env, m, mo);
+  }
+  if (b.dataset.evregok) {
+    const pct = {}; let t = 0; document.querySelectorAll("#cvVoile [data-evp]").forEach(i => { pct[i.dataset.evp] = Math.round(+String(i.value).replace(/\D/g, "") || 0); t += pct[i.dataset.evp]; });
+    if (t !== 100) return toast("Total : " + t + " %. Il faut 100 %.");
+    if (await cvSave("envReg", { pct }, "✓ Nouveaux % enregistrés")) envOpen();
+  }
+}
 function tnPersoCaisse(p) {
   cvCtx = { perso: p };
   cvOpen(`<h2>Caisse Moi vide</h2><div class="tn-ko">Il reste ${F(caisses.soldes.Moi || 0)} dans Moi. Cette dépense de ${F(p.m)} sort de quelle caisse ?</div>
@@ -3539,6 +3601,7 @@ async function tnClick(b) {
     const p = tnParse(document.getElementById("tnT").value); if (!p.m) return toast("Écris le montant, ex : 1 500 repas");
     if (!p.motif) return toast("Ajoute le motif (repas, essence…)");
     if (p.m > (caisses.soldes.Moi || 0)) return tnPersoCaisse(p);
+    if (caisses.env) return envChoix(p);
     return tnPersoSave(p, "Moi");
   }
   if (a === "okachat") {
@@ -3552,7 +3615,7 @@ async function tnClick(b) {
 function bindCv() {
   bindCvDefi();
   view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
-  view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => cvMove(b.dataset.cvs, "sortie"));
+  view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => b.dataset.cvs === "Moi" ? envOpen() : cvMove(b.dataset.cvs, "sortie"));
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
 function renderPlus() {
@@ -3639,7 +3702,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 153; // même numéro que willshop-vN dans sw.js
+const APP_V = 154; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
