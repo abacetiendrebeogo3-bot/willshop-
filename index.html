@@ -795,7 +795,13 @@ async function change(o, local, patch, okText) {
   }
   catch (e) { Object.assign(o, prev); render(); banner("Pas enregistré : " + esc(e.message)); }
 }
-const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut : " + st);
+const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut : " + st).then(() => { if (/^confirm/i.test(st) && (realRole || role) === "ceo" && o.statut === st) askWho(o); });
+function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou un livreur) ; modifiable ensuite (bouton Livreur)
+  cvCtx = { who: o.row };
+  cvOpen(`<h2>🛵 Qui livre ?</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · ${F(o.prix)}</p>
+    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Il reçoit l'alerte et garde 1 000 F"}</small></div></button>`).join("")}</div>
+    <button class="cv-x" data-cv="close">Plus tard</button>`);
+}
 const setLivreur = (o, nom) => change(o, { livreur: nom }, { livreur: nom }, nom ? "Attribuée à " + nom : "Livreur retiré");
 const startRun = o => change(o, { statut: "En livraison" }, { statut: "En livraison" }, "Bonne route 🛵");
 const markPaid = (o, mode, x = {}) => change(o, Object.assign({ paiement: mode, payeLe: new Date(), payePar: myName }, x), Object.assign({ paye: mode }, x), "Payé · " + F(x.prix || o.prix) + " en " + mode);
@@ -874,7 +880,7 @@ function start(r) {
 }
 
 /* ---------- Calculs ---------- */
-const livreurs = () => drivers.slice();
+const livreurs = () => (realRole || role) === "ceo" && myName && !drivers.includes(myName) ? [myName, ...drivers] : drivers.slice(); // 18/12 : le boss peut livrer lui-même
 let dirSourceFilter = "all";
 let tunProd = ""; // produit affiché dans « Tunnel aujourd'hui » ("" = celui qui a le plus de visites)
 
@@ -1166,7 +1172,7 @@ function sheetHtml() {
   const back = `<button class="shback" data-sv="main">‹ Retour</button>`;
   const wa = `<a class="bigb" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" ${t && t.tok ? `data-sdone="1"` : ""}>${SV(AIC.wa)} Envoyer sur WhatsApp</a>`;
   const drvChoices = () => { const names = livreurs(); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
-    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
+    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === myName ? "🙋 Moi" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
   let body = "";
   if (sh.v === "main") {
     let next = "";
@@ -3386,6 +3392,7 @@ async function cvClick(e) {
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
   if (b.dataset.tn) return tnClick(b);
+  if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
   if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
   if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
@@ -3630,7 +3637,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 149; // même numéro que willshop-vN dans sw.js
+const APP_V = 150; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

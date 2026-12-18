@@ -3014,9 +3014,9 @@ function caisLivAdj_(lignes, reg, parLivreur) {
   else if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") { var dx = Math.min(f - fm, l.Dettes); l.Dettes -= dx; l.Moi += dx; }
   return lignes;
 }
-// La commande a-t-elle été livrée (encaissée) par un livreur ? « Encaissé par », sinon la colonne Livreur.
-function caisParLivreur_(r) {
-  var qui = String(r[19] || r[14] || "").trim(); if (!qui) return false;
+// La commande a-t-elle été livrée par un livreur ?
+function caisParLivreur_(r) { // 18/12 : on suit le CHOIX « qui livre » (colonne Livreur), sinon « Encaissé par »
+  var qui = String(r[14] || r[19] || "").trim(); if (!qui) return false;
   return team_().some(function (m) { return m.nom === qui && roleOf_(m.role) === "driver"; });
 }
 // ---------- Défi 30 jours + boîte à idées (18/12, lot 2) ----------
@@ -3124,14 +3124,19 @@ function caisGuess_(reg, produit, qte) {
 // À appeler sous verrou. Renvoie les ventes rangées.
 function caisAuto_() {
   var reg = caisReg_(); if (!reg.length) return [];
-  var net = {}, netKP = {}; caisMv_().forEach(function (x) { if (!x.id) return; net[x.id] = (net[x.id] || 0) + x.m; var kk = x.id + "|" + x.k + "|" + x.p; netKP[kk] = (netKP[kk] || 0) + x.m; });
+  var net = {}, netKP = {}, kind = {}; caisMv_().forEach(function (x) { if (!x.id) return; net[x.id] = (net[x.id] || 0) + x.m; var kk = x.id + "|" + x.k + "|" + x.p; netKP[kk] = (netKP[kk] || 0) + x.m;
+    if (/· livreur$/.test(x.mo)) kind[x.id] = "L"; else if (/· livrée par toi$/.test(x.mo)) kind[x.id] = "B"; else if (/^Livrée par toi : frais/.test(x.mo)) kind[x.id] = "B"; });
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
   if (n < 2) return [];
   var now = stamp_(), out = [], faits = [];
   cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
     if (/^livr/i.test(r[8])) {
-      if (id in net) return;
+      if (id in net) {
+        var lv0 = caisParLivreur_(r) ? "L" : "B";
+        if (!kind[id] || kind[id] === lv0 || !(net[id] > 0)) return; // qui livre a changé après la répartition : on retire et on refait
+        Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Changement de livreur (auto)", "App"]); });
+      }
       var dl = stampDate_(r[16]) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
       var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
@@ -3361,6 +3366,10 @@ function api(action, cred, p) {
       if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + (patch.prix || before[3]) + " F en " + patch.paiement : ""));
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
+      if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
+        var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (patch.prix || before[3]) + " F à encaisser. Ouvre l'app.";
+        if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/")) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
+      } catch (e) {}
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
       if (patch.jour !== undefined && patch.statut === undefined) notes.push("Livraison prévue " + patch.jour);
       if (notes.length) journal_(me.nom, notes.join(" · "), row, client, before[1] + " · " + before[5]);
