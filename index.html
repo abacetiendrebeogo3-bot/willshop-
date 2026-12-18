@@ -656,6 +656,7 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .cv-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cv-ch{display:flex;gap:6px;flex-wrap:wrap}.cv-ch button{padding:9px 12px;border-radius:99px;background:#fff;border:0;font:700 14px var(--sans);color:#111;cursor:pointer}.cv-ch .on{background:#111;color:#fff}
 .cv-x{display:block;width:100%;background:none;border:0;color:var(--mut);font:700 16px var(--sans);padding:12px 0 2px;cursor:pointer}
+.cv-on{display:flex;gap:8px;margin-top:10px}.cv-on button{flex:1;padding:13px 0;border-radius:99px;border:0;font:800 15px var(--sans);background:#eef1ed;color:#111;cursor:pointer}.cv-on .on{background:#111;color:#fff}
 .cv-qt{display:flex;align-items:center;gap:10px}.cv-qt button{width:40px;height:40px;border-radius:50%;border:0;background:#fff;font:800 20px var(--sans);cursor:pointer;color:#111}
 </style>
 </head>
@@ -4046,7 +4047,7 @@ function cvSection() {
   const pd = cvPending(), n = pd.rep.length + pd.ret.length;
   return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Argent à ranger dans les caisses</div><div class="v2-mid">${n} commande${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Ranger l'argent</button></section>` : ""}
   <div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}<button class="cv-sort" data-cvs="${k}">Sortie</button></div>`; }).join("")}</div>
-  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-cv="entree">＋ Entrée d'argent</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>`;
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-cv="entree">＋ Entrée d'argent</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>${cvDefi()}`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -4128,12 +4129,49 @@ async function cvClick(e) {
     if (await cvSave("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée")) { cvClose(); render(); }
     return;
   }
+  if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); if (await cvSave("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30")) { cvClose(); render(); } return; }
   if (a === "addp") { cvRegRead(); cvCtx.reg.push({ n: "", prix: 0, st: 0, pub: 0, moi: 50, pj: 0 }); return cvRegDraw(); }
   if (a === "okreg") { cvRegRead(); if (await cvSave("caisseReg", { prod: cvCtx.reg }, "Réglages enregistrés")) { cvClose(); render(); } return; }
 }
+/* Défi 30 jours + boîte à idées (18/12, lot 2) */
+function cvDefi() {
+  const d = caisses && caisses.defi; if (!d) return "";
+  const c1 = d.serie >= 30, c2 = d.fonds >= 50000, c3 = d.moy >= 5, j = Math.min(30, d.serie), choisie = d.idees.some(x => x.s === "choisie");
+  return `<section class="v2-card cv-df"><div class="v2-lab">🎯 Défi 30 jours</div><div class="v2-mid">Jour ${j}<small> / 30</small></div><div class="v2-jauge"><i style="width:${j / 30 * 100}%"></i></div>
+    <div style="margin-top:6px"><div class="v2-line"><span>${c1 ? "✅" : "⏳"} Pub sans coupure</span><b class="${c1 ? "v2-plus" : "v2-moins"}">${d.serie} j d'affilée</b></div>
+    <div class="v2-line"><span>${c2 ? "✅" : "⏳"} Fonds (stock + pub)</span><b class="${c2 ? "v2-plus" : "v2-moins"}">${nN(d.fonds)} / 50 000</b></div>
+    <div class="v2-line"><span>${c3 ? "✅" : "⏳"} Ventes / jour (7 j)</span><b class="${c3 ? "v2-plus" : "v2-moins"}">${String(d.moy).replace(".", ",")} / 5 kits</b></div></div>
+    ${d.vert ? `<div class="v2-pill" style="display:block;text-align:center;padding:10px;margin-top:10px">🔓 Étape suivante débloquée : tu peux ajouter UN nouveau produit</div>` : ""}
+    <div class="v2-lab" style="margin-top:14px">Ce soir : la pub a tourné aujourd'hui ?</div>
+    <div class="cv-on"><button class="${d.pubAuj === 1 ? "on" : ""}" data-cvpub="1">✓ Oui</button><button class="${d.pubAuj === 0 ? "on" : ""}" data-cvpub="0">✕ Non</button></div></section>
+  <section class="v2-card"><div style="display:flex;justify-content:space-between;gap:8px"><div class="v2-lab">💡 Boîte à idées</div><span class="v2-mini" style="margin:0">${d.vert ? "🔓 ouverte" : "🔒 jusqu'au jour 30"}</span></div>
+    ${d.idees.map(x => `<div class="v2-line"><span style="flex:1">${esc(x.t)}<br><span class="v2-mini" style="margin:0">${esc(x.d)}${x.s === "choisie" ? " · ✅ choisie" : x.s === "gardée" ? " · gardée" : ""}</span></span>${d.vert && !choisie ? `<button class="cv-sort" style="width:auto;padding:8px 14px;margin:0;background:#111;color:#fff" data-cvidee="${x.i}">Choisir</button>` : x.s === "verrouillée" ? "🔒" : ""}</div>`).join("")}
+    <button class="v2-big" data-cv="idee">J'ai une idée</button></section>`;
+}
+function bindCvDefi() {
+  view.querySelectorAll("[data-cvpub]").forEach(b => b.onclick = async () => {
+    const oui = b.dataset.cvpub === "1"; b.disabled = true;
+    try { caisses = await api("defiPub", { oui }, 1); toast(oui ? "✅ Jour " + caisses.defi.serie + " validé" : "Série remise à 0. On repart demain 💪"); }
+    catch (e) { toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); }
+    render();
+  });
+  view.querySelectorAll("[data-cvidee]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { caisses = await api("ideeChoix", { i: +b.dataset.cvidee }, 1); toast("✅ Idée choisie. Les autres restent dans la boîte"); }
+    catch (e) { toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); }
+    render();
+  });
+}
+function cvIdee() {
+  cvCtx = {};
+  cvOpen(`<h2>💡 Ton idée</h2><p class="v2-mini" style="font-size:14px">Note-la ici. Elle reste verrouillée jusqu'au jour 30. Pour parler au lieu d'écrire, touche le 🎤 du clavier.</p>
+    <input id="cvIdt" autocomplete="off" maxlength="300" placeholder="ex : vendre des parfums"><button class="v2-big" data-cv="okidee">Ranger dans la boîte</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  setTimeout(() => { const i = document.getElementById("cvIdt"); if (i) i.focus(); }, 50);
+}
 function bindCv() {
+  bindCvDefi();
   view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => cvMove(b.dataset.cvs, "sortie"));
-  view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); });
+  view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
 function renderPlus() {
   const L = [["wa", "💬 WhatsApp"], ["camp", "📣 Campagne pub"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"], ["home", "📊 Tableau complet"], ["dash", "🗂 Ancien accueil"]];

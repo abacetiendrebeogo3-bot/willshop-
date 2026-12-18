@@ -2934,8 +2934,9 @@ function caisMv_() {
 }
 function caisSoldes_(mv) { var s = {}; CAISSES_.forEach(function (k) { s[k] = 0; }); mv.forEach(function (x) { if (s[x.k] !== undefined) s[x.k] += x.m; }); return s; }
 function caisData_() {
-  var reg = caisReg_(), mv = caisMv_();
-  return { reg: reg, mv: mv.slice(-300), soldes: caisSoldes_(mv), debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null;
+  try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
+  return { reg: reg, mv: mv.slice(-300), soldes: so, defi: defi, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -2950,6 +2951,43 @@ function caisParts_(reg, items) {
     lignes.push({ p: p.n, Stock: p.st * q, Pub: p.pub * q, Moi: moi * q, Dettes: (reste - moi) * q });
   });
   return lignes;
+}
+// ---------- Défi 30 jours + boîte à idées (18/12, lot 2) ----------
+// Onglet « Defi30 » : Date | Pub a tourné (oui/non) | Kits livrés du jour ; onglet « Idees » : Date | Idée | Statut
+function defiSheet_(nom, entete) {
+  var ss = ss_(), sh = ss.getSheetByName(nom);
+  if (!sh) { sh = ss.insertSheet(nom); sh.appendRow(entete); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
+  return sh;
+}
+function jourStr_(d) { return Utilities.formatDate(d, "GMT", "dd/MM/yyyy"); }
+// Kits livrés par jour = parts Stock des ventes rangées ÷ part Stock du produit (retours déduits)
+function kitsParJour_(mv, reg) {
+  var out = {};
+  mv.forEach(function (x) {
+    if (x.k !== "Stock" || !x.id) return;
+    var p = reg.filter(function (r) { return r.n === x.p; })[0]; if (!p || !p.st) return;
+    var j = String(x.d).slice(0, 10); out[j] = (out[j] || 0) + x.m / p.st;
+  });
+  return out;
+}
+function defiData_(reg, mv, soldes) {
+  var sh = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour"]), n = sh.getLastRow();
+  var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 2).getDisplayValues(), pub = {};
+  rows.forEach(function (r) { pub[String(r[0]).replace(/^'/, "")] = /^oui/i.test(r[1]) ? 1 : 0; });
+  var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", now = new Date(), today = jourStr_(now);
+  var serie = 0, d = new Date(now.getTime());
+  if (pub[today] === undefined) d.setUTCDate(d.getUTCDate() - 1); // pas encore répondu aujourd'hui : la série d'hier compte
+  for (var i = 0; i < 400; i++) {
+    var j = jourStr_(d); if (deb && Utilities.formatDate(d, "GMT", "yyyy-MM-dd") < deb) break;
+    if (pub[j] !== 1) break; serie++; d.setUTCDate(d.getUTCDate() - 1);
+  }
+  var kj = kitsParJour_(mv, reg), tot = 0, dd = new Date(now.getTime());
+  for (var k = 0; k < 7; k++) { tot += kj[jourStr_(dd)] || 0; dd.setUTCDate(dd.getUTCDate() - 1); }
+  var fonds = (soldes.Stock || 0) + (soldes.Pub || 0), moy = Math.round(tot / 7 * 10) / 10;
+  var ish = defiSheet_("Idees", ["Date", "Idée", "Statut"]), inb = ish.getLastRow();
+  var idees = inb < 2 ? [] : ish.getRange(2, 1, inb - 1, 3).getDisplayValues().map(function (r, x) { return { i: x + 2, d: String(r[0]).replace(/^'/, ""), t: r[1], s: r[2] }; });
+  return { serie: serie, pubAuj: pub[today] === undefined ? null : pub[today], fonds: fonds, moy: moy, kitsAuj: Math.round((kj[today] || 0) * 10) / 10,
+    vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees };
 }
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
@@ -3289,6 +3327,30 @@ function api(action, cred, p) {
   }
 
   if (action === "caisses") { if (role !== "ceo") throw new Error("Réservé à la direction"); return caisData_(); }
+  if (action === "defiPub" || action === "ideeAdd" || action === "ideeChoix") {
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var lkd = LockService.getScriptLock(); lkd.waitLock(10000);
+    try {
+      if (action === "defiPub") { // « la pub a tourné aujourd'hui ? » (une ligne par jour, modifiable le jour même)
+        var dsh = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour"]), today = jourStr_(new Date()), dn = dsh.getLastRow(), at = -1;
+        if (dn > 1) dsh.getRange(2, 1, dn - 1, 1).getDisplayValues().forEach(function (r, x) { if (String(r[0]).replace(/^'/, "") === today) at = x + 2; });
+        var cd0 = caisData_(), line = ["'" + today, p.oui ? "oui" : "non", cd0.defi ? cd0.defi.kitsAuj : ""];
+        if (at > 0) dsh.getRange(at, 1, 1, 3).setValues([line]); else dsh.appendRow(line);
+        journal_(me.nom, "Défi 30 jours : pub " + (p.oui ? "a tourné" : "n'a PAS tourné") + " aujourd'hui", "", "", "");
+      } else if (action === "ideeAdd") {
+        var t = String(p.t || "").trim().slice(0, 300); if (!t) throw new Error("Écris ton idée");
+        defiSheet_("Idees", ["Date", "Idée", "Statut"]).appendRow(["'" + jourStr_(new Date()), t, "verrouillée"]);
+      } else {
+        var cd1 = caisData_(); if (!cd1.defi || !cd1.defi.vert) throw new Error("Les 3 conditions ne sont pas encore vertes");
+        if (cd1.defi.idees.some(function (x) { return x.s === "choisie"; })) throw new Error("Une idée est déjà choisie");
+        var ih = defiSheet_("Idees", ["Date", "Idée", "Statut"]), ii = Math.round(Number(p.i) || 0);
+        if (!cd1.defi.idees.some(function (x) { return x.i === ii; })) throw new Error("Idée introuvable");
+        cd1.defi.idees.forEach(function (x) { ih.getRange(x.i, 3).setValue(x.i === ii ? "choisie" : "gardée"); });
+        journal_(me.nom, "Défi 30 jours réussi : idée choisie", "", "", String(cd1.defi.idees.filter(function (x) { return x.i === ii; })[0].t).slice(0, 200));
+      }
+      return caisData_();
+    } finally { lkd.releaseLock(); }
+  }
   if (action === "caisseRep" || action === "caisseRetour" || action === "caisseMove" || action === "caisseReg") {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var lkc = LockService.getScriptLock(); lkc.waitLock(10000);
