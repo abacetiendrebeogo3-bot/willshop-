@@ -2979,12 +2979,12 @@ function render() {
   if (!cred) return renderLogin("");
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
-  const PLUS = { ceo: ["wa", "camp", "stock", "clients", "team", "ai"], sales: [], driver: [] }; // écrans ouverts depuis « Plus »
+  const PLUS = { ceo: ["wa", "stock", "clients", "team", "ai"], sales: [], driver: [] }; // écrans ouverts depuis « Plus »
   if (!ROLES[role].some(t => t[0] === tab) && !PLUS[role].includes(tab)) tab = ROLES[role][0][0]; // 18/12 : les anciens écrans n'existent plus
   document.getElementById("nav").hidden = false; document.body.classList.add("v2");
   if (fab && tab !== "orders") fab.hidden = true;
   const y = window.scrollY;
-  const R = { s: renderToday, camp: renderCamp, wa: renderSv, stock: renderStock, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus };
+  const R = { s: renderToday, wa: renderSv, stock: renderStock, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus };
   view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
@@ -3242,7 +3242,7 @@ function todayTasks() {
   const rel = b.relance.length + (b.promesse || []).length;
   if (rel) T.push({ k: "rel", t: `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.`, i: "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
   const y0 = new Date(t0.getTime() - DAY);
-  if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tabgo="camp">📣 Noter la pub</button>` });
+  if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tn="pub">📣 Noter la pub</button>` });
   stockStats().filter(x => x.dispo <= 0).forEach(x => T.push({ k: "st" + x.produit, t: `Le stock de ${esc(x.produit)} est fini.`, i: "Pense à racheter avant de relancer la pub", main: `<button class="v2-big" data-tabgo="stock">📦 Voir le stock</button>` }));
   if (b.fid.length) T.push({ k: "fid", t: `${nb(b.fid.length, "ancien client")} à recontacter.`, i: "Un client content rachète plus facilement", main: `<button class="v2-big" data-todo="fid">⭐ Voir les clients</button>` });
   return T.filter(x => !tDone.has(x.k));
@@ -3383,6 +3383,7 @@ async function cvClick(e) {
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
   if (b.dataset.tn) return tnClick(b);
+  if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
   if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
   if (b.dataset.tnp) return tnAchat(b.dataset.tnp);
@@ -3450,6 +3451,7 @@ function tnMenu() {
     <button data-tn="perso"><span>🧾</span><div>Dépense perso<small>Repas, essence, crédit… sort de la caisse Moi</small></div></button>
     <button data-tn="achat"><span>📦</span><div>Achat stock<small>Sort de la caisse Stock, le stock monte</small></div></button>
     <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button>
+    <button data-tn="pub"><span>📣</span><div>Dépense pub<small>Combien la pub a coûté (hier ou aujourd'hui)</small></div></button>
     <button data-tn="split"><span>💰</span><div>Répartir de l'argent<small>Argent déjà en main, sans commande</small></div></button></div>
     <button class="cv-x" data-cv="close">Fermer</button>`);
 }
@@ -3501,9 +3503,22 @@ function tnSplit() {
   i.oninput = () => { const m = +String(i.value).replace(/\D/g, "") || 0, o = m && tnSplitParts(m); d.innerHTML = o ? `<div class="cv-bx" style="margin-top:10px">${CV.map(([k, ic]) => `<div class="v2-line"><span>${ic} ${k}</span><b>${nF(o[k])}</b></div>`).join("")}</div>` : ""; };
   setTimeout(() => i.focus(), 50);
 }
+function tnPub(j) { // 18/12 : remplace l'ancien écran Campagne (plan du 25/11, retiré)
+  j = j === undefined ? 1 : j; const d = new Date(Date.now() - j * DAY), v = pubFor(d); cvCtx = { pubJ: j };
+  cvOpen(`<h2>📣 Dépense pub</h2><div class="cv-ch">${[[1, "Hier"], [0, "Aujourd'hui"]].map(([k, l]) => `<button class="${k === j ? "on" : ""}" data-tnj="${k}">${l}</button>`).join("")}</div>
+    <label>Combien la pub a coûté ${j ? "hier" : "aujourd'hui"} (${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}) ?</label>
+    <input id="tnPb" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 3 000" value="${v === null ? "" : v}">
+    <p class="v2-mini" style="font-size:13px">Regarde le montant dépensé dans le Gestionnaire de pubs Meta.</p>
+    <button class="v2-big" data-tn="okpub">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  setTimeout(() => { const i = document.getElementById("tnPb"); if (i) i.focus(); }, 50);
+}
 async function tnClick(b) {
   const a = b.dataset.tn;
-  if (a === "split") return tnSplit();
+  if (a === "split") return tnSplit(); if (a === "pub") return tnPub();
+  if (a === "okpub") { const m = Math.round(+String(document.getElementById("tnPb").value).replace(/\D/g, "")); if (!(m >= 0) || document.getElementById("tnPb").value === "") return toast("Écris le montant");
+    const d = new Date(Date.now() - cvCtx.pubJ * DAY), key = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }), bt = b; bt.disabled = true;
+    try { await api("pubSet", { date: key, montant: m, campagne: "Pub" }); pubRows = pubRows.filter(x => !sameDay(x.date, d)).concat([{ date: d, montant: m }]); cvClose(); render(); toast("📣 Pub notée : " + F(m)); }
+    catch (e) { bt.disabled = false; toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); } return; }
   if (a === "oksplit") { const m = +String(document.getElementById("tnS").value).replace(/\D/g, "") || 0; if (!m) return toast("Écris le montant"); const o = tnSplitParts(m);
     if (await cvSave("caisseSplit", { montant: m }, "✅ " + F(m) + " répartis : à toi " + F(o.Moi))) { cvClose(); render(); } return; }
   if (a === "menu") return tnMenu(); if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
@@ -3529,7 +3544,7 @@ function bindCv() {
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
 function renderPlus() {
-  const L = [["wa", "💬 WhatsApp"], ["camp", "📣 Campagne pub"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"]];
+  const L = [["wa", "💬 WhatsApp"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"]];
   return `<p class="v2-hi">Plus</p><p class="v2-sub">Tout le reste de l'app</p><div class="v2-grid">${L.map(([k, l]) => `<button data-tabgo="${k}">${l}</button>`).join("")}</div>`;
 }
 function bindV2() {
@@ -3611,7 +3626,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 147; // même numéro que willshop-vN dans sw.js
+const APP_V = 148; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
