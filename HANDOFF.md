@@ -390,10 +390,5 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - ATTENTION pour un futur nettoyage : supprimer des lignes de Commandes décale les numéros de ligne gardés par Cédric → lancer `remiseAZero()` TOUT DE SUITE après (entre les deux, Cédric a cru voir de « nouvelles » commandes ; rien n'est parti car la puce était déconnectée).
 - 18/12 (sw v141, Apps Script v93) — **Alertes qui n'arrivaient plus** : `PUSH_SUBS` était vide (abonnement retiré car le service de Google l'a dit expiré), mais le téléphone se croyait encore inscrit (« Alertes actives »), et `bossApp_()` retombait en silence sur WhatsApp. Corrigé : 1) l'app ré-envoie son abonnement (`pushSub`) à chaque ouverture ; 2) `bossApp_()` ne dépend plus des abonnés (canal app sauf `BOSS_CANAL` = "wa") ; 3) chaque abonnement retiré est noté dans l'onglet Agent (« 🔔 Alertes »).
 
-## 18/12/2026 — Tunnel client « Duo LAKO » (prototype)
-- Page : https://willshop-app.vercel.app/duo-lako/ (`duo-lako/index.html`), fabriqué depuis `kit-barbe/index.html` (script de build hors dépôt).
-- Produit client : Poudre magique LAKO 1 kg + Lave Pavé Ultra 5 L = 13 000 F + 1 000 F livraison partout = 14 000 F. Vendeuse « Awa · LAKO Ménage ».
-- WhatsApp des commandes : 226 75 81 00 68 (numéro de l'étiquette, à confirmer). PAS de pixel (à ajouter quand le client aura le sien).
-- Client : BAKIS GROUP SARL (pas WillShop). Prototype à montrer : `ESSAI = true`, rien n'est envoyé au Sheet. Logo « BG » provisoire.
-- Bienfaits en tuiles emoji en attendant les images (tableau `RES`).
-- App prototype Bakis Group : https://willshop-app.vercel.app/bakis-app/ (`bakis-app/index.html`). Les commandes du tunnel `duo-lako` sont gardées dans le téléphone (localStorage `bakis_cmd`) et s'affichent dans l'app sur le même navigateur + 4 commandes de démo. Statuts Nouvelle → Confirmée → En livraison → Livrée / Annulée, boutons WhatsApp/Appeler, stock de départ 40. Pas de serveur : démo seulement.
+## 18/12/2026 — Client Bakis Group SARL (Duo LAKO)
+- Prototype tunnel + app livré en fichier HTML hors ligne (pas sur Vercel, à la demande de Wilfried). Rien dans ce dépôt.

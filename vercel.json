@@ -41,18 +41,5 @@
       "source": "/:id([a-z0-9]{6})",
       "destination": "/api/r?i=:id"
     }
-  ],
-  "redirects": [
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "bakis.*"
-        }
-      ],
-      "destination": "/bakis-app/",
-      "permanent": false
-    }
   ]
 }
