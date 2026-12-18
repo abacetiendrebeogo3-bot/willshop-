@@ -32,7 +32,7 @@
 - Onglets créés tout seuls : **Reglages** et **Mouvements caisses** (« Mouvements » = stock, à ne pas confondre). ID commande = `L<ligne>-<8 derniers chiffres du tél>`.
 - La caisse réelle comptée avec Cédric reste affichée en dessous (choix de Wilfried).
 - Lot 2 (18/12, sw v143) : bloc « Défi 30 jours » + « Boîte à idées » sous les caisses. Onglets **Defi30** (Date, Pub a tourné, Kits livrés du jour) et **Idees** (Date, Idée, Statut verrouillée/choisie/gardée). Calcul serveur `defiData_` dans `caisData_().defi` : série = jours « oui » d'affilée (aujourd'hui pas encore répondu = on part d'hier ; un « non » ou un jour vide casse), fonds = Stock + Pub, moyenne = kits des 7 derniers jours (parts Stock des ventes ÷ part Stock du produit). Actions `defiPub`, `ideeAdd`, `ideeChoix` (refusée tant que les 3 ne sont pas vertes).
-- À venir : lot 3 (bilan 21h en notification).
+- Lot 3 (18/12, Apps Script) : `bilan21_()` dans le déclencheur `agentTunnel` (toutes les 5 min). Une fois par jour entre 21 h et 22 h (propriété BILAN21) : message complet dans le fil Cédric de l'app + notification push courte (ouvre l'écran Cédric). Contenu : commandes reçues/livrées/annulées, pub du jour et coût par vente livrée, 4 caisses, défi, rappel des commandes pas mises à jour. Essai sans rien envoyer : lancer `testBilan21` dans l'éditeur.
 
 ## 3. Google Sheet : les onglets
 

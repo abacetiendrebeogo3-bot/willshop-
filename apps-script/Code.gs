@@ -361,7 +361,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} try { bilan21_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -2989,6 +2989,41 @@ function defiData_(reg, mv, soldes) {
   return { serie: serie, pubAuj: pub[today] === undefined ? null : pub[today], fonds: fonds, moy: moy, kitsAuj: Math.round((kj[today] || 0) * 10) / 10,
     vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees };
 }
+// ---------- Bilan automatique de 21 h (18/12, lot 3) ----------
+// Une fois par jour, entre 21 h et 22 h (déclencheur agentTunnel, toutes les 5 min) : notification + message dans le fil Cédric de l'app.
+// Rien à remplir. Pas de WhatsApp (numéros restreints depuis le 16/12).
+function bilan21Texte_() {
+  var today = jourStr_(new Date()), cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
+  var v = n < 2 ? [] : cs.getRange(2, 1, n - 1, 18).getDisplayValues();
+  var recues = 0, livrees = 0, annulees = 0, ouvertes = 0, enLiv = 0;
+  v.forEach(function (r) {
+    var st = String(r[8]), duJour = String(r[0]).slice(0, 10) === today, modifJour = String(r[17]).indexOf(today) >= 0;
+    if (duJour && !/^prospect/i.test(st)) recues++;
+    if (/^livr/i.test(st) && String(r[16]).slice(0, 10) === today) livrees++;
+    if (/^annul/i.test(st) && (duJour || modifJour)) annulees++;
+    if (/^en livraison/i.test(st)) enLiv++;
+    else if (duJour && /^(nouvelle|confirm)/i.test(st)) ouvertes++;
+  });
+  var pub = 0; try { pubRows_().forEach(function (r) { if (String(r[0]).replace(/^'/, "") === today) pub += Number(String(r[2]).replace(/\D/g, "")) || 0; }); } catch (e) {}
+  var cd = caisData_(), s = cd.soldes, d = cd.defi, f = function (x) { return fmtF_(x || 0); };
+  var t = "📊 *Bilan du " + today + "*\n\n🛒 Commandes reçues : " + recues + " · livrées : " + livrees + " · annulées : " + annulees +
+    "\n📣 Pub dépensée : " + (pub ? f(pub) : "pas notée") + (pub && livrees ? " · " + f(Math.round(pub / livrees)) + " par vente livrée" : pub ? " · aucune vente livrée" : "") +
+    "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
+  if (d) t += "\n\n🎯 Défi : jour " + Math.min(30, d.serie) + "/30 · fonds " + f(d.fonds) + " / 50 000 F · " + String(d.moy).replace(".", ",") + " kits/jour" +
+    (d.pubAuj === null ? "\n👉 Dis dans l'app si la pub a tourné aujourd'hui (écran Argent), sinon la série repart à 0." : "");
+  if (enLiv + ouvertes) t += "\n\n⚠️ Pas encore marquées « livrée » ou « annulée » : " + (enLiv ? enLiv + " en livraison" : "") + (enLiv && ouvertes ? " · " : "") + (ouvertes ? ouvertes + " reçue" + (ouvertes > 1 ? "s" : "") + " aujourd'hui pas traitée" + (ouvertes > 1 ? "s" : "") : "") + ".";
+  return { t: t, court: recues + " reçues · " + livrees + " livrées · Pub " + (pub ? f(pub) : "pas notée") + " · Fonds " + f(d ? d.fonds : s.Stock + s.Pub) + (enLiv + ouvertes ? " · ⚠️ " + (enLiv + ouvertes) + " à mettre à jour" : "") };
+}
+function bilan21_() {
+  if (AGENT_DRY_) return;
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")); if (h !== 21) return;
+  var pr = PropertiesService.getScriptProperties(), today = jourStr_(new Date()); if (pr.getProperty("BILAN21") === today) return;
+  pr.setProperty("BILAN21", today);
+  var b = bilan21Texte_();
+  filCedric_("Cédric", b.t);
+  pushBoss_("📊 Bilan du jour", b.court, "bilan21", "/?cedric=1");
+}
+function testBilan21() { return bilan21Texte_().t; } // essai depuis l'éditeur : n'envoie rien
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
   if (!sh) { sh = ss.insertSheet("Pub"); sh.appendRow(["Date", "Campagne", "Dépense (F)", "Saisi par", "Le", "Note"]); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
