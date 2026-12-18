@@ -3125,23 +3125,24 @@ function caisGuess_(reg, produit, qte) {
 function caisAuto_() {
   var reg = caisReg_(); if (!reg.length) return [];
   var net = {}, netKP = {}, kind = {}; caisMv_().forEach(function (x) { if (!x.id) return; net[x.id] = (net[x.id] || 0) + x.m; var kk = x.id + "|" + x.k + "|" + x.p; netKP[kk] = (netKP[kk] || 0) + x.m;
-    if (/· livreur$/.test(x.mo)) kind[x.id] = "L"; else if (/· livrée par toi$/.test(x.mo)) kind[x.id] = "B"; else if (/^Livrée par toi : frais/.test(x.mo)) kind[x.id] = "B"; });
+    if (/· livreur$/.test(x.mo)) kind[x.id] = "L"; else if (/· (livrée par toi|expédition payée)$/.test(x.mo)) kind[x.id] = "B"; else if (/^Livrée par toi : frais/.test(x.mo)) kind[x.id] = "B"; });
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
   if (n < 2) return [];
   var now = stamp_(), out = [], faits = [];
   cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
-    if (/^livr/i.test(r[8])) {
+    var expe = /^exp/i.test(String(r[14]).trim()) && String(r[18]).trim() && !/^annul/i.test(r[8]); // 18/12 : expédition payée d'avance → répartie dès le paiement
+    if (/^livr/i.test(r[8]) || expe) {
       if (id in net) {
         var lv0 = caisParLivreur_(r) ? "L" : "B";
         if (!kind[id] || kind[id] === lv0 || !(net[id] > 0)) return; // qui livre a changé après la répartition : on retire et on refait
         Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Changement de livreur (auto)", "App"]); });
       }
-      var dl = stampDate_(r[16]) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
+      var dl = stampDate_(r[16]) || (expe ? stampDate_(r[18]) : null) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
       var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
       var lv = caisParLivreur_(r);
-      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], "Vente livrée (auto)" + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
+      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (expe && !/^livr/i.test(r[8]) ? "Vente payée (auto) · expédition payée" : "Vente livrée (auto)" + (lv ? " · livreur" : expe ? " · expédition payée" : " · livrée par toi")), "App"]); }); });
       faits.push({ row: row, produit: r[1] });
     } else if ((net[id] || 0) > 0) {
       Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] + "|" + a[1] === id + "|" + a[1] && a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Retour / annulée (auto)", "App"]); });

@@ -799,7 +799,8 @@ const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut :
 function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou un livreur) ; modifiable ensuite (bouton Livreur)
   cvCtx = { who: o.row };
   cvOpen(`<h2>🛵 Qui livre ?</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · ${F(o.prix)}</p>
-    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Il reçoit l'alerte et garde 1 000 F"}</small></div></button>`).join("")}</div>
+    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Il reçoit l'alerte et garde 1 000 F"}</small></div></button>`).join("")}
+    <button data-who="Expédition"><span>📦</span><div>Expédition<small>Hors Ouaga, payé d'avance : réparti dès le paiement, frais d'envoi à part</small></div></button></div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
 const setLivreur = (o, nom) => change(o, { livreur: nom }, { livreur: nom }, nom ? "Attribuée à " + nom : "Livreur retiré");
@@ -1171,8 +1172,8 @@ function sheetHtml() {
     <button class="shx" data-sclose aria-label="Fermer">${SV(AIC.x)}</button></div>`;
   const back = `<button class="shback" data-sv="main">‹ Retour</button>`;
   const wa = `<a class="bigb" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" ${t && t.tok ? `data-sdone="1"` : ""}>${SV(AIC.wa)} Envoyer sur WhatsApp</a>`;
-  const drvChoices = () => { const names = livreurs(); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
-    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === myName ? "🙋 Moi" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
+  const drvChoices = () => { const names = livreurs(); if ((realRole || role) === "ceo") names.push("Expédition"); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
+    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === myName ? "🙋 Moi" : n === "Expédition" ? "📦 Expédition" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
   let body = "";
   if (sh.v === "main") {
     let next = "";
@@ -3637,7 +3638,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 150; // même numéro que willshop-vN dans sw.js
+const APP_V = 151; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
