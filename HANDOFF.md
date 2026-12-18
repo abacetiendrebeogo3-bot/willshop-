@@ -383,3 +383,10 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - État de Cédric : fonction `remiseAZero()` (Code.gs, lancée une fois depuis l'éditeur) : efface la mémoire qui pointait vers des numéros de ligne (AGENT_Q/WAIT/LAST/FOCUS/SKIP/VEILLE/CARTES/TUN/VER…, LIV, TUN_CLI), caisse = 28 000 F, AGENT_DEPART = maintenant. Réglages gardés (clés, puce, cerveau, règles, profil, rappels, frais, notifications).
 - ATTENTION pour un futur nettoyage : supprimer des lignes de Commandes décale les numéros de ligne gardés par Cédric → lancer `remiseAZero()` TOUT DE SUITE après (entre les deux, Cédric a cru voir de « nouvelles » commandes ; rien n'est parti car la puce était déconnectée).
 - 18/12 (sw v141, Apps Script v93) — **Alertes qui n'arrivaient plus** : `PUSH_SUBS` était vide (abonnement retiré car le service de Google l'a dit expiré), mais le téléphone se croyait encore inscrit (« Alertes actives »), et `bossApp_()` retombait en silence sur WhatsApp. Corrigé : 1) l'app ré-envoie son abonnement (`pushSub`) à chaque ouverture ; 2) `bossApp_()` ne dépend plus des abonnés (canal app sauf `BOSS_CANAL` = "wa") ; 3) chaque abonnement retiré est noté dans l'onglet Agent (« 🔔 Alertes »).
+
+## 18/12/2026 — Tunnel client « Duo LAKO » (prototype)
+- Page : https://willshop-app.vercel.app/duo-lako/ (`duo-lako/index.html`), fabriqué depuis `kit-barbe/index.html` (script de build hors dépôt).
+- Produit client : Poudre magique LAKO 1 kg + Lave Pavé Ultra 5 L = 13 000 F + 1 000 F livraison partout = 14 000 F. Vendeuse « Awa · LAKO Ménage ».
+- WhatsApp des commandes : 226 75 81 00 68 (numéro de l'étiquette, à confirmer). PAS de pixel (à ajouter quand le client aura le sien).
+- Envoi au Sheet WillShop avec le produit « Duo LAKO (client) » — ce ne sont PAS des commandes WillShop à livrer.
+- Bienfaits en tuiles emoji en attendant les images (tableau `RES`).
