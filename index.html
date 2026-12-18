@@ -1037,7 +1037,7 @@ function startTab(r) {
 function start(r) {
   realRole = r.role; myName = r.nom; role = r.role; tab = startTab(role);
   if (realRole === "driver") me = myName;
-  document.getElementById("seg").hidden = realRole !== "ceo";
+  document.getElementById("seg").hidden = true; // 18/12 : Direction reste toujours dans le design 4 écrans (plus de bascule vers les anciens écrans)
   document.getElementById("hdr").hidden = false; document.getElementById("nav").hidden = false;
   render(); load();
 }
@@ -3726,6 +3726,7 @@ function render() {
   if (!cred) return renderLogin("");
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
+  if (role === "ceo" && ["home", "dash", "day", "ov"].includes(tab)) tab = "s"; // 18/12 : les anciens accueils ne s'ouvrent plus pour la Direction
   const simple = tab === "s";
   const v2 = role === "ceo"; document.getElementById("nav").hidden = !v2; document.body.classList.toggle("v2", v2); document.body.classList.toggle("is-simple", simple);
   if (fab && (simple || tab === "ov" || (role === "ceo" && tab !== "orders"))) fab.hidden = true;
@@ -4013,7 +4014,7 @@ function renderArgent() {
   <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées − pub${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
   ${m.payees.length || m.pubT ? `<section class="v2-card" style="padding:4px 18px">${m.payees.map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)}</span><b class="v2-plus">+${nF(o.prix)}</b></div>`).join("")}${m.pubT ? `<div class="v2-line"><span>Pub</span><b class="v2-moins">−${nF(m.pub)}</b></div>` : ""}</section>` : ""}
   ${cvHist()}
-  <div class="v2-grid"><button data-tabgo="stock">📦 Stock</button><button data-tabgo="home">📊 Tableau complet</button></div>`;
+  <div class="v2-grid"><button data-tabgo="stock">📦 Stock</button><button data-tabgo="plus">••• Plus</button></div>`;
 }
 /* ---------- 4 caisses (18/12) : chaque vente livrée est rangée dans Stock, Pub, Moi, Dettes ---------- */
 let caisses = null, cvShown = false, cvCtx = null;
@@ -4174,7 +4175,7 @@ function bindCv() {
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
 function renderPlus() {
-  const L = [["wa", "💬 WhatsApp"], ["camp", "📣 Campagne pub"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"], ["home", "📊 Tableau complet"], ["dash", "🗂 Ancien accueil"]];
+  const L = [["wa", "💬 WhatsApp"], ["camp", "📣 Campagne pub"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"]];
   return `<p class="v2-hi">Plus</p><p class="v2-sub">Tout le reste de l'app</p><div class="v2-grid">${L.map(([k, l]) => `<button data-tabgo="${k}">${l}</button>`).join("")}</div>`;
 }
 function bindV2() {
@@ -4257,7 +4258,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 77; // même numéro que willshop-vN dans sw.js
+const APP_V = 144; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -4518,7 +4519,13 @@ document.getElementById("themeBtn").onclick = () => { applyTheme(document.docume
       .catch(e => { if (!e.net && /PIN|essais/i.test(e.message)) logout("Ton code a changé. Reconnecte-toi."); else { cred = null; renderLogin("Pas de connexion internet. Réessaie dans un instant."); } });
   } else renderLogin("");
 })();
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {}));
+// 18/12 : le téléphone gardait parfois une vieille page en mémoire (ancien design). Après 20 min en arrière-plan, on recharge la page : toujours la dernière version.
+let wsHiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { wsHiddenAt = Date.now(); return; }
+  if (wsHiddenAt && Date.now() - wsHiddenAt > 20 * 60000 && !document.getElementById("cvVoile")) location.reload();
+});
 </script>
 </body>
 </html>
