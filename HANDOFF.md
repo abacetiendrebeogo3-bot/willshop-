@@ -24,6 +24,15 @@
 - Ne jamais afficher publiquement le numéro de téléphone d'un client (avis, captures).
 - Toujours prévenir Wilfried avant un gros chantier, et lui montrer un prototype quand c'est visuel.
 
+## 2 bis. Les 4 caisses (18/12, sw v142)
+- Écran **Argent** (nouveau design 4 écrans) : 4 caisses **Stock, Pub, Moi, Dettes**. Chaque commande « Livrée » (après la date de départ `CAIS_DEBUT`, propriété du script) ouvre une fenêtre « Range l'argent comme ça » → « C'est fait » = action `caisseRep` (le serveur recalcule les parts depuis Réglages et refuse un 2e rangement).
+- Annulée/retournée après rangement → fenêtre « On retire ses parts » → `caisseRetour` (mouvements inverses, rien n'est supprimé).
+- Sorties avec motif (`caisseMove`), refusées au-delà du solde (app + serveur). « Entrée d'argent » pour mettre les soldes de départ.
+- Réglages (`caisseReg`) : par produit prix, part stock, part pub, % Moi (Dettes = reste), budget pub/jour. Alerte rouge Pub si < 3 jours de budget (somme des budgets), orange Stock si < 5 × part stock du 1er produit.
+- Onglets créés tout seuls : **Reglages** et **Mouvements caisses** (« Mouvements » = stock, à ne pas confondre). ID commande = `L<ligne>-<8 derniers chiffres du tél>`.
+- La caisse réelle comptée avec Cédric reste affichée en dessous (choix de Wilfried).
+- À venir : lot 2 (défi 30 jours + boîte à idées), lot 3 (bilan 21h en notification).
+
 ## 3. Google Sheet : les onglets
 
 | Onglet | Colonnes |

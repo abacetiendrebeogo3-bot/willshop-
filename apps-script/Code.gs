@@ -2899,6 +2899,58 @@ function agentFin_(per) {
   var e = Object.keys(o.ent).map(function (k) { return k + " " + fmtF_(o.ent[k]); }).join(", "), s = Object.keys(o.sort).sort(function (x, y) { return o.sort[y] - o.sort[x]; }).slice(0, 4).map(function (k) { return k + " " + fmtF_(o.sort[k]); }).join(", ");
   return "💰 *Ton argent " + lab + "*\n➕ " + (e || "0 F") + "\n➖ " + (s || "0 F") + (o.caisse ? " (dont " + fmtF_(o.caisse) + " pris dans la caisse WillShop)" : "") + "\n= " + fmtF_(o.entTot - o.sortPerso);
 }
+// ---------- 4 caisses (18/12) : Stock, Pub, Moi, Dettes ----------
+// Onglet « Reglages » : Produit | Prix de vente | Part Stock | Part Pub | % Moi | % Dettes | Budget pub/jour
+// Onglet « Mouvements caisses » : Date | ID commande | Produit | Caisse | Type | Montant | Motif | Par
+// (« Mouvements » existe déjà pour le stock : on ne le touche pas.) Rien n'est supprimé : une erreur = mouvement inverse.
+var CAISSES_ = ["Stock", "Pub", "Moi", "Dettes"];
+function caisReg_() {
+  var ss = ss_(), sh = ss.getSheetByName("Reglages");
+  if (!sh) {
+    sh = ss.insertSheet("Reglages");
+    sh.appendRow(["Produit", "Prix de vente", "Part Stock", "Part Pub", "% Moi", "% Dettes", "Budget pub/jour"]);
+    sh.appendRow(["Kit Barbe", 6500, 1900, 1500, 50, 50, 3000]);
+    sh.appendRow(["Green Mask", 3500, 1000, 1000, 50, 50, 2000]);
+    sh.setFrozenRows(1);
+    PropertiesService.getScriptProperties().setProperty("CAIS_DEBUT", Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"));
+  }
+  var n = sh.getLastRow();
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 7).getValues().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
+    var moi = Number(r[4]); if (!(moi >= 0 && moi <= 100)) moi = 50;
+    return { n: String(r[0]).trim(), prix: Number(r[1]) || 0, st: Number(r[2]) || 0, pub: Number(r[3]) || 0, moi: moi, pj: Number(r[6]) || 0 };
+  });
+}
+function caisMvSheet_() {
+  var ss = ss_(), sh = ss.getSheetByName("Mouvements caisses");
+  if (!sh) { sh = ss.insertSheet("Mouvements caisses"); sh.appendRow(["Date", "ID commande", "Produit", "Caisse", "Type", "Montant", "Motif", "Par"]); sh.setFrozenRows(1); sh.getRange("B:B").setNumberFormat("@"); }
+  return sh;
+}
+function caisMv_() {
+  var sh = caisMvSheet_(), n = sh.getLastRow();
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 8).getDisplayValues().map(function (r) {
+    var m = Number(String(r[5]).replace(/[^\d]/g, "")) || 0;
+    return { d: r[0], id: r[1], p: r[2], k: r[3], t: r[4], m: /sortie/i.test(r[4]) ? -m : m, mo: r[6], par: r[7] };
+  });
+}
+function caisSoldes_(mv) { var s = {}; CAISSES_.forEach(function (k) { s[k] = 0; }); mv.forEach(function (x) { if (s[x.k] !== undefined) s[x.k] += x.m; }); return s; }
+function caisData_() {
+  var reg = caisReg_(), mv = caisMv_();
+  return { reg: reg, mv: mv.slice(-300), soldes: caisSoldes_(mv), debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+    faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
+}
+function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
+// Parts d'une vente : items = [{produit, q}] ; prix payé (hors livraison) peut baisser le reste si remise
+function caisParts_(reg, items) {
+  var lignes = [];
+  items.forEach(function (it) {
+    var p = reg.filter(function (x) { return x.n.toLowerCase() === String(it.produit || "").toLowerCase(); })[0], q = Math.round(Number(it.q) || 0);
+    if (!p) throw new Error("Produit « " + it.produit + " » absent des Réglages");
+    if (q < 1 || q > 50) throw new Error("Quantité invalide");
+    var reste = p.prix - p.st - p.pub, moi = Math.round(reste * p.moi / 100);
+    lignes.push({ p: p.n, Stock: p.st * q, Pub: p.pub * q, Moi: moi * q, Dettes: (reste - moi) * q });
+  });
+  return lignes;
+}
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
   if (!sh) { sh = ss.insertSheet("Pub"); sh.appendRow(["Date", "Campagne", "Dépense (F)", "Saisi par", "Le", "Note"]); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
@@ -2970,6 +3022,7 @@ function api(action, cred, p) {
       var from = Math.max(2, vn - 3000);
       res.visits = vn < 2 ? [] : vs.getRange(from, 1, vn - from + 1, 4).getDisplayValues();
       try { res.pub = pubRows_(); } catch (e) { res.pub = []; }
+      try { res.caisses = caisData_(); } catch (e) { res.caisses = null; }
       res.team = t.map(function (m) { return { nom: m.nom, role: m.role, tel: m.tel, actif: m.actif, pin: !!m.pin }; });
     }
     return res;
@@ -3233,6 +3286,51 @@ function api(action, cred, p) {
       journal_(me.nom, "Dépense pub du " + pd + " : " + mt + " F", "", "", camp);
       return { ok: true };
     } finally { lk6.releaseLock(); }
+  }
+
+  if (action === "caisses") { if (role !== "ceo") throw new Error("Réservé à la direction"); return caisData_(); }
+  if (action === "caisseRep" || action === "caisseRetour" || action === "caisseMove" || action === "caisseReg") {
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var lkc = LockService.getScriptLock(); lkc.waitLock(10000);
+    try {
+      var msh = caisMvSheet_(), now = stamp_(), out = [];
+      if (action === "caisseRep") { // vente livrée → 4 parts
+        var cs = ss_().getSheetByName("Commandes"), rr = Math.round(Number(p.row) || 0);
+        if (rr < 2 || rr > cs.getLastRow()) throw new Error("Commande introuvable");
+        var ov = cs.getRange(rr, 1, 1, 9).getDisplayValues()[0], cid = caisId_(rr, ov[6]);
+        if (!/^livr/i.test(ov[8])) throw new Error("Cette commande n'est pas « Livrée »");
+        if (caisMv_().some(function (x) { return x.id === cid; })) throw new Error("Déjà rangée dans les caisses");
+        caisParts_(caisReg_(), p.items || []).forEach(function (l) {
+          CAISSES_.forEach(function (k) { if (l[k]) out.push([now, cid, l.p, k, "Entrée", l[k], "Vente livrée", me.nom]); });
+        });
+      } else if (action === "caisseRetour") { // annulée / retournée après « livrée » → on retire ce qui reste
+        var id = String(p.id || ""), net = {};
+        caisMv_().forEach(function (x) { if (x.id === id) { var key = x.k + "|" + x.p; net[key] = (net[key] || 0) + x.m; } });
+        Object.keys(net).forEach(function (key) { if (net[key] > 0) { var kp = key.split("|"); out.push([now, id, kp[1], kp[0], "Sortie", net[key], "Retour / annulée", me.nom]); } });
+        if (!out.length) throw new Error("Rien à retirer");
+      } else if (action === "caisseMove") { // sortie (ou entrée de départ) avec motif
+        var k = String(p.caisse || ""), mt = Math.round(Number(p.montant) || 0), mo = String(p.motif || "").trim().slice(0, 120), ty = p.type === "entree" ? "Entrée" : "Sortie";
+        if (CAISSES_.indexOf(k) < 0) throw new Error("Caisse inconnue");
+        if (!(mt > 0) || mt > 10000000) throw new Error("Montant invalide");
+        if (!mo) throw new Error("Écris le motif");
+        var sol = caisSoldes_(caisMv_())[k];
+        if (ty === "Sortie" && mt > sol) throw new Error("Refusé : la caisse " + k + " n'a que " + sol + " F");
+        out.push([now, "", "", k, ty, mt, mo, me.nom]);
+      } else { // Réglages
+        var lst = (p.prod || []).filter(function (x) { return String(x.n || "").trim(); }).slice(0, 30);
+        if (!lst.length) throw new Error("Aucun produit");
+        caisReg_(); var rs = ss_().getSheetByName("Reglages"), rn = rs.getLastRow();
+        if (rn > 1) rs.getRange(2, 1, rn - 1, 7).clearContent();
+        rs.getRange(2, 1, lst.length, 7).setValues(lst.map(function (x) {
+          var moi = Math.max(0, Math.min(100, Math.round(Number(x.moi) || 0)));
+          return [String(x.n).trim().slice(0, 60), Math.max(0, Math.round(Number(x.prix) || 0)), Math.max(0, Math.round(Number(x.st) || 0)), Math.max(0, Math.round(Number(x.pub) || 0)), moi, 100 - moi, Math.max(0, Math.round(Number(x.pj) || 0))];
+        }));
+        journal_(me.nom, "Réglages des caisses modifiés", "", "", lst.map(function (x) { return x.n; }).join(", "));
+        return caisData_();
+      }
+      if (out.length) msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out);
+      return caisData_();
+    } finally { lkc.releaseLock(); }
   }
 
   if (action === "taskAdd") {
