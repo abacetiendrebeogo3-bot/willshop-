@@ -391,3 +391,4 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - WhatsApp des commandes : 226 75 81 00 68 (numéro de l'étiquette, à confirmer). PAS de pixel (à ajouter quand le client aura le sien).
 - Client : BAKIS GROUP SARL (pas WillShop). Prototype à montrer : `ESSAI = true`, rien n'est envoyé au Sheet. Logo « BG » provisoire.
 - Bienfaits en tuiles emoji en attendant les images (tableau `RES`).
+- App prototype Bakis Group : https://willshop-app.vercel.app/bakis-app/ (`bakis-app/index.html`). Les commandes du tunnel `duo-lako` sont gardées dans le téléphone (localStorage `bakis_cmd`) et s'affichent dans l'app sur le même navigateur + 4 commandes de démo. Statuts Nouvelle → Confirmée → En livraison → Livrée / Annulée, boutons WhatsApp/Appeler, stock de départ 40. Pas de serveur : démo seulement.

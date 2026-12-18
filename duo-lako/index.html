@@ -676,6 +676,7 @@ if (!(navigator.sendBeacon && navigator.sendBeacon(SHEET, d))) fetch(SHEET, { me
 function order() {
 if (!S.lieu) return lieuStep();
 logSheet();
+try { var L = JSON.parse(localStorage.getItem("bakis_cmd") || "[]"); L.unshift({ id: "C" + Date.now().toString(36).toUpperCase().slice(-5), date: new Date().toISOString(), produit: "Duo Nettoyage LAKO", prix: total(), zone: S.zone === "ouaga" ? "Ouaga" : "Autre ville", lieu: S.lieu, tel: S.tel, jour: S.day, statut: "Nouvelle", src: "tunnel" }); localStorage.setItem("bakis_cmd", JSON.stringify(L)); } catch (e) {}
 var url = waOrder();
 px("InitiateCheckout", { value: total(), currency: "XOF", num_items: S.qty });
 me(kits() + " · " + fmt(total()));
