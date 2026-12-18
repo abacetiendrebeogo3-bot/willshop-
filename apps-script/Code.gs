@@ -1499,7 +1499,7 @@ function agentReply_(text) {
 // Les téléphones abonnés (Direction) sont gardés dans PUSH_SUBS. api/push.js chiffre et envoie. Jamais bloquant.
 var PUSH_QUIET_ = 0;
 // Canal du boss : « app » dès qu'un téléphone est abonné aux alertes (propriété BOSS_CANAL = "wa" pour revenir à WhatsApp)
-function bossApp_() { return PropertiesService.getScriptProperties().getProperty("BOSS_CANAL") !== "wa" && pushOn_(); }
+function bossApp_() { return PropertiesService.getScriptProperties().getProperty("BOSS_CANAL") !== "wa"; } // 18/12 : même sans téléphone abonné, on reste dans l'app (fil), plus de retour silencieux vers WhatsApp
 // Fil Cédric ↔ boss dans l'app (onglet « Fil Cédric » : Date ISO · De · Texte)
 function filSheet_() { var ss = ss_(), sh = ss.getSheetByName("Fil Cédric"); if (!sh) { sh = ss.insertSheet("Fil Cédric"); sh.appendRow(["Date", "De", "Texte"]); sh.setFrozenRows(1); } return sh; }
 function filCedric_(de, t) { if (AGENT_DRY_) return; try { var v = String(t || "").slice(0, 3500); if (/^[=+\-@]/.test(v)) v = "'" + v; filSheet_().appendRow([new Date().toISOString(), de, v]); } catch (e) {} }
@@ -1513,7 +1513,7 @@ function pushBoss_(title, body, tag, url, fait) {
     var r = UrlFetchApp.fetch("https://willshop-app.vercel.app/api/push", { method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ k: waKey_(), subs: ps, n: { title: String(title), body: String(body || "").replace(/\*/g, ""), tag: tag || "ws", url: url || "/", fait: !!fait } }) });
     var j = JSON.parse(r.getContentText() || "{}");
-    if (j.gone && j.gone.length) { var keep = ps.filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
+    if (j.gone && j.gone.length) { try { agentLog_("🔔 Alertes", "Abonnement expiré retiré", j.gone.length + " · statuts " + JSON.stringify(j.statuts)); } catch (e) {} var keep = ps.filter(function (x) { return j.gone.indexOf(x.endpoint) < 0; }); PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(keep)); }
     return !!j.ok;
   } catch (e) { return false; }
 }

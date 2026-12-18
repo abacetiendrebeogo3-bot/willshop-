@@ -1017,6 +1017,13 @@ function start(r) {
 /* ---------- Calculs ---------- */
 const livreurs = () => drivers.slice();
 let dirSourceFilter = "all";
+let tunProd = ""; // produit affiché dans « Tunnel aujourd'hui » ("" = celui qui a le plus de visites)
+function tunProds() {
+  const t0 = startOfDay(today()).getTime(), c = {};
+  visits.forEach(v => { if (v.date && startOfDay(v.date).getTime() === t0 && v.produit) c[v.produit] = (c[v.produit] || 0) + 1; });
+  return Object.keys(c).sort((a, b) => c[b] - c[a]).map(k => ({ p: k, n: c[k] }));
+}
+function tunCur() { const l = tunProds(); return tunProd && l.some(x => x.p === tunProd) ? tunProd : (l[0] ? l[0].p : ""); }
 
 function channelStats() {
   const sources = ["WhatsApp direct", "Tunnel", "Appel", "Bouche-à-oreille", "Autre"];
@@ -1837,7 +1844,7 @@ function bindSimple() {
 function renderHome() {
   if (role === "sales") return renderSalesHome();
   if (reviewStep >= 0) return renderReview();
-  const s = stats(dirSourceFilter), al = alerts(), fu = funnel(today(), /minceur/i), sb = salesBuckets();
+  const s = stats(dirSourceFilter), al = alerts(), fu = funnel(today(), tunCur() ? { test: v => v === tunCur() } : null), sb = salesBuckets();
   const chStats = channelStats(), ps = promiseStats();
   const max = Math.max(1, ...s.days.map(d => d.n));
   const h = new Date().getHours(), t0 = today();
@@ -1972,7 +1979,8 @@ function renderHome() {
     </div>
 
     ${renderTeamFollow()}
-    <h2>Tunnel Kit Minceur aujourd'hui</h2>
+    <h2>Tunnel ${tunCur() ? esc(tunCur()) : ""} aujourd'hui</h2>
+    ${tunProds().length > 1 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px">${tunProds().map(x => `<button class="chan-chip" data-tunprod="${esc(x.p)}" aria-pressed="${x.p === tunCur()}">🌐 ${esc(x.p)} <span class="c">${x.n}</span></button>`).join("")}</div>` : ""}
     ${!visitsLoaded ? empty("Lecture des visites…") : fu.total ? `<div class="card tfun">${fsteps.map((x, i) => `<div class="tf${i === wi && worst ? " worst" : ""}"><div class="tf-top"><span>${esc(x.l)}</span><b>${x.n}</b></div><div class="tf-bar"><i style="width:${Math.round(x.n / fmax * 100)}%"></i></div>${i && lost[i] > 0 ? `<em>− ${lost[i]} (${fsteps[i - 1].n ? Math.round(lost[i] / fsteps[i - 1].n * 100) : 0} % partis)</em>` : ""}</div>`).join("")}</div>
       ${worst ? `<p class="verdict">Plus gros décrochage : <b>${worst.lost} personne${worst.lost > 1 ? "s" : ""} (${worst.pct} %)</b> partent après « ${esc(worst.from)} », en rouge ci-dessus.</p>` : ""}
       ${fu.raccourci || fu.questions ? `<p class="meta" style="margin:4px 2px 0">${fu.raccourci ? pl(fu.raccourci, "personne") + " " + (fu.raccourci > 1 ? "ont" : "a") + " touché « Commander directement » puis " + (fu.raccourci > 1 ? "sont partis" : "est partie") + " avant la ville" : ""}${fu.raccourci && fu.questions ? " · " : ""}${fu.questions ? pl(fu.questions, "personne") + " " + (fu.questions > 1 ? "ont" : "a") + " touché « J'ai une question »" : ""}.</p>` : ""}` : empty("Pas encore de visite sur le tunnel Kit Minceur aujourd'hui.")}
@@ -3707,6 +3715,7 @@ function bind() {
   bindDaily();
   if (tab === "camp") bindCamp();
   view.querySelectorAll("[data-dir-src]").forEach(b => b.onclick = () => { dirSourceFilter = b.dataset.dirSrc; render(); });
+  view.querySelectorAll("[data-tunprod]").forEach(b => b.onclick = () => { tunProd = b.dataset.tunprod; render(); });
   view.querySelectorAll("[data-client-filter]").forEach(b => b.onclick = () => { clientFilter = b.dataset.clientFilter; render(); });
   view.querySelectorAll("[data-client-view]").forEach(b => b.onclick = () => openClientModal(b.dataset.clientView));
   view.querySelectorAll("[data-client-new-order]").forEach(b => b.onclick = () => prefillOrderForClient(b.dataset.clientNewOrder));
@@ -4029,7 +4038,11 @@ let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléph
 async function pushCheck() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { pushState = "non"; return; }
   if (Notification.permission === "denied") { pushState = "bloque"; return; }
-  try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off"; } catch (e) { pushState = "off"; }
+  try {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off";
+    // 18/12 : le téléphone se ré-inscrit à chaque ouverture (si le Sheet l'a perdu, les alertes n'arrivaient plus sans qu'on le voie)
+    if (pushState === "on" && (realRole || role) === "ceo") api("pushSub", { sub: sub.toJSON() }).catch(() => {});
+  } catch (e) { pushState = "off"; }
 }
 function pushBanner() {
   if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?" && tab === "s") render(); }); return ""; }
