@@ -47,6 +47,7 @@
 - Rappels (push) : livreur « Livré et encaissé » + montant → notif au boss ; stock ≤ seuil (3 par défaut) dans `moveStock_` ; commande Confirmée/En livraison depuis > 6 h (propriété CONF6) ; 12 h « dépenses perso ? » (TN12) ; 20 h 30 « dernière chance » (TN2030). Liens `/?noter=perso|achat|fin`, `/?tab=argent|orders`.
 - « 💰 Répartir de l'argent » (action `caisseSplit`, v147 / Apps Script v101) : argent déjà en main, sans commande, partagé comme une vente du 1er produit des Réglages.
 - Écran Campagne (plan du 25/11) RETIRÉ (v148). La dépense pub se note par le bouton + → « Dépense pub » (`tnPub`, action pubSet, campagne « Pub »).
+- Frais livreur (v149, Apps Script v102) : Reglages col H « Frais livreur » (1 000 par défaut). Encaissé par un livreur → frais retirés de Moi/Dettes ; livré par le boss → les frais vont dans Moi (propriété CAIS_LIVBOSS, défaut « Moi », choix de Wilfried). `caisLivAdj_`, `caisParLivreur_`.
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 3. Google Sheet : les onglets

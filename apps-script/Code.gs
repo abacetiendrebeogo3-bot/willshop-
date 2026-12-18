@@ -2965,9 +2965,10 @@ function caisReg_() {
     PropertiesService.getScriptProperties().setProperty("CAIS_DEBUT", Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"));
   }
   var n = sh.getLastRow();
-  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 7).getValues().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
+  if (sh.getRange(1, 8).getValue() !== "Frais livreur") sh.getRange(1, 8).setValue("Frais livreur");
+  return n < 2 ? [] : sh.getRange(2, 1, n - 1, 8).getValues().filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
     var moi = Number(r[4]); if (!(moi >= 0 && moi <= 100)) moi = 50;
-    return { n: String(r[0]).trim(), prix: Number(r[1]) || 0, st: Number(r[2]) || 0, pub: Number(r[3]) || 0, moi: moi, pj: Number(r[6]) || 0 };
+    return { n: String(r[0]).trim(), prix: Number(r[1]) || 0, st: Number(r[2]) || 0, pub: Number(r[3]) || 0, moi: moi, pj: Number(r[6]) || 0, liv: r[7] === "" || r[7] === null ? 1000 : Number(r[7]) || 0 };
   });
 }
 function caisMvSheet_() {
@@ -3001,6 +3002,22 @@ function caisParts_(reg, items) {
     lignes.push({ p: p.n, Stock: p.st * q, Pub: p.pub * q, Moi: moi * q, Dettes: (reste - moi) * q });
   });
   return lignes;
+}
+// 18/12 : le prix de vente comprend la livraison (ex. Kit Barbe 6 500 F). Livré par le livreur : il garde ses frais (1 000 F),
+// on les retire de Moi et Dettes. Livré par le boss : les frais restent chez nous et vont dans Moi (propriété CAIS_LIVBOSS = "Moi"),
+// ou restent partagés Moi / Dettes (CAIS_LIVBOSS = "partage"). Stock et Pub ne changent jamais.
+function caisLivAdj_(lignes, reg, parLivreur) {
+  if (!lignes.length) return lignes;
+  var l = lignes[0], p = reg.filter(function (x) { return x.n === l.p; })[0]; if (!p || !p.liv) return lignes;
+  var f = p.liv, fm = Math.round(f * p.moi / 100);
+  if (parLivreur) { l.Moi = Math.max(0, l.Moi - fm); l.Dettes = Math.max(0, l.Dettes - (f - fm)); l.liv = f; }
+  else if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") { var dx = Math.min(f - fm, l.Dettes); l.Dettes -= dx; l.Moi += dx; }
+  return lignes;
+}
+// La commande a-t-elle été livrée (encaissée) par un livreur ? « Encaissé par », sinon la colonne Livreur.
+function caisParLivreur_(r) {
+  var qui = String(r[19] || r[14] || "").trim(); if (!qui) return false;
+  return team_().some(function (m) { return m.nom === qui && roleOf_(m.role) === "driver"; });
 }
 // ---------- Défi 30 jours + boîte à idées (18/12, lot 2) ----------
 // Onglet « Defi30 » : Date | Pub a tourné (oui/non) | Kits livrés du jour ; onglet « Idees » : Date | Idée | Statut
@@ -3111,14 +3128,15 @@ function caisAuto_() {
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
   if (n < 2) return [];
   var now = stamp_(), out = [], faits = [];
-  cs.getRange(2, 1, n - 1, 18).getDisplayValues().forEach(function (r, i) {
+  cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
     if (/^livr/i.test(r[8])) {
       if (id in net) return;
       var dl = stampDate_(r[16]) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
       var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
-      caisParts_(reg, items).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], "Vente livrée (auto)", "App"]); }); });
+      var lv = caisParLivreur_(r);
+      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], "Vente livrée (auto)" + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
       faits.push({ row: row, produit: r[1] });
     } else if ((net[id] || 0) > 0) {
       Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] + "|" + a[1] === id + "|" + a[1] && a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Retour / annulée (auto)", "App"]); });
@@ -3547,10 +3565,10 @@ function api(action, cred, p) {
       if (action === "caisseRep") { // vente livrée → 4 parts
         var cs = ss_().getSheetByName("Commandes"), rr = Math.round(Number(p.row) || 0);
         if (rr < 2 || rr > cs.getLastRow()) throw new Error("Commande introuvable");
-        var ov = cs.getRange(rr, 1, 1, 9).getDisplayValues()[0], cid = caisId_(rr, ov[6]);
+        var ov = cs.getRange(rr, 1, 1, 20).getDisplayValues()[0], cid = caisId_(rr, ov[6]);
         if (!/^livr/i.test(ov[8])) throw new Error("Cette commande n'est pas « Livrée »");
         if (caisMv_().some(function (x) { return x.id === cid; })) throw new Error("Déjà rangée dans les caisses");
-        caisParts_(caisReg_(), p.items || []).forEach(function (l) {
+        var rg1 = caisReg_(); caisLivAdj_(caisParts_(rg1, p.items || []), rg1, caisParLivreur_(ov)).forEach(function (l) {
           CAISSES_.forEach(function (k) { if (l[k]) out.push([now, cid, l.p, k, "Entrée", l[k], "Vente livrée", me.nom]); });
         });
       } else if (action === "caisseRetour") { // annulée / retournée après « livrée » → on retire ce qui reste

@@ -3331,6 +3331,8 @@ function cvRep(o, items) {
   items = items || cvGuess(o); cvCtx = { o, items };
   const reg = caisses.reg, tot = { Stock: 0, Pub: 0, Moi: 0, Dettes: 0 };
   items.forEach(it => { const p = reg.find(x => x.n === it.produit); if (!p) return; const r = p.prix - p.st - p.pub, mo = Math.round(r * p.moi / 100); tot.Stock += p.st * it.q; tot.Pub += p.pub * it.q; tot.Moi += mo * it.q; tot.Dettes += (r - mo) * it.q; });
+  const p0 = items.length && reg.find(x => x.n === items[0].produit), f = p0 ? (p0.liv === undefined ? 1000 : p0.liv) : 0, fm = p0 ? Math.round(f * p0.moi / 100) : 0;
+  if (f) { if (drivers.includes(o.payePar || o.livreur)) { tot.Moi = Math.max(0, tot.Moi - fm); tot.Dettes = Math.max(0, tot.Dettes - (f - fm)); } else { const dx = Math.min(f - fm, tot.Dettes); tot.Dettes -= dx; tot.Moi += dx; } } // 18/12 : frais livreur
   const nom = items.map(i => i.produit + (i.q > 1 ? " × " + i.q : "")).join(" + ") || "Vente";
   cvOpen(`<h2>${esc(nom)} livré ✅</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · payé ${nF(o.prix)}</p>
     <label>Produit vendu (touche pour corriger)</label>
