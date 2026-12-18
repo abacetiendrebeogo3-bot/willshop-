@@ -3131,7 +3131,8 @@ function caisAuto_() {
   var now = stamp_(), out = [], faits = [];
   cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
-    var expe = /^exp/i.test(String(r[14]).trim()) && String(r[18]).trim() && !/^annul/i.test(r[8]); // 18/12 : expédition payée d'avance → répartie dès le paiement
+    // 18/12 (demande de Wilfried) : on répartit dès que la commande est PAYÉE, ou livrée. Annulée / échec / prospect = on retire.
+    var expe = String(r[18]).trim() && !/^(annul|[ée]chec|prosp)/i.test(r[8]);
     if (/^livr/i.test(r[8]) || expe) {
       if (id in net) {
         var lv0 = caisParLivreur_(r) ? "L" : "B";
@@ -3142,7 +3143,7 @@ function caisAuto_() {
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
       var items = caisGuess_(reg, r[1], r[2]); if (!items.length) return;
       var lv = caisParLivreur_(r);
-      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (expe && !/^livr/i.test(r[8]) ? "Vente payée (auto) · expédition payée" : "Vente livrée (auto)" + (lv ? " · livreur" : expe ? " · expédition payée" : " · livrée par toi")), "App"]); }); });
+      caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
       faits.push({ row: row, produit: r[1] });
     } else if ((net[id] || 0) > 0) {
       Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] + "|" + a[1] === id + "|" + a[1] && a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Retour / annulée (auto)", "App"]); });
@@ -3387,7 +3388,7 @@ function api(action, cred, p) {
           if (st) moveStock_(st.item, nowDelivered ? -st.units : st.units, nowDelivered ? "Sortie (livraison)" : "Retour (livraison annulée)", me.nom, "Commande ligne " + row + " · " + before[6]);
         }
       }
-      if (patch.statut !== undefined && patch.statut !== before[8]) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses
+      if ((patch.statut !== undefined && patch.statut !== before[8]) || paidNow || (patch.livreur !== undefined && patch.livreur !== before[14])) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses (livrée, payée, ou changement de livreur)
         var faits = []; try { faits = caisAuto_(); } catch (e) {}
         if (role === "driver" && /^livr/i.test(patch.statut)) try {
           var mt0 = patch.prix || String(before[3]).replace(/\D/g, ""), rg = faits.some(function (x) { return x.row === row; });
