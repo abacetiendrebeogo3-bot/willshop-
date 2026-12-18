@@ -3023,7 +3023,7 @@ function bilan21_() {
   filCedric_("Cédric", b.t);
   pushBoss_("📊 Bilan du jour", b.court, "bilan21", "/?cedric=1");
 }
-function testBilan21() { return bilan21Texte_().t; } // essai depuis l'éditeur : n'envoie rien
+function testBilan21() { var t = bilan21Texte_().t; Logger.log(t); return t; } // essai depuis l'éditeur : n'envoie rien
 function pubSheet_() {
   var ss = ss_(), sh = ss.getSheetByName("Pub");
   if (!sh) { sh = ss.insertSheet("Pub"); sh.appendRow(["Date", "Campagne", "Dépense (F)", "Saisi par", "Le", "Note"]); sh.setFrozenRows(1); sh.getRange("A:A").setNumberFormat("@"); }
