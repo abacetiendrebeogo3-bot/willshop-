@@ -710,15 +710,24 @@ function agentCerveau_(txt, vocal) {
 // Le Sheet a été vidé (copie complète : « Archive WillShop jusqu'au 16/12 » dans le Drive). Les lignes de Commandes ont bougé :
 // on efface la mémoire de Cédric qui pointe vers des numéros de ligne, et on pose la nouvelle base (caisse 28 000 F).
 // On GARDE les réglages : clés, puce, cerveau, règles, profil du boss, rappels, frais, notifications.
+// Remise à zéro (16/12, puis 18/12 « on repart à zéro, tout »). À lancer depuis l'éditeur APRÈS avoir fait une copie du Sheet.
+// Vide : commandes, journal, mouvements de stock, remises, 4 caisses, défi, idées, pub, dépenses, tâches. Stock remis à 0 (produits gardés).
+// Garde : Équipe, Reglages, Stock (produits), Visites, Messages, Suivi WA, Liens, Agent, Fil Cédric, Clients Pub.
 function remiseAZero() {
+  var ss = ss_();
+  ["Commandes", "Journal", "Mouvements", "Caisse", "Mouvements caisses", "Defi30", "Idees", "Pub", "Dépenses", "Tâches"].forEach(function (nom) {
+    var sh = ss.getSheetByName(nom); if (!sh) return; var n = sh.getLastRow(); if (n > 1) sh.deleteRows(2, n - 1);
+  });
+  var st = ss.getSheetByName("Stock"); if (st && st.getLastRow() > 1) { var k = st.getLastRow() - 1; st.getRange(2, 2, k, 1).setValues(Array(k).fill([0])); st.getRange(2, 6, k, 1).setValue(stamp_()); }
   var pr = PropertiesService.getScriptProperties();
   ["AGENT_Q", "AGENT_WAIT", "AGENT_LAST", "AGENT_FOCUS", "AGENT_SKIP", "AGENT_ECART_PENDING", "AGENT_MATIN", "AGENT_DEJA", "AGENT_POLL",
    "AGENT_VEILLE", "AGENT_CARTES", "AGENT_TUN", "AGENT_VER", "AGENT_BRAINQ", "AGENT_LBLMISS", "AGENT_FINH", "AGENT_RELMSG",
-   "LIV", "TUN_CLI", "TUN_RAP", "PUSH_DONE"].forEach(function (k) { pr.deleteProperty(k); });
-  pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: 28000, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
+   "LIV", "TUN_CLI", "TUN_RAP", "PUSH_DONE", "BILAN21"].forEach(function (k) { pr.deleteProperty(k); });
+  pr.setProperty("AGENT_CAISSE", JSON.stringify({ m: 0, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
   pr.setProperty("AGENT_DEPART", String(Date.now()));
-  try { agentSheet_().appendRow([new Date().toISOString(), "🧹 Remise à zéro", "Nouveau départ", "Caisse 28 000 F · stock Green Mask 0 · Kit Barbe 0 · 20 commandes en attente gardées", "", ""]); } catch (e) {}
-  Logger.log("Remise à zéro faite. Caisse = 28 000 F.");
+  pr.setProperty("CAIS_DEBUT", Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd"));
+  try { agentSheet_().appendRow([new Date().toISOString(), "🧹 Remise à zéro", "Nouveau départ", "Tout vidé (copie : Archive WillShop jusqu'au 18/12). Caisse 0 F, stock 0, aucune commande.", "", ""]); } catch (e) {}
+  Logger.log("Remise à zéro faite : tout est vide.");
   return "ok";
 }
 // AVANT / APRÈS de la voix de Cédric (à lancer depuis l'éditeur). Rien n'est envoyé.
