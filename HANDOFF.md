@@ -34,6 +34,11 @@
 - Lot 2 (18/12, sw v143) : bloc « Défi 30 jours » + « Boîte à idées » sous les caisses. Onglets **Defi30** (Date, Pub a tourné, Kits livrés du jour) et **Idees** (Date, Idée, Statut verrouillée/choisie/gardée). Calcul serveur `defiData_` dans `caisData_().defi` : série = jours « oui » d'affilée (aujourd'hui pas encore répondu = on part d'hier ; un « non » ou un jour vide casse), fonds = Stock + Pub, moyenne = kits des 7 derniers jours (parts Stock des ventes ÷ part Stock du produit). Actions `defiPub`, `ideeAdd`, `ideeChoix` (refusée tant que les 3 ne sont pas vertes).
 - Lot 3 (18/12, Apps Script) : `bilan21_()` dans le déclencheur `agentTunnel` (toutes les 5 min). Une fois par jour entre 21 h et 22 h (propriété BILAN21) : message complet dans le fil Cédric de l'app + notification push courte (ouvre l'écran Cédric). Contenu : commandes reçues/livrées/annulées, pub du jour et coût par vente livrée, 4 caisses, défi, rappel des commandes pas mises à jour. Essai sans rien envoyer : lancer `testBilan21` dans l'éditeur.
 
+## 2 ter. Grand nettoyage (18/12, sw v145)
+- Les 3 rôles utilisent le design 4 écrans (classe `v2` sur body, barre du bas). Direction : Aujourd'hui (`renderToday`), Commandes, Argent, Cédric, Plus (WhatsApp, Campagne, Stock, Clients, Équipe, Assistant). Commerciale : Aujourd'hui (`renderDay`), Commandes, WhatsApp, Clients, Assistant. Livreur : Livraisons, Historique.
+- Supprimés : revue du matin, tuiles, parcours pas à pas (`renderSimple`), vue d'ensemble, ancien tableau de bord (`renderDash`), ancien accueil (`renderHome`), bascule Direction/Commercial/Livreur, « Mon argent » du téléphone (remplacé par les 4 caisses ; l'assistant lit les caisses via `caissesForAI`), outil `caisse_maj` de l'assistant. Commandes IA à vérifier : en haut de Commandes (`iaHtml`).
+- Outils utilisés : suppression des fonctions jamais appelées (analyse acorn) et des règles CSS dont les classes n'existent plus (postcss). index.html : 351 Ko → ~287 Ko.
+
 ## 3. Google Sheet : les onglets
 
 | Onglet | Colonnes |

@@ -51,9 +51,6 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var
 .brand small{font:700 10px/1 var(--sans);letter-spacing:.14em;color:var(--gold);margin-left:4px;vertical-align:3px}
 .sync{margin-left:auto;font-size:12px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
 .icon-btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer;flex:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:12px;padding:3px;gap:3px}
-.seg button{border:0;background:none;color:var(--mut);font:600 13px var(--sans);padding:8px 4px;border-radius:9px;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--bx);box-shadow:var(--shadow)}
 :is(button,a,select,input,textarea):focus-visible{outline:2px solid var(--gold-fill);outline-offset:2px}
 h1{font:700 26px/1.15 var(--serif);margin:18px 0 2px;text-wrap:balance}
 h2{font:700 19px/1.25 var(--serif);margin:26px 0 10px;text-wrap:balance;display:flex;align-items:baseline;gap:8px}
@@ -78,19 +75,10 @@ h2 .count{font:600 13px var(--sans);color:var(--mut)}
 .alerts{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .alert{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:500 14px var(--sans);width:100%;text-align:left;cursor:pointer}
 .alert:first-child{border-top:0}
-.alert .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--faint)}
-.alert.hot .dot{background:var(--bad)} .alert.warm .dot{background:var(--gold-fill)}
 .alert .n{margin-left:auto;font:700 16px var(--serif);font-variant-numeric:tabular-nums}
 .alert .chev{color:var(--faint)}
-.calm{padding:14px;color:var(--mut);font-size:14px}
 /* Tunnel */
 .funnel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px}
-.fstep{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 4.5em;align-items:center;gap:10px;font-size:13px}
-.ftrack{height:12px;background:var(--sunk);border-radius:6px;overflow:hidden}
-.ftrack span{display:block;height:100%;background:var(--gold-fill);border-radius:6px}
-.fstep:last-child .ftrack span{background:var(--bx-fill)}
-.fstep b{text-align:right;font-variant-numeric:tabular-nums}
-.fstep b i{font-style:normal;color:var(--faint);font-weight:500}
 /* Trésorerie */
 .cash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .cash div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
@@ -98,11 +86,6 @@ h2 .count{font:600 13px var(--sans);color:var(--mut)}
 .cash b{display:block;font:700 17px/1.3 var(--serif);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .cash small{color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
 /* Barres 7 jours */
-.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:120px;padding:18px 14px 26px;background:var(--surface);border:1px solid var(--line);border-radius:16px;background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 25%;background-origin:content-box}
-.bar{background:var(--gold-fill);border-radius:6px 6px 2px 2px;position:relative;min-height:3px;opacity:.75}
-.bar.today{background:var(--bx-fill);opacity:1}
-.bar i{position:absolute;bottom:-21px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;color:var(--mut)}
-.bar em{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
 /* Listes et cartes commandes */
 .list{display:flex;flex-direction:column;gap:10px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -134,50 +117,10 @@ h2 .count{font:600 13px var(--sans);color:var(--mut)}
 .btn[disabled]{opacity:.5;cursor:default}
 /* Mode simple Direction */
 .simple{min-height:calc(100vh - 140px);min-height:calc(100dvh - 140px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:22px;padding:24px 6px}
-.s-text{margin:0;font:600 clamp(21px,6vw,28px)/1.35 var(--sans);color:var(--ink);max-width:30ch;overflow-wrap:anywhere}
-.s-hello{font-size:clamp(28px,9vw,40px)}
-.s-btn{min-height:58px;width:100%;max-width:340px;font-size:18px;border-radius:16px}
-.s-link{font-size:15px}
-body.is-simple #seg{display:none}
-.s-tag{display:inline-block;margin-top:6px;font-size:15px;font-weight:600;color:var(--bx);background:var(--bx-soft);border-radius:20px;padding:3px 12px}
-.s-multi{display:flex;flex-direction:column;gap:10px;width:100%;align-items:center}
-a.s-btn{text-decoration:none}a.s-btn svg{width:20px;height:20px}
-.simple .s-btn:not(.pri){margin-top:-10px}
-.s-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--bx);font:600 15px var(--sans);cursor:pointer}
 .db-alert{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:var(--warn-soft);border:1px solid var(--warn);border-radius:12px;padding:10px 12px;font:600 15px var(--sans);color:var(--ink);margin:8px 0 2px;cursor:pointer}.db-alert b{margin-left:auto;color:var(--warn)}
-.db-card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:var(--surface)}
-.db-card h2{font:600 13px var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}.db-card h2 span{color:var(--ink);text-transform:none;letter-spacing:0;font-weight:700}
-.db-money{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.db-money .m{background:var(--sunk);border-radius:10px;padding:8px 4px;text-align:center;display:flex;flex-direction:column}
-.db-money b{font-size:clamp(13px,4.2vw,17px);white-space:nowrap}.db-money span{font-size:11px;color:var(--mut)}.db-money .main{background:var(--bx-fill);color:var(--on-bx)}.db-money .main span{color:var(--hero-mut)}
 .db-note{font-size:12px;color:var(--mut);margin:7px 0 0}.db-note .linkbtn{font-size:12px}
-.db-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-bottom:6px;background:var(--line)}
-.db-row{display:flex;align-items:center;gap:9px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;font:500 15px var(--sans);color:var(--ink);text-align:left;cursor:pointer;min-height:44px}
-.db-card h2+.db-row,.db-bar+.db-row{border-top:0}.db-row .dot{width:10px;height:10px;border-radius:50%;flex:none}.db-row .x{color:var(--mut);font-size:12px}
-.db-row .n{margin-left:auto;font-weight:800;font-size:16px}.db-row .go{color:var(--mut);flex:none}.db-row.zero{opacity:.45}.db-card .bad{color:var(--bad)}
-.db-foot{display:flex;gap:8px;margin-top:14px}.db-foot .btn{flex:1;justify-content:center}
-.ov-list{display:flex;flex-direction:column;gap:10px}
-.ov-tile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--sunk);border:1px solid var(--line);border-radius:16px;padding:14px;min-height:62px;font:600 16px/1.3 var(--sans);color:var(--ink);cursor:pointer}
-.ov-tile .ic{font-size:22px;flex:none}.ov-tile .go{margin-left:auto;color:var(--bx);font-size:22px;flex:none}
-.ov-tile.hot{border-color:var(--bx);background:var(--bx-soft)}
 /* Tuiles (08/12) : l'accueil montre tous les secteurs, on agit sur chacun */
-.tg-h{margin:4px 0 2px;font:700 clamp(22px,6.4vw,28px)/1.25 var(--sans);color:var(--ink)}
-.tg-sub{margin:0 0 14px;color:var(--mut);font-size:15px}
 .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tl{position:relative;border:0;border-radius:18px;color:#fff;text-align:left;padding:14px 12px;min-height:122px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;cursor:pointer;font-family:var(--sans)}
-.tl .ic{font-size:28px;position:absolute;top:12px;left:12px}.tl .lb{font-weight:700;font-size:16px;line-height:1.2}.tl .ln{font-size:13px;opacity:.9;line-height:1.25}
-.tl .bd{position:absolute;top:10px;right:10px;background:#fff;color:#1F1917;font-weight:800;font-size:15px;min-width:30px;height:30px;border-radius:15px;display:grid;place-items:center;padding:0 7px}
-.tl.done{filter:grayscale(1);opacity:.45}
-.tl.first{outline:3px solid #E8C46A;outline-offset:2px}
-.tl .here{position:absolute;left:10px;top:-10px;background:#E8C46A;color:#1F1917;font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px}
-.tl:last-child:nth-child(odd){grid-column:span 2;min-height:90px;padding-left:60px;justify-content:center}.tl:last-child:nth-child(odd) .ic{top:50%;transform:translateY(-50%)}
-.tl:focus-visible{outline:3px solid #E8C46A;outline-offset:2px}
-.tg-head{display:flex;align-items:center;gap:10px;color:#fff;border-radius:14px;padding:8px 10px;font-weight:700;width:100%;max-width:420px}
-.tg-head button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:10px;min-height:44px;padding:0 12px;font:600 15px var(--sans);cursor:pointer}
-.tg-head span:last-child{margin-left:auto;opacity:.85;font-weight:600}
-.simple.in-g{justify-content:flex-start;padding-top:6px}.simple.in-g .s-text{margin-top:auto}.simple.in-g .s-links{margin-bottom:auto}
-.s-dots{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;max-width:280px}.s-dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.s-dots i.on{background:var(--bx)}
-.s-links{display:flex;gap:26px;justify-content:center}
-.s-foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:14px 18px calc(14px + env(safe-area-inset-bottom));font-size:14px}
 select.sel{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 13px var(--sans);padding:0 8px;max-width:100%}
 .panel{border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
 .panel .opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -239,18 +182,9 @@ select.sel{min-height:36px;border-radius:10px;border:1px solid var(--line);backg
 .remind{margin-top:14px;background:var(--gold-soft);border:1px solid var(--gold-fill);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
 .remind b{font:700 16px var(--serif)}
 .remind ul{margin:0;padding-left:18px;font-size:13.5px}
-.review{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:20px 18px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
-.dots{display:flex;gap:6px}
-.dots i{flex:1;height:4px;border-radius:2px;background:var(--sunk)}
-.dots i.on{background:var(--gold-fill)}
-.review .q{font:700 15px var(--sans);color:var(--mut)}
-.review .big{font:800 44px/1 var(--serif);color:var(--bx);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.review .facts{display:flex;flex-direction:column;gap:8px}
 .fact{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14.5px}
 .fact:first-child{border-top:0}
 .fact b{font:700 16px var(--serif);font-variant-numeric:tabular-nums;white-space:nowrap}
-.review .say{background:var(--gold-soft);border-radius:12px;padding:10px 12px;font-size:14px}
-.review .nav{display:flex;gap:8px;justify-content:space-between;align-items:center}
 [hidden]{display:none!important}
 /* Connexion */
 html{padding-top:env(safe-area-inset-top,0px)}
@@ -274,21 +208,9 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .oswitch button{flex:1;border:0;background:transparent;border-radius:10px;padding:10px 8px;font:inherit;font-weight:700;font-size:14px;color:var(--muted,#777);cursor:pointer}
 .oswitch button[aria-pressed="true"]{background:var(--ink,#1d1d1b);color:var(--bg,#fff)}
 .oswitch b{display:inline-block;min-width:20px;padding:1px 6px;border-radius:99px;background:#C8102E;color:#fff;font-size:12px;margin-left:4px}
-.tgroup{margin-top:22px}
-.tg-head{display:flex;align-items:center;gap:10px}
-.tg-head h2{margin:0;font-size:18px;flex:1}
-.tg-head .dot{width:12px;height:12px;border-radius:50%;flex:none}
-.tg-n{font-weight:800;font-size:15px;min-width:28px;text-align:center;padding:2px 8px;border-radius:99px;color:#fff}
-.tg-d{margin:4px 0 10px 22px;font-size:13.5px;opacity:.75}
-.g-red .dot,.g-red .tg-n,.b-red{background:#C8102E}
-.g-orange .dot,.g-orange .tg-n,.b-orange{background:#E07A00}
-.g-green .dot,.g-green .tg-n,.b-green{background:#1E8E4E}
-.g-blue .dot,.g-blue .tg-n,.b-blue{background:#2F6FD6}
-.g-grey .dot,.g-grey .tg-n,.b-grey{background:#6B6B6B}
-.tband{margin:-13px -14px 0;padding:7px 14px;border-radius:15px 15px 0 0;color:#fff;font-weight:800;font-size:13px;letter-spacing:.01em}
 
 /* Accueil sobre */
-.hero .big,.kpi b,.alert .n,.cash b,.amt,.fact b,.tile b,.chain b,.cash-top b{font-family:var(--sans);font-variant-numeric:tabular-nums lining-nums}
+.hero .big,.kpi b,.alert .n,.cash b,.amt,.fact b,.tile b{font-family:var(--sans);font-variant-numeric:tabular-nums lining-nums}
 .linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--bx);text-decoration:underline;cursor:pointer}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 @media (min-width:600px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -297,61 +219,20 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .tile b{font-size:26px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
 .tile small{font-size:12px;color:var(--faint)}
 .tile.hot{border-color:var(--bx);box-shadow:inset 4px 0 0 var(--bx)}
-.chain{display:flex;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 8px}
-.chain .step{flex:1;text-align:center;min-width:0}
-.chain .step b{display:block;font-size:22px;font-weight:800}
-.chain .step span{display:block;font-size:11.5px;color:var(--mut);line-height:1.2}
-.chain .arrow{flex:none;display:flex;align-items:center;justify-content:center;width:34px;position:relative}
-.chain .arrow::before{content:"→";position:absolute;top:2px;color:var(--faint)}
-.chain .arrow span{font-size:11px;font-weight:700;color:var(--bx);margin-top:18px}
 .verdict{margin:8px 2px 0;font-size:13.5px}
-.cashcard{gap:4px}
-.cash-top{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:2px}
-.cash-top span{font-weight:600;color:var(--mut)}
-.cash-top b{font-size:24px;font-weight:800}
-.feed{gap:0;padding:4px 14px}
-.feed .fi{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;line-height:1.35}
-.feed .fi:last-of-type{border-bottom:0}
-.feed .fi .t{flex:none;width:3em;color:var(--faint);font-variant-numeric:tabular-nums}
-.feed .fi b{font-weight:700}
-
-.chain{padding:12px 6px!important}
-.chain .arrow{width:12px!important;color:var(--faint);font-size:18px;align-items:flex-start!important;padding-top:4px}
-.chain .arrow::before{content:none!important}
-.chain .step b{font-size:21px!important}
-.chain .step span{font-size:11px!important;overflow-wrap:anywhere}
-.chain .step em{display:block;font-style:normal;font-size:11px;font-weight:700;color:var(--bx);margin-top:2px}
 
 /* Tâches de la commerciale */
 :root{--g-red:#C8102E;--g-orange:#E07A00;--g-green:#1E8E4E;--g-blue:#2F6FD6;--g-grey:#6B6B6B}
 .tasks{gap:0;padding:4px 14px}
 .task{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .task:first-child{border-top:0}
-.task .tick{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
-.task.ok .tick{background:var(--g-green);border-color:var(--g-green)}
-.task .tx{flex:1;min-width:0;display:flex;flex-direction:column}
-.task .tx small{color:var(--mut);font-size:12.5px;line-height:1.35}
-.task.ok .tx b{text-decoration:line-through;opacity:.6}
-.sublist{margin:0 0 8px 36px;display:flex;flex-direction:column;gap:6px}
-.subi{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
-.subi.ok{opacity:.65}
-.subi .acts{display:flex;gap:6px}
 .crs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 12px 36px}
 .cr{border:1px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center;display:flex;flex-direction:column;gap:3px;align-items:center;font-size:12px}
 .cr b{font-size:14px}
 .cr.ok{background:rgba(30,142,78,.1);border-color:var(--g-green);color:var(--g-green)}
 .cr.due{border-color:var(--g-red)}
 .cr .btn{padding:0 6px;min-height:30px;font-size:11.5px}
-@media (max-width:380px){.crs{grid-template-columns:repeat(3,minmax(0,1fr));margin-left:0}.sublist{margin-left:0}}
-.follow{gap:6px}
-.crdot{display:inline-grid;place-items:center;width:26px;height:22px;border-radius:7px;margin-left:3px;font-size:11px;font-weight:700;background:var(--line);color:var(--mut)}
-.crdot.ok{background:var(--g-green);color:#fff}
-.crdot.ko{background:var(--g-red);color:#fff}
-.hist{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
-.hd{text-align:center;border-radius:10px;background:var(--bg);padding:4px 0;font-size:11px}
-.hd i{display:block;font-style:normal;color:var(--faint)}
-.hd b{font-size:12.5px}
-.hd.today{outline:1.5px solid var(--bx)}
+@media (max-width:380px){.crs{grid-template-columns:repeat(3,minmax(0,1fr));margin-left:0}}
 .addtask{display:flex;gap:6px;margin-top:6px}
 .addtask .field{flex:1;min-height:40px;margin:0}
 
@@ -367,6 +248,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .bub .l{font-weight:600;font-size:13.5px;line-height:1.2}
 .bub .n{font:800 23px/1 var(--sans);color:var(--c);font-variant-numeric:tabular-nums}
 .bub.zero{opacity:.5}
+@media (max-width:400px){.bub{grid-template-columns:minmax(0,1fr) auto;padding:12px 14px;min-height:62px}.bub .ic{display:none}}
 .bub[aria-pressed="true"]{border-color:var(--c);background:var(--surface);box-shadow:var(--shadow)}
 .flow{display:grid;gap:20px}
 @media (min-width:960px){.flow{grid-template-columns:300px minmax(0,1fr);align-items:start}.flow .bubbles{grid-template-columns:1fr;position:sticky;top:120px}}
@@ -452,7 +334,6 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .k-amber{--c:var(--gold);--s:var(--gold-soft)} .k-blue{--c:var(--info);--s:var(--info-soft)} .k-grey{--c:var(--mut);--s:var(--sunk)} .k-bx{--c:var(--bx);--s:var(--bx-soft)}
 
 /* ===== Ordinateur : menu à gauche, accueil sur deux colonnes ===== */
-.dcols{display:block}
 @media (min-width:1000px){
   body{padding-left:240px}
   nav.tabs{top:0;bottom:0;right:auto;width:240px;border-top:0;border-right:1px solid var(--line);flex-direction:column;justify-content:flex-start;padding:22px 14px 20px;padding-left:max(14px,env(safe-area-inset-left,0px))}
@@ -466,14 +347,11 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
   .wrap{padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px));padding-block:0 48px}
   .toast{bottom:28px;left:calc(50% + 120px)}
   h1{font-size:30px;margin-top:24px}
-  .dcols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
-  .dcol > h2:first-child{margin-top:26px}
   .bubbles{grid-template-columns:repeat(4,minmax(0,1fr))}
   .flow .bubbles{grid-template-columns:1fr}
   .ocard:hover,.bub:hover,.tile:hover,.alert:hover{box-shadow:0 6px 20px rgba(60,30,20,.10)}
 }
 @media (min-width:1500px){.list.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:640px){.chain{flex-wrap:wrap;row-gap:12px}.chain .step{flex:1 0 30%}.chain .arrow{display:none}}
 @media (prefers-reduced-motion:reduce){.bub,.ocard,.act,.tile,.wsub,.wsheet.anim,.wscrim.anim{animation:none!important}}
 
 /* Bouton flottant + Ajouter */
@@ -516,24 +394,6 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .quick-day{border:1px solid var(--gold);background:var(--surface);border-radius:8px;padding:4px 9px;font:600 11.5px var(--sans);color:var(--ink);cursor:pointer}
 
 /* Stats Canaux & Taux Conversion Promesses */
-.chan-seg{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:12px 0 14px;-webkit-overflow-scrolling:touch}
-.chan-chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:7px 14px;font:600 13px var(--sans);color:var(--ink);cursor:pointer;white-space:nowrap;transition:all .15s;display:inline-flex;align-items:center;gap:6px}
-.chan-chip[aria-pressed="true"]{background:var(--bx-fill);color:var(--on-bx);border-color:var(--bx-fill);box-shadow:var(--shadow)}
-.chan-chip .c{font-size:11.5px;padding:2px 7px;border-radius:99px;background:var(--sunk);color:inherit}
-.chan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:10px 0 16px}
-.chan-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
-.chan-card .top-r{display:flex;justify-content:space-between;align-items:center}
-.chan-card .v-big{font:800 24px/1.1 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink);margin:4px 0}
-.chan-card .share-bar{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden;margin:4px 0 2px}
-.chan-card .share-fill{height:100%;border-radius:99px;transition:width .4s ease}
-.prom-stat-card{background:linear-gradient(135deg,var(--surface) 0%,var(--sunk) 100%);border:1.5px solid var(--gold-fill);border-radius:20px;padding:18px;margin:14px 0;display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow)}
-.prom-stat-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-.prom-rate-badge{font:800 32px/1 var(--serif);color:var(--gold);display:flex;align-items:baseline;gap:6px}
-.prom-rate-badge small{font:600 12px var(--sans);color:var(--mut)}
-.prom-stat-pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.prom-pill{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
-.prom-pill small{font-size:11.5px;color:var(--mut);font-weight:600}
-.prom-pill b{font:700 15px/1.2 var(--sans);font-variant-numeric:tabular-nums}
 
 /* CRM & Fiche Client */
 .crm-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;transition:box-shadow .2s,transform .15s}
@@ -541,8 +401,6 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .crm-top{display:flex;gap:12px;align-items:flex-start}
 .crm-avatar{width:48px;height:48px;border-radius:16px;background:var(--sunk);color:var(--bx);font:700 18px var(--sans);display:grid;place-items:center;flex:none}
 .crm-fid-banner{background:var(--bx-soft);border:1px solid var(--bx);border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.crm-hist-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
-.crm-hist-item:last-child{border-bottom:none}
 /* Superviseur WhatsApp */
 .banner.warn{background:var(--warn-soft);color:var(--ink)}
 .sv-card{--c:var(--mut);--s:var(--sunk);border-left:4px solid var(--c)}
@@ -580,11 +438,6 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .ctable td{text-align:right;padding:7px 6px;border-top:1px solid var(--line);white-space:nowrap}.ctable tr.cur td{background:var(--bx-soft);font-weight:700}
 .ctable .ok{color:var(--ok);font-weight:700}.ctable .bad{color:var(--bad);font-weight:700}.ctable .faint{color:var(--faint)}
 nav.tabs .in.n7 button{font-size:10px;letter-spacing:-.1px}
-.tfun{gap:9px}.tf{display:flex;flex-direction:column;gap:4px}
-.tf-top{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}.tf-top b{font:800 16px var(--sans);font-variant-numeric:tabular-nums}
-.tf-bar{height:8px;border-radius:9px;background:var(--sunk);overflow:hidden}.tf-bar i{display:block;height:100%;background:var(--bx-fill);border-radius:9px}
-.tf em{font-style:normal;font-size:11.5px;color:var(--mut)}
-.tf.worst .tf-bar i{background:var(--bad)}.tf.worst em{color:var(--bad);font-weight:700}.tf.worst .tf-top span{font-weight:700}
 
 /* ===== Design v2 (17/12) : style clair vert, 4 écrans Direction ===== */
 body.v2{--bg:#eef1ed;--surface:#fff;--sunk:#eef1ed;--ink:#111;--mut:#6b726c;--faint:#9aa19b;--line:#e3e7e2;--bx:#111;--bx-fill:#111;--bx-soft:#eef1ed;--on-bx:#fff;--hero:#2f5a2a;--hero-mut:#d9e8d2;--gold:#2f7d3a;--gold-fill:#2f7d3a;--gold-soft:#e6f0e3;--ok:#2f7d3a;--ok-soft:#e6f0e3;--serif:var(--sans);--shadow:0 6px 18px rgba(0,0,0,.05);color-scheme:light;background:#eef1ed;color:#111}
@@ -592,10 +445,8 @@ body.v2 header{background:#eef1ed;border-bottom:0}
 body.v2 #themeBtn{display:none}
 body.v2 .brand{color:#2f5a2a}
 body.v2 h1,body.v2 h2{font-family:var(--sans);font-weight:800;letter-spacing:-.3px}
-body.v2 :is(.card,.kpi,.alerts,.funnel,.db-card,.cash div,.bars){border:0;border-radius:22px;box-shadow:var(--shadow)}
 body.v2 .btn{border-radius:99px}
 body.v2 .btn.pri{background:#111;border-color:#111;color:#fff}
-body.v2 .s-back{display:none}
 body.v2 .wrap{padding-bottom:118px}
 body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 @media (max-width:999px){
@@ -672,11 +523,6 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
     </div>
-    <div class="seg" role="group" aria-label="Espace" id="seg" hidden>
-      <button data-role="ceo" aria-pressed="true">Direction</button>
-      <button data-role="sales" aria-pressed="false">Commercial</button>
-      <button data-role="driver" aria-pressed="false">Livreur</button>
-    </div>
   </header>
   <div id="banner"></div>
   <main id="view"></main>
@@ -691,11 +537,6 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 <script>
 /* ---------- Réglages ---------- */
-const SHEET_ID = "1pTd-mhmjUVUYX1tDb37XChKd23ATgKYhuW9rpLq2Flo";
-const SERVER = "Google Sheets";
-const RANGE = "Commandes!A2:Q";
-const VRANGE = "Visites!A2:K";
-const TRANGE = "Équipe!A2:E";
 const STATUTS = ["Prospect", "Nouvelle", "Confirmée", "En livraison", "Reprogrammée", "Injoignable", "Échec", "Livrée", "Annulée"];
 const PAIEMENTS = ["Espèces", "Orange Money", "Moov Money"];
 const API = "https://script.google.com/macros/s/AKfycbxudwbiZxBeTqbPU5XxCkAx1KsCuzcA8Y3qEbTEERqQ8IB6XX4hDwH7Cs3o8l9Sv8G0/exec";
@@ -736,7 +577,7 @@ const ICONS = {
 };
 const ROLES = {
   ceo:    [["s", "Aujourd'hui"], ["orders", "Commandes"], ["argent", "Argent"], ["ced", "Cédric"], ["plus", "Plus"]],
-  sales:  [["day", "Ma journée"], ["wa", "WhatsApp"], ["home", "Accueil"], ["orders", "Commandes"], ["clients", "Clients"], ["ai", "Assistant"]],
+  sales:  [["day", "Aujourd'hui"], ["orders", "Commandes"], ["wa", "WhatsApp"], ["clients", "Clients"], ["ai", "Assistant"]],
   driver: [["runs", "Livraisons"], ["history", "Historique"]]
 };
 const I_WA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
@@ -778,7 +619,6 @@ const today = () => startOfDay(new Date());
 const sameDay = (a, b) => a && b && startOfDay(a).getTime() === startOfDay(b).getTime();
 const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / DAY);
 const fmtDate = d => d ? d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }) + " · " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
-const nowStamp = () => new Date().toLocaleString("fr-FR").replace(",", "");
 function waNumber(t) {
   let d = String(t || "").replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2);
@@ -790,7 +630,6 @@ const telLink = t => "tel:+" + waNumber(t);
 const mapLink = o => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((o.lieu || "") + ", " + (/ouaga/i.test(o.zone) ? "Ouagadougou" : "Burkina Faso"));
 const is = (o, re) => re.test(o.statut || "");
 const isProspect = o => is(o, /^prosp/i);
-const isClosed = o => is(o, /^(livr|annul)/i);
 const isToDeliver = o => is(o, /^(confirm|en livr|reprog)/i);
 const isProblem = o => is(o, /^(injoig|échec|echec)/i);
 const canRelance = o => isProspect(o) || is(o, /^(nouv|injoig|échec|echec)/i);
@@ -874,18 +713,6 @@ function toast(t) {
 /* ---------- Bannière / erreurs ---------- */
 function banner(html, kind = "err") { document.getElementById("banner").innerHTML = html ? `<div class="banner ${kind}">${html}</div>` : ""; }
 function errorCopy(e) { return esc((e && e.message) || "Erreur"); }
-function errorCopyOld(e) {
-  switch (e && e.code) {
-    case "needs_reauth": return "Ta connexion Google Sheets a expiré. Reconnecte Google Sheets dans claude.ai → Paramètres → Connecteurs, puis touche Actualiser.";
-    case "server_not_connected": return "Google Sheets n'est pas connecté. Ajoute le connecteur Google Sheets dans claude.ai → Paramètres → Connecteurs.";
-    case "selection_required": return "Plusieurs connecteurs Google Sheets existent : choisis celui à utiliser dans la fenêtre de Claude.";
-    case "not_in_manifest": case "approval_required": return "L'accès à Google Sheets n'a pas été autorisé pour cette page. Touche Actualiser et accepte la demande.";
-    case "blocked_by_policy": return "Ton organisation bloque l'accès à Google Sheets depuis cette page.";
-    case "server_unavailable": case "upstream_error": return "Google Sheets ne répond pas pour le moment (connexion lente ?). Les dernières données restent affichées.";
-    case "tool_error": return "Google Sheets a refusé la demande : " + esc(e.message || "");
-    default: return "Impossible de joindre Google Sheets pour le moment.";
-  }
-}
 
 /* ---------- Serveur (Google Apps Script, branché au Google Sheet) ---------- */
 async function api(action, p, tries = 2) {
@@ -1029,15 +856,11 @@ function renderLogin(msg) {
 function logout(msg) { store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
 function startTab(r) {
   const tabs = ROLES[r].map(x => x[0]), saved = String(store("ws_tab") || "").split("|");
-  return "s"; // mode simple : tout le monde ouvre sur le parcours pas à pas
-  if (saved[1] === dayKey() && tabs.includes(saved[0])) return saved[0];
-  if (r === "sales" && store("ws_dayDone") === dayKey()) return "home";
-  return tabs[0];
+  return tabs[0]; // 18/12 : chacun ouvre sur son premier écran (Direction : Aujourd'hui)
 }
 function start(r) {
   realRole = r.role; myName = r.nom; role = r.role; tab = startTab(role);
   if (realRole === "driver") me = myName;
-  document.getElementById("seg").hidden = true; // 18/12 : Direction reste toujours dans le design 4 écrans (plus de bascule vers les anciens écrans)
   document.getElementById("hdr").hidden = false; document.getElementById("nav").hidden = false;
   render(); load();
 }
@@ -1046,64 +869,8 @@ function start(r) {
 const livreurs = () => drivers.slice();
 let dirSourceFilter = "all";
 let tunProd = ""; // produit affiché dans « Tunnel aujourd'hui » ("" = celui qui a le plus de visites)
-function tunProds() {
-  const t0 = startOfDay(today()).getTime(), c = {};
-  visits.forEach(v => { if (v.date && startOfDay(v.date).getTime() === t0 && v.produit) c[v.produit] = (c[v.produit] || 0) + 1; });
-  return Object.keys(c).sort((a, b) => c[b] - c[a]).map(k => ({ p: k, n: c[k] }));
-}
-function tunCur() { const l = tunProds(); return tunProd && l.some(x => x.p === tunProd) ? tunProd : (l[0] ? l[0].p : ""); }
 
-function channelStats() {
-  const sources = ["WhatsApp direct", "Tunnel", "Appel", "Bouche-à-oreille", "Autre"];
-  const realOrders = orders.filter(o => !isProspect(o) && !isPromise(o));
-  const totalDelivered = realOrders.filter(o => is(o, /^livr/i));
-  const totalDeliveredCA = totalDelivered.reduce((s, o) => s + (o.prix || 0), 0);
-  const totalOrdersCA = realOrders.reduce((s, o) => s + (o.prix || 0), 0);
 
-  return sources.map(src => {
-    const list = realOrders.filter(o => (o.source || "Tunnel") === src);
-    const delivered = list.filter(o => is(o, /^livr/i));
-    const ca = delivered.reduce((s, o) => s + (o.prix || 0), 0);
-    const potential = list.reduce((s, o) => s + (o.prix || 0), 0);
-    const delivRate = list.length ? Math.round((delivered.length / list.length) * 100) : 0;
-    const share = totalDeliveredCA > 0 ? Math.round((ca / totalDeliveredCA) * 100) : (totalOrdersCA > 0 ? Math.round((potential / totalOrdersCA) * 100) : 0);
-    const avgBasket = delivered.length ? Math.round(ca / delivered.length) : (list.length ? Math.round(potential / list.length) : 0);
-
-    return {
-      source: src,
-      count: list.length,
-      deliveredCount: delivered.length,
-      ca,
-      potential,
-      delivRate,
-      share,
-      avgBasket
-    };
-  }).filter(c => c.count > 0 || c.source === "Tunnel" || c.source === "WhatsApp direct");
-}
-
-function promiseStats() {
-  const isOrWasPromesse = o => isPromise(o) || o.etape === "Promesse d'achat" || /\[Convertie en commande/i.test(o.note || "") || /\[Annulée:.*\]/i.test(o.note || "") || o.statut === "Promesse";
-  const all = orders.filter(isOrWasPromesse);
-  const active = all.filter(o => isPromise(o) && !is(o, /^annul/i));
-  const due = active.filter(o => isPromiseDue(o));
-  const converted = all.filter(o => !isPromise(o) && !is(o, /^annul/i) && (o.statut === "Confirmée" || o.statut === "En livraison" || is(o, /^livr/i) || /\[Convertie/i.test(o.note || "")));
-  const cancelled = all.filter(o => is(o, /^annul/i));
-  const convRate = all.length ? Math.round((converted.length / all.length) * 100) : 0;
-  const convertedCA = converted.reduce((s, o) => s + (o.prix || 0), 0);
-  const convertedDeliveredCA = converted.filter(o => is(o, /^livr/i)).reduce((s, o) => s + (o.prix || 0), 0);
-
-  return {
-    total: all.length,
-    active: active.length,
-    due: due.length,
-    converted: converted.length,
-    cancelled: cancelled.length,
-    convRate,
-    convertedCA,
-    convertedDeliveredCA
-  };
-}
 
 function stats(srcFilter = dirSourceFilter) {
   const now = new Date(), t0 = today();
@@ -1303,14 +1070,6 @@ function forgotten() {
 
 /* ---------- Rendu : éléments communs ---------- */
 const empty = msg => `<div class="empty">${msg}</div>`;
-function statusSelect(o) {
-  return `<select class="sel" data-act="status" aria-label="Statut">${STATUTS.map(s => `<option ${s === o.statut ? "selected" : ""}>${s}</option>`).join("")}${STATUTS.includes(o.statut) ? "" : `<option selected>${esc(o.statut)}</option>`}</select>`;
-}
-function driverSelect(o) {
-  const names = livreurs(); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
-  if (!names.length) return `<button class="btn small ghost" data-go="team">Ajouter un livreur</button>`;
-  return `<select class="sel" data-act="driver" aria-label="Livreur"><option value="">Livreur…</option>${names.map(n => `<option ${n === o.livreur ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
-}
 
 /* ---------- Bulles : cartes simples et feuille d'actions ---------- */
 const SV = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -1540,45 +1299,6 @@ function orderCard(o, opts = {}) {
 
 /* ---------- Direction : revue du matin, une étape à la fois ---------- */
 const dayKey = () => today().toISOString().slice(0, 10);
-let reviewStep = store("ws_review") === dayKey() ? -1 : 0;
-function reviewSteps() {
-  const t0 = today(), y0 = new Date(t0.getTime() - DAY), real = orders.filter(o => !isProspect(o));
-  const delY = orders.filter(o => o.payeLe && sameDay(o.payeLe, y0) && !is(o, /^annul/i));
-  const ordY = real.filter(o => sameDay(o.date, y0)), proY = orders.filter(o => isProspect(o) && sameDay(o.date, y0));
-  const sum = l => l.reduce((s, o) => s + o.prix, 0);
-  const byMode = PAIEMENTS.map(m => [m, sum(delY.filter(o => o.paiement === m))]).filter(x => x[1]);
-  const prod = {}; ordY.forEach(o => { prod[o.produit] = (prod[o.produit] || 0) + 1; });
-  const top = Object.entries(prod).sort((a, b) => b[1] - a[1])[0];
-  const fu = funnel(y0), fmax = Math.max(1, fu.total), worst = fu.steps.slice(1).map((x, i) => ({ l: x.l, lost: fu.steps[i].n - x.n })).sort((a, b) => b.lost - a.lost)[0];
-  const al = alerts();
-  const toDay = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0);
-  const tomorrow = orders.filter(o => isToDeliver(o) && sameDay(deliveryDate(o), new Date(t0.getTime() + DAY)));
-  const b = salesBuckets();
-  const fact = (l, v) => `<div class="fact"><span>${l}</span><b>${v}</b></div>`;
-  return [
-    { q: "Hier, on a encaissé", big: F(sum(delY)), body: `<div class="facts">${fact("Paiements reçus", delY.length)}${byMode.map(([m, v]) => fact(m, F(v))).join("")}${fact("Échecs de livraison hier", orders.filter(o => is(o, /^(échec|echec)/i) && /Échec/.test(o.note) && o.note.includes(y0.toLocaleDateString("fr-FR"))).length)}</div>`,
-      say: delY.length ? "" : "Aucune livraison marquée « Livrée » hier. Si des colis sont partis, demande aux livreurs de les valider dans leur app." },
-    { q: "Hier, on a reçu", big: ordY.length + " commande" + (ordY.length > 1 ? "s" : ""), body: `<div class="facts">${fact("Valeur des commandes", F(sum(ordY)))}${fact("Prospects (numéro laissé)", proY.length)}${top ? fact("Produit le plus demandé", esc(top[0])) : ""}${fact("Déjà livrées sur ces commandes", ordY.filter(o => is(o, /^livr/i)).length)}</div>` },
-    { q: "Le tunnel hier", big: fu.total + " visiteur" + (fu.total > 1 ? "s" : ""), body: fu.total ? `<div class="funnel" style="border:0;padding:0">${fu.steps.map(x => `<div class="fstep"><span>${esc(x.l)}</span><div class="ftrack"><span style="width:${Math.round(x.n / fmax * 100)}%"></span></div><b>${x.n} <i>${Math.round(x.n / fmax * 100)}%</i></b></div>`).join("")}</div>` : empty("Pas de visite enregistrée hier."),
-      say: worst && worst.lost > 0 ? `C'est avant « ${worst.l} » qu'on perd le plus de monde (${worst.lost} personne${worst.lost > 1 ? "s" : ""}).` : "" },
-    { q: "Ce qui bloque ce matin", big: al.length ? al.reduce((n, a) => n + a.n, 0) + " point" + (al.length > 1 ? "s" : "") : "Rien 👍", body: al.length ? `<div class="facts">${al.map(a => fact(esc(a.t), a.n)).join("")}</div>` : "" },
-    { q: "Au programme aujourd'hui", big: toDay.length + " livraison" + (toDay.length > 1 ? "s" : ""), body: `<div class="facts">${fact("À encaisser si tout est livré", F(sum(toDay)))}${fact("Dont sans livreur", toDay.filter(o => !o.livreur).length)}${fact("Commandes à confirmer", b.call.length)}${fact("Relances à envoyer", b.relance.length)}${fact("Livraisons prévues demain", tomorrow.length)}</div>` },
-    { q: "L'équipe aujourd'hui", big: livreurs().length + " livreur" + (livreurs().length > 1 ? "s" : ""), body: livreurs().length ? `<div class="facts">${livreurs().map(n => fact(esc(n), toDay.filter(o => o.livreur === n).length + " à livrer")).join("")}</div>` : empty("Ajoute tes livreurs dans l'onglet Équipe pour leur attribuer des commandes."),
-      say: toDay.filter(o => !o.livreur).length ? "Attribue les livraisons sans livreur avant 9 h pour qu'ils partent tôt." : "" }
-  ];
-}
-function renderReview() {
-  const st = reviewSteps(), i = Math.min(reviewStep, st.length - 1), x = st[i], last = i === st.length - 1;
-  return `<h1>Revue du matin</h1><p class="sub">${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · étape ${i + 1} sur ${st.length}</p>
-    <section class="review" aria-live="polite">
-      <div class="dots" aria-hidden="true">${st.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
-      <div><div class="q">${x.q}</div><div class="big">${x.big}</div></div>
-      ${x.body || ""}
-      ${x.say ? `<div class="say">${x.say}</div>` : ""}
-      <div class="nav">${i > 0 ? `<button class="btn ghost" data-rev="${i - 1}">← Retour</button>` : `<button class="btn ghost" data-rev="end">Passer</button>`}
-        <button class="btn pri" data-rev="${last ? "end" : i + 1}">${last ? "Ouvrir le tableau de bord" : "Suivant →"}</button></div>
-    </section>`;
-}
 /* ---------- Mode simple (07/12/2026) : chaque écran = 1 phrase + 1 bouton, pour les 3 rôles ----------
    Onglet virtuel "s" = parcours pas à pas (Direction : « pendant ton absence » ; Commerciale : un client à la fois ;
    Livreur : une livraison à la fois). Onglet virtuel "ov" = vue d'ensemble (une ligne = une phrase).
@@ -1598,442 +1318,14 @@ const nb = (n, un, plusieurs) => n + " " + (n > 1 ? (plusieurs || un + "s") : u
 const nF = n => F(n).replace(/ /g, " "); // montant jamais coupé en fin de ligne
 const firstName = () => esc(myName ? myName.split(" ")[0] : "");
 const hello = () => { const h = new Date().getHours(); return h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"; };
-function absText(ms) {
-  const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  return d >= 1 ? nb(d, "jour") : h >= 1 ? h + " h" + (m % 60 >= 5 && h < 5 ? " " + String(m % 60).padStart(2, "0") : "") : nb(Math.max(m, 1), "minute");
-}
-function waPeopleSince(t) {
-  if (!svData || !svData.last) return null;
-  const tels = new Set();
-  (svData.msgs || []).forEach(r => { const at = new Date(r[0]); if (r[3] === "IN" && !isNaN(at) && at.getTime() >= t) tels.add(String(r[1])); });
-  return tels.size;
-}
-const telA = (tel, l) => tel ? `<a class="linkbtn s-link" href="tel:${esc(String(tel).replace(/[^\d+]/g, ""))}">${l || "📞 Appeler"}</a>` : "";
 const who = o => esc(o.nom || o.lieu || "Client");
-const prodLine = o => esc(o.produit) + (o.qte > 1 ? " x" + o.qte : "") + " · " + (o.prix ? nF(o.prix) : "prix ?");
 
 /* --- Direction --- */
 /* --- Groupe WhatsApp « Agent WillShop » (09/12) : #cmd et #payé traités par le Sheet, résultat affiché ici --- */
-function agentScreens(since) {
-  if (!agentInfo) return [];
-  const rows = (agentInfo.rows || []).map(r => ({ at: new Date(r[0]), qui: r[1], msg: r[2], res: r[3] })).filter(r => r.at.getTime() >= since && !/^💬/.test(r.res)).reverse(); // 💬 = simple discussion avec l'IA
-  if (!rows.length) return [];
-  const ok = rows.filter(r => /^✅/.test(r.res)), ko = rows.filter(r => !/^✅/.test(r.res));
-  const S = [{ text: "🤖 Agent WhatsApp : " + nb(rows.length, "message") + " traité" + (rows.length > 1 ? "s" : "") + ".<br>" + ok.slice(0, 4).map(r => esc(r.res)).join("<br>") + (ok.length > 4 ? "<br>… et " + (ok.length - 4) + " autre(s)" : ""), btn: "Suivant", g: "agt", tl: "✅ " + ok.length + (ko.length ? " · ❌ " + ko.length : "") }];
-  ko.forEach(r => S.push({ key: "agt" + r.at.getTime(), text: "❌ « " + esc(r.msg.slice(0, 120)) + " »<br>" + esc(r.res.replace(/^❌\s*/, "")) + "<br><small>Envoyé par " + esc(r.qui) + ". Corrige et renvoie dans le groupe.</small>", btn: "Vu", act: "later:agt" + r.at.getTime(), g: "agt" }));
-  return S;
-}
-function ceoScreens() {
-  const now = Date.now(), t0 = today(), y0 = new Date(t0.getTime() - DAY), h = new Date().getHours();
-  const since = sSince && now - sSince < 14 * DAY ? sSince : t0.getTime() - DAY;
-  const after = d => d && d.getTime() >= since;
-  const S = [];
-  S.push({ text: sSince ? "Bonne arrivée " + firstName() + " 👋<br>Ça fait " + absText(now - sSince) + " depuis ta dernière visite." : hello() + " " + firstName() + " 👋", btn: "Voir ce qui s'est passé", hello: true });
-  const wa = waPeopleSince(since);
-  S.push({ text: wa === null ? (svLoading || (!svData && !svErr) ? "Lecture de WhatsApp…" : "WhatsApp n'est pas connecté.<br>Je ne peux pas compter les messages.")
-    : wa ? "Pendant ton absence,<br>" + nb(wa, "personne") + (wa > 1 ? " t'ont écrit" : " t'a écrit") + " sur WhatsApp." : "Personne n'a écrit sur WhatsApp pendant ton absence.", btn: "Suivant", g: "wa", tl: wa === null ? "pas connecté" : nb(wa, "personne") });
-  // Tunnel : visites, numéros laissés, commandes, puis chaque client du tunnel qui veut être livré
-  const vis = visits.filter(v => after(v.date));
-  const tun = orders.filter(o => (o.source || "Tunnel") === "Tunnel" && after(o.date) && !is(o, /^annul/i) && !isPromise(o));
-  const tCmd = tun.filter(o => !isProspect(o)), tPro = tun.filter(o => isProspect(o));
-  if (vis.length || tun.length) {
-    const pc = {}; [...vis, ...tun].forEach(x => { if (x.produit) pc[x.produit] = (pc[x.produit] || 0) + 1; });
-    const top = Object.keys(pc).sort((a, c) => pc[c] - pc[a])[0], nom = top && Object.keys(pc).length === 1 ? "Tunnel " + esc(top) : "Tunnels";
-    S.push({ text: "🌐 " + nom + " depuis ta dernière visite :<br>" + nb(vis.length, "personne") + (vis.length > 1 ? " l'ont ouvert" : " l'a ouvert") + ",<br>" + (tCmd.length ? nb(tCmd.length, "commande") : "aucune commande") + (tPro.length ? ", " + nb(tPro.length, "numéro") + " laissé" + (tPro.length > 1 ? "s" : "") + " sans finir" : "") + ".", btn: "Suivant", g: "tun", tl: nb(vis.length, "visite") + " · " + nb(tCmd.length, "commande") });
-    tCmd.filter(o => is(o, /^nouv/i)).forEach(o => S.push({ key: "tun" + o.row,
-      text: "🛒 " + (o.nom ? "<b>" + esc(o.nom) + "</b>" : "Un client") + " veut sa livraison" + (o.lieu ? " à " + esc(o.lieu) : "") + (o.jour ? ", " + esc(o.jour.toLowerCase()) : "") + ".<br>" + prodLine(o),
-      btn: "Écrire sur WhatsApp", href: waLink(o.tel, msgFor(o, taskFor(o))), attr: `data-swa="${o.row}" data-sdo="tun${o.row}"`, links: [telA(o.tel)], later: true, g: "tun" }));
-  }
-  const nouv = orders.filter(o => !isProspect(o) && !isPromise(o) && !is(o, /^annul/i) && after(o.date) && !tagsOf(o).includes(AUTO_TAG)).length;
-  S.push({ text: nouv ? nb(nouv, "nouvelle commande", "nouvelles commandes") + " depuis ta dernière visite." : "Pas de nouvelle commande depuis ta dernière visite.", btn: "Suivant", g: "cmd", tl: nouv ? nb(nouv, "nouvelle", "nouvelles") : "rien de nouveau" });
-  orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).forEach(o => S.push({ key: "ia" + o.row,
-    text: "🤖 L'IA a trouvé une commande dans WhatsApp :<br><b>" + who(o) + "</b><br>" + prodLine(o) + (o.lieu ? "<br>" + esc(o.lieu) : "") + "<br>C'est bon ?",
-    btn: "✅ Oui, c'est bon", attr: `data-iaok="${o.row}"`, links: [`<button class="linkbtn s-link" data-iaedit="${o.row}">Corriger</button>`, `<button class="linkbtn s-link" data-iano="${o.row}">Pas une commande</button>`], g: "cmd" }));
-  S.push(...agentScreens(since));
-  const liv = orders.filter(o => is(o, /^livr/i) && after(o.livreeLe)).length;
-  const reste = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length;
-  S.push({ text: (liv ? nb(liv, "livraison") + " faite" + (liv > 1 ? "s" : "") + " pendant ton absence." : "Aucune livraison faite pendant ton absence.") + "<br>" + (reste ? "Il reste " + nb(reste, "livraison") + " pour aujourd'hui." : "Plus rien à livrer aujourd'hui 👍"), btn: "Suivant", g: "liv", tl: reste ? "reste " + reste + " à livrer" : "tout est livré" });
-  const cash = orders.filter(o => o.payeLe && after(o.payeLe) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
-  const cashJ = orders.filter(o => o.payeLe && sameDay(o.payeLe, t0) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
-  S.push({ text: (cash ? "💰 " + nF(cash) + " encaissés pendant ton absence." : "Pas d'argent encaissé pendant ton absence.") + (cashJ && cashJ !== cash ? "<br>Total aujourd'hui : " + nF(cashJ) + "." : ""), btn: "Suivant", g: "cash", tl: nF(cashJ || cash) + " encaissés" });
-  caisse().aValider.forEach(r => S.push({ key: "rem" + r.id, text: `${esc(r.livreur)} dit avoir remis ${nF(r.montant)}.`, btn: "Reçu ✓", act: "remok:" + r.id, links: [`<button class="linkbtn s-link" data-s="remko:${r.id}">Pas reçu</button>`], later: true, g: "cash" }));
-  const noDriver = orders.filter(o => isToDeliver(o) && !o.livreur && (deliveryDate(o) || 0) <= t0.getTime() + DAY).length;
-  if (noDriver) S.push({ key: "nodriver", text: nb(noDriver, "livraison") + (noDriver > 1 ? " n'ont" : " n'a") + " pas de livreur.", btn: "Choisir le livreur", act: "todo:assign", later: true, g: "liv" });
-  const late = orders.filter(o => is(o, /^nouv/i) && o.date && now - o.date.getTime() > 2 * 3600000).length;
-  if (late) S.push({ key: "late", text: nb(late, "client") + (late > 1 ? " attendent" : " attend") + " un appel depuis plus de 2 h.", btn: "Voir qui appeler", act: "todo:call", later: true, g: "cmd" });
-  stockStats().filter(x => x.dispo <= 0).forEach(x => S.push({ key: "stk" + x.produit, text: `${esc(x.produit)} : stock épuisé.`, btn: "Voir le stock", act: "tab:stock", later: true, g: "stk" }));
-  if (h < 18 && pubFor(y0) === null) S.push({ key: "puby", text: "La pub d'hier n'est pas notée.", btn: "Noter la pub", act: "tab:camp", later: true, g: "stk" });
-  if (h >= 18 && pubFor(t0) === null) S.push({ key: "pubt", text: "Note la pub d'aujourd'hui.", btn: "Noter la pub", act: "tab:camp", later: true, g: "stk" });
-  S.push({ text: "C'est tout pour le moment 👍", end: true });
-  return S;
-}
 /* --- Commerciale --- */
-function salesScreens() {
-  const b = salesBuckets(), S = [], mins = new Date().getHours() * 60 + new Date().getMinutes();
-  const items = SALES_STEPS.flatMap(s => b[s.k].map(x => ({ s, o: x.o, t: x.t })));
-  S.push({ text: hello() + " " + firstName() + " 👋<br>" + (items.length ? nb(items.length, "client") + (items.length > 1 ? " t'attendent." : " t'attend.") : "Rien à faire pour le moment."), btn: items.length ? "Commencer" : "Suivant", hello: true });
-  S.push(...agentScreens(Date.now() - 12 * 3600000));
-  const tk = myTasks(myName);
-  CR_HOURS.filter(h => mins >= h * 60 && mins < (h + 2) * 60 && !tk.some(t => t.type === "cr" && Number(t.cle) === h))
-    .forEach(h => S.push({ key: "cr" + h, text: "Il est " + h + " h passées.<br>Envoie le compte-rendu au groupe.", btn: "Envoyer au groupe", attr: `data-cr="${h}" data-sdo="cr${h}"`, later: true, g: "cr" }));
-  items.forEach(({ s, o, t }) => {
-    const msg = msgFor(o, t);
-    S.push({ key: "c" + o.row, text: "<b>" + who(o) + "</b><br>" + prodLine(o) + (o.lieu && o.nom ? "<br>" + esc(o.lieu) : "") + "<br><span class=\"s-tag\">" + esc(t && t.label || s.t) + "</span>",
-      btn: "Écrire sur WhatsApp", href: waLink(o.tel, msg), attr: `data-swa="${o.row}"`,
-      links: [telA(o.tel), s.k === "call" ? `<button class="linkbtn s-link" data-sconf="${o.row}">C'est confirmé ✓</button>` : ""].filter(Boolean), later: true, g: s.k });
-  });
-  S.push({ text: "Bravo " + firstName() + ", tout est fait 👏", end: true });
-  return S;
-}
 /* --- Livreur --- */
-function driverCash() {
-  const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));
-  const all = driverOrders().filter(o => o.payeLe && /esp/i.test(o.paiement) && o.payePar === (me || o.payePar) && !o.remisLe && !is(o, /^annul/i));
-  return { cash: all.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0), declared: all.filter(o => pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0) };
-}
-function driverScreens() {
-  const t1 = today().getTime() + DAY, S = [];
-  const now = driverOrders().filter(o => isToDeliver(o) && (deliveryDate(o) || 0) < t1).sort((a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
-  S.push({ text: hello() + " " + firstName() + " 👋<br>" + (now.length ? nb(now.length, "livraison") + " aujourd'hui." : "Pas de livraison pour le moment."), btn: now.length ? "Première livraison" : "Suivant", hello: true });
-  now.forEach((o, k) => {
-    const m = sMode[o.row], base = "<b>" + esc(o.lieu || o.zone || "Adresse ?") + "</b><br>" + prodLine(o) + (o.nom ? "<br>" + esc(o.nom) : "");
-    if (m === "pay") S.push({ g: "liv", key: "d" + o.row, text: base + "<br>Le client a payé comment ?", multi: PAIEMENTS.map(p => `<button class="btn pri s-btn" data-sdpay="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
-    else if (m === "fail") S.push({ g: "liv", key: "d" + o.row, text: base + "<br>Pourquoi pas livrée ?", multi: MOTIFS.map(p => `<button class="btn s-btn" data-sfail="${o.row}|${esc(p)}">${esc(p)}</button>`), links: [`<button class="linkbtn s-link" data-smode="${o.row}|">Annuler</button>`] });
-     else S.push({ g: "liv", tl: nb(now.length, "livraison"), key: "d" + o.row, text: "Livraison " + (k + 1) + " sur " + now.length + "<br>" + base, btn: "Livrée ✓", attr: o.payeLe ? `data-spaid="${o.row}"` : `data-smode="${o.row}|pay"`,
-      sec: o.tel ? `<a class="btn s-btn" href="tel:${esc(String(o.tel).replace(/[^\d+]/g, ""))}">📞 Appeler le client</a>` : "",
-      links: [`<button class="linkbtn s-link" data-smode="${o.row}|fail">Pas livrée</button>`], later: true });
-  });
-  const c = driverCash();
-  if (realRole === "driver" && c.cash > 0) S.push({ key: "cash", text: "Tu as " + nF(c.cash) + " en espèces à remettre à Wilfried.", btn: "J'ai remis " + nF(c.cash), attr: `data-sremise="1"`, later: true, g: "cash", tl: nF(c.cash) + " à remettre" });
-  else if (c.declared > 0) S.push({ text: "Wilfried doit confirmer tes " + nF(c.declared) + ".", btn: "Suivant", g: "cash", tl: "en attente" });
-  S.push({ text: now.length ? "C'est tout pour le moment 👍" : "Tout est livré 👏", end: true });
-  return S;
-}
-function simpleScreens() {
-  const r = role === realRole ? role : role;
-  const all = r === "driver" ? driverScreens() : r === "sales" ? salesScreens() : ceoScreens();
-  return all.filter(x => !x.key || !sDone.has(x.key));
-}
-const GRP = { wa: ["💬", "WhatsApp", "#0B6E4F"], tun: ["🌐", "Tunnel", "#2E5B2A"], cmd: ["🛒", "Commandes", "#1F3A5F"], liv: ["🛵", "Livraisons", "#A4470B"],
-  cash: ["💰", "Argent", "#7A5A0C"], agt: ["🤖", "Agent WhatsApp", "#3B3B6B"], stk: ["📦", "Stock et pub", "#5A2A24"], cr: ["📝", "Comptes-rendus", "#5A2A24"],
-  jour: ["🛵", "", "#A4470B"], call: ["📞", "", "#1F3A5F"], promesse: ["🤝", "", "#4A3B6B"], relance: ["🔁", "", "#0B6E4F"], veille: ["🌙", "", "#2D4A5A"],
-  hot: ["🔥", "", "#B0301E"], problem: ["⚠️", "", "#8A1F1F"], assign: ["👤", "", "#5A4A1E"], fid: ["💝", "", "#800020"] };
-const grpOf = (k, r) => { const g = GRP[k] || ["•", k, "#800020"], st = SALES_STEPS.find(x => x.k === k); return [g[0], g[1] || (st ? st.t : k), g[2]]; };
-function simpleGroups(all) {
-  const G = [];
-  all.forEach(x => { if (!x.g) return; let g = G.find(y => y.id === x.g); if (!g) G.push(g = { id: x.g, n: 0, list: [] }); g.list.push(x); if (x.key) g.n++; if (!g.tl && x.tl) g.tl = x.tl; });
-  return G;
-}
-function renderTiles(all) {
-  const G = simpleGroups(all), hi = all.find(x => x.hello), end = all.find(x => x.end);
-  const left = G.filter(g => !sSeen.has(g.id)), first = (left.find(g => g.n) || left[0] || {}).id;
-  const sub = left.length ? nb(left.length, "chose") + " à voir. Commence par la tuile dorée." : "Tu as fait le tour 👍 " + (end ? end.text.replace(/<[^>]+>/g, " ") : "");
-  return `<p class="tg-h">${hi ? hi.text.replace(/<br>.*/, "") : ""}</p><p class="tg-sub">${hi && /<br>/.test(hi.text) ? hi.text.replace(/^.*?<br>/, "") + "<br>" : ""}${sub}</p>
-    <div class="tg">${G.map(g => { const [ic, lb, c] = grpOf(g.id), done = sSeen.has(g.id);
-      return `<button class="tl${done ? " done" : ""}${g.id === first ? " first" : ""}" data-s="grp:${g.id}" style="background:${c}">${g.id === first ? '<span class="here">Commence ici</span>' : ""}<span class="ic">${ic}</span>${done ? '<span class="bd">✓</span>' : g.n ? `<span class="bd">${g.n}</span>` : ""}<span class="lb">${esc(lb)}</span>${g.tl ? `<span class="ln">${g.tl}</span>` : ""}</button>`; }).join("")}</div>
-    <button class="btn ${left.length ? "" : "pri "}s-btn" data-s="ov" style="margin:18px auto 0;display:flex;justify-content:center">Vue d'ensemble</button>
-    ${sSeen.size ? `<p class="sub" style="text-align:center"><button class="linkbtn" data-s="restart">Tout remettre à zéro</button></p>` : ""}
-    <p class="sub" style="text-align:center;margin-top:24px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`;
-}
 /* --- Tableau de bord Direction (09/12) : remplace les tuiles. Tout d'un coup : argent, commandes du jour, relances, stock --- */
-function renderDash() {
-  const t0 = today(), t1 = t0.getTime() + DAY, on0 = d => d && sameDay(d, t0);
-  const ia = orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i)).length;
-  // Argent
-  const livrees = orders.filter(o => o.livreeLe && on0(o.livreeLe) && is(o, /^livr/i));
-  const enc = orders.filter(o => o.payeLe && on0(o.payeLe) && !is(o, /^annul/i)).reduce((n, o) => n + (Number(o.prix) || 0), 0);
-  const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
-  const pubT = pubFor(t0), pub = pubT || 0, reste = enc - pub - cout;
-  const cs = caisse(), chez = Object.entries(cs.enMain).filter(([, v]) => v.total > 0);
-  const notes = [];
-  if (chez.length) notes.push("Encore " + chez.map(([n, v]) => nF(v.total) + " chez " + esc(n)).join(", ") + " (pas remis).");
-  if (cs.aValider.length) notes.push(`<button class="linkbtn" data-tabgo="home">${nb(cs.aValider.length, "remise")} à confirmer ›</button>`);
-  if (pubT === null) notes.push(`<button class="linkbtn" data-tabgo="camp">Pub du jour pas notée ›</button>`);
-  else if (livrees.length) { const ppv = Math.round(pub / livrees.length); notes.push("Pub par vente : " + nF(ppv) + (ppv <= 2000 ? " ✅" : " ⚠️")); }
-  // Commandes du jour : reçues aujourd'hui, à livrer aujourd'hui, ou livrées aujourd'hui
-  const day = orders.filter(o => !isProspect(o) && !isPromise(o) && ((o.date && on0(o.date)) || (isToDeliver(o) && (deliveryDate(o) || 0) < t1) || (o.livreeLe && on0(o.livreeLe)) || (is(o, /^(injoig|échec|echec)/i) && o.date && t1 - o.date.getTime() < 3 * DAY)));
-  const ST = [["nouv", "Nouvelles", "à appeler", "#2563EB", /^nouv/i], ["conf", "Confirmées", "pas encore parties", "#7C3AED", /^confirm/i], ["road", "En livraison", "", "#D97706", /^(en livr|reprog)/i],
-    ["livr", "Livrées", "", "#2E7D4F", /^livr/i], ["pb", "Injoignables / échec", "", "#B3261E", /^(injoig|échec|echec)/i], ["annul", "Annulées", "", "#8A8079", /^annul/i]]
-    .map(s => ({ s, n: day.filter(o => is(o, s[4])).length }));
-  const tot = ST.reduce((n, x) => n + x.n, 0);
-  const row = (attr, left, n, zero) => `<button class="db-row${zero ? " zero" : ""}" ${attr}>${left}<span class="n">${n}</span><span class="go">›</span></button>`;
-  // Relances
-  const b = salesBuckets(), wa = svData ? svAlerts().length : null;
-  const rel = [["relance", "🔁 Clients à relancer", b.relance.length], ["promesse", "🤝 Promesses pour aujourd'hui", (b.promesse || []).length], ["fid", "⭐ Anciens clients à fidéliser", b.fid.length]];
-  // Stock
-  const st = stockStats().sort((a, c) => (a.dispo - (a.seuil || 0)) - (c.dispo - (c.seuil || 0)));
-  const low = st.filter(x => x.dispo <= (x.seuil || 0)).length;
-  const d = new Date();
-  return `<p class="tg-h">${hello()} ${firstName()} 👋</p><p class="tg-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }))} · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</p>
-  ${(() => { const L = svData && svData.last ? new Date(svData.last).getTime() : 0, m = L ? Math.round((Date.now() - L) / 60000) : 0, h = new Date().getUTCHours(); return L && m >= 90 && h >= 9 && h <= 21 ? `<button class="db-alert" data-tabgo="wa" style="background:#FDECEA;color:#B3261E">🚨 WhatsApp : aucun message depuis <b>${m >= 120 ? Math.round(m / 60) + " h" : m + " min"}</b> · reconnecter ›</button>` : ""; })()}
-  ${pushBanner()}
-  ${pushState === "on" ? `<button class="db-alert" data-tabgo="ced">💬 Cédric${cedNew() ? ` · ${cedNew()} nouveau${cedNew() > 1 ? "x" : ""}` : ""} <b>›</b></button>` : ""}
-  ${ia ? `<button class="db-alert" data-tabgo="home">🤖 Commandes IA à vérifier <b>${ia} ›</b></button>` : ""}
-  <section class="db-card"><h2>💰 Argent du jour</h2>
-    ${(() => { const c = svData && svData.caisse; return c && !c.old ? `<div class="db-money" style="margin-bottom:8px"><div class="m main" style="flex:1"><b>${nF(c.now)}</b><span>💵 en main maintenant</span></div></div><p class="db-note" style="margin:-2px 0 10px">Ton compte de ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes ajoutées " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}${c.ent ? " + entrées " + nF(c.ent) : ""}</p>` : ""; })()}
-    <div class="db-money"><div class="m"><b>${nF(enc)}</b><span>ventes payées du jour</span></div><div class="m"><b>${pubT === null ? "?" : nF(pub)}</b><span>pub</span></div><div class="m"><b style="color:${reste < 0 ? "var(--bad)" : "var(--ok)"}">${nF(reste)}</b><span>il reste*</span></div></div>
-    <p class="db-note">* après pub${cout ? " et coût des produits (" + nF(cout) + ")" : ""}. ${notes.join(" ")}</p></section>
-  <section class="db-card"><h2>🛒 Commandes du jour <span>${tot}</span></h2>
-    ${tot ? `<div class="db-bar">${ST.filter(x => x.n).map(x => `<i style="flex:${x.n};background:${x.s[3]}"></i>`).join("")}</div>` : ""}
-    ${ST.map(x => row(`data-tabgo="orders" data-filter="${x.s[0]}"`, `<i class="dot" style="background:${x.s[3]}"></i>${x.s[1]}${x.s[2] && x.n ? ` <span class="x">${x.s[2]}</span>` : ""}`, x.n, !x.n)).join("")}</section>
-  <section class="db-card"><h2>📞 Relances</h2>
-    ${row('data-tabgo="wa"', "💬 WhatsApp sans réponse", wa === null ? "…" : wa, wa === 0)}
-    ${rel.map(r => row(`data-todo="${r[0]}"`, r[1], r[2], !r[2])).join("")}</section>
-  <section class="db-card"><h2>📦 Stock ${low ? `<span class="bad">${low} bientôt fini${low > 1 ? "s" : ""}</span>` : `<span>ça va</span>`}</h2>
-    ${st.length ? st.map(x => row('data-tabgo="stock"', esc(x.produit), `<span class="${x.dispo <= (x.seuil || 0) ? "bad" : ""}">${x.dispo}${x.dispo <= 0 ? " ⛔" : x.dispo <= (x.seuil || 0) ? " ⚠️" : ""}</span>`)).join("") : '<p class="db-note">Pas de stock noté.</p>'}</section>
-  <div class="db-foot"><button class="btn pri" data-tabgo="ai">🤖 Assistant</button><button class="btn" data-s="ov">Tout le détail</button></div>
-  <p class="sub" style="text-align:center;margin-top:20px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`;
-}
-function renderSimple() {
-  if (role !== "driver" && !svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "s") render(); }), 0);
-  const every = simpleScreens();
-  const gl = sGroup ? every.filter(x => x.g === sGroup) : [];
-  if (sGroup && sGStep >= gl.length) { sSeen.add(sGroup); sGroup = null; }
-  if (!sGroup) return role === "ceo" ? renderToday() : renderTiles(every);
-  const all = gl, i = sGStep, x = all[i], [gic, glb, gc] = grpOf(sGroup);
-  const links = [...(x.links || []), ...(x.later ? [`<button class="linkbtn s-link" data-s="later:${x.key || ""}">Plus tard</button>`] : [])];
-  const main = x.end ? `<button class="btn pri s-btn" data-s="ov">Vue d'ensemble</button><button class="btn s-btn" data-s="restart">Revoir étape par étape</button>`
-    : x.multi ? `<div class="s-multi">${x.multi.join("")}</div>`
-    : x.href ? `<a class="btn pri s-btn" href="${esc(x.href)}" target="_blank" rel="noopener" ${x.attr || ""}>${I_WA} ${x.btn}</a>`
-    : `<button class="btn pri s-btn" ${x.attr || `data-s="${x.act || "next"}"`}>${x.btn}</button>`;
-  return `<section class="simple in-g" aria-live="polite">
-    <div class="tg-head" style="background:${gc}"><button data-s="tiles">‹ Tuiles</button><span>${gic} ${esc(glb)}</span><span>${all.length > 1 ? i + 1 + " / " + all.length : ""}</span></div>
-    <p class="s-text${x.hello ? " s-hello" : ""}">${x.text}</p>
-    ${main}${x.sec || ""}
-    ${links.length ? `<div class="s-links">${links.join("")}</div>` : ""}
-    <div class="s-foot">${i > 0 ? `<button class="linkbtn" data-s="back">← Retour</button>` : "<span></span>"}<button class="linkbtn" data-s="tiles">Toutes les tuiles</button></div>
-  </section>`;
-}
 /* --- Vue d'ensemble : une ligne = une phrase --- */
-function renderOverview() {
-  const t0 = today(), t1 = t0.getTime() + DAY, b = role === "driver" ? null : salesBuckets(), L = [];
-  const row = (go, ic, t, hot) => L.push(`<button class="ov-tile${hot ? " hot" : ""}" ${go}><span class="ic">${ic}</span><span>${t}</span><span class="go">›</span></button>`);
-  if (role === "driver") {
-    const n = driverOrders().filter(o => isToDeliver(o) && (deliveryDate(o) || 0) < t1).length, c = driverCash();
-    const done = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0)).length;
-    row('data-s="restart"', "🛵", n ? nb(n, "livraison") + " à faire aujourd'hui" : "Pas de livraison à faire", n > 0);
-    row('data-tabgo="runs"', "📋", "Liste de mes livraisons");
-    row('data-tabgo="runs"', "💵", c.cash ? nF(c.cash) + " à remettre à Wilfried" : "Pas d'argent à remettre", c.cash > 0);
-    row('data-tabgo="history"', "✅", nb(done, "colis", "colis") + " livré" + (done > 1 ? "s" : "") + " aujourd'hui");
-  } else {
-    const wa = svData ? svAlerts().length : null;
-    const todo = Object.values(b).reduce((n, l) => n + l.length, 0);
-    const toDay = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length;
-    const cashJ = orders.filter(o => o.payeLe && sameDay(o.payeLe, t0) && !is(o, /^annul/i)).reduce((s, o) => s + o.prix, 0);
-    row('data-tabgo="wa"', "💬", wa === null ? "Les discussions WhatsApp" : wa ? nb(wa, "personne") + (wa > 1 ? " attendent" : " attend") + " ta réponse" : "Personne n'attend de réponse", wa > 0);
-    row(role === "sales" ? 'data-s="restart"' : 'data-todo="call"', "🛒", b.call.length ? nb(b.call.length, "commande") + " à confirmer" : todo ? nb(todo, "client") + " à traiter" : "Pas de commande à confirmer", b.call.length > 0);
-    row('data-todo="jour"', "🛵", toDay ? nb(toDay, "livraison") + " à faire aujourd'hui" : "Pas de livraison aujourd'hui");
-    if (role === "ceo") {
-      row('data-tabgo="home"', "💰", nF(cashJ) + " encaissés aujourd'hui");
-      const y0 = new Date(t0.getTime() - DAY), pub = pubFor(y0), ven = orders.filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, y0)).length;
-      row('data-tabgo="camp"', "📢", pub === null ? "Pub d'hier pas notée" : ven ? "Hier, 1 vente t'a coûté " + nF(Math.round(pub / ven)) + " de pub" : "Hier : " + nF(pub) + " de pub, pas de vente livrée", pub === null);
-      const low = stockStats().filter(x => x.dispo <= x.seuil).sort((a, c) => a.dispo - c.dispo)[0];
-      row('data-tabgo="stock"', "📦", low ? esc(low.produit) + (low.dispo <= 0 ? " : stock épuisé" : " : plus que " + low.dispo) : "Stock : tout va bien", low && low.dispo <= 0);
-      const dl = livreurs(), top = dl.map(n => [n, orders.filter(o => o.livreur === n && is(o, /^livr/i) && sameDay(o.livreeLe, t0)).length]).sort((a, c) => c[1] - a[1])[0];
-      row('data-tabgo="team"', "👥", top && top[1] ? esc(top[0]) + " a livré " + nb(top[1], "colis", "colis") + " aujourd'hui" : "L'équipe");
-      row('data-tabgo="home"', "📊", "Tableau complet");
-    } else {
-      row('data-tabgo="clients"', "👤", "Mes clients");
-      row('data-tabgo="home"', "📝", "Mes tâches et comptes-rendus");
-    }
-    row('data-tabgo="ai"', "🤖", "Demande à l'assistant");
-  }
-  return `<h1>Vue d'ensemble</h1><p class="sub">Touche une ligne pour voir le détail.</p><div class="ov-list">${L.join("")}</div>
-    <p class="sub" style="text-align:center;margin-top:18px"><button class="linkbtn" data-s="tiles">← Retour</button></p>`;
-}
-function simpleGo(a) {
-  const i = a.indexOf(":"), k = i < 0 ? a : a.slice(0, i), v = i < 0 ? "" : a.slice(i + 1);
-  if (k === "next") sGStep++;
-  else if (k === "later") { if (v) sDone.add(v); else sGStep++; }
-  else if (k === "back") { if (sGStep > 0) sGStep--; else sGroup = null; }
-  else if (k === "grp") { sGroup = v; sGStep = 0; tab = "s"; }
-  else if (k === "tiles") { if (sGroup && tab === "s") sSeen.add(sGroup); sGroup = null; tab = "s"; }
-  else if (k === "home") { tab = "s"; }
-  else if (k === "restart") { sGroup = null; sGStep = 0; sSeen = new Set(); sDone = new Set(); sMode = {}; tab = "s"; }
-  else if (k === "ov") { tab = "ov"; reviewStep = -1; }
-  else if (k === "remok" || k === "remko") { validateRemise(isNaN(+v) ? v : +v, k === "remko"); return; }
-  else if (k === "tab") { sGStep++; tab = v; }
-  else if (k === "todo") { sGStep++; ordersMode = "todo"; store("ws_omode", "todo"); jumpGroup = v; tab = "orders"; }
-  window.scrollTo(0, 0); render();
-  if (k === "todo") { const el = document.getElementById("grp-" + v); if (el) el.scrollIntoView({ behavior: "smooth" }); }
-}
-function bindSimple() {
-  const find = r => orders.find(o => o.row === Number(r));
-  view.querySelectorAll("[data-s]").forEach(b => b.onclick = () => simpleGo(b.dataset.s));
-  view.querySelectorAll("[data-sdo]").forEach(b => b.addEventListener("click", () => sDone.add(b.dataset.sdo)));
-  view.querySelectorAll("[data-swa]").forEach(b => b.addEventListener("click", () => { const o = find(b.dataset.swa); if (!o) return; sDone.add("c" + o.row); const t = taskFor(o); setTimeout(() => { if (t && t.tok) doneTask(o, t); else render(); }, 600); }));
-  view.querySelectorAll("[data-sconf]").forEach(b => b.onclick = () => { const o = find(b.dataset.sconf); if (o) { sDone.add("c" + o.row); setStatut(o, "Confirmée"); } });
-  view.querySelectorAll("[data-smode]").forEach(b => b.onclick = () => { const [r, m] = b.dataset.smode.split("|"); sMode[r] = m; render(); });
-  view.querySelectorAll("[data-sdpay]").forEach(b => b.onclick = () => { const [r, p] = b.dataset.sdpay.split("|"); const o = find(r); if (o) { delete sMode[r]; delivered(o, p); } });
-  view.querySelectorAll("[data-spaid]").forEach(b => b.onclick = () => { const o = find(b.dataset.spaid); if (o) deliverPaid(o); });
-  view.querySelectorAll("[data-sfail]").forEach(b => b.onclick = () => { const [r, p] = b.dataset.sfail.split("|"); const o = find(r); if (o) { delete sMode[r]; failed(o, p); } });
-  view.querySelectorAll("[data-sremise]").forEach(b => b.onclick = () => { b.disabled = true; b.textContent = "Envoi…"; sDone.add("cash"); declareRemise(); });
-}
-function renderHome() {
-  if (role === "sales") return renderSalesHome();
-  if (reviewStep >= 0) return renderReview();
-  const s = stats(dirSourceFilter), al = alerts(), fu = funnel(today(), tunCur() ? { test: v => v === tunCur() } : null), sb = salesBuckets();
-  const chStats = channelStats(), ps = promiseStats();
-  const max = Math.max(1, ...s.days.map(d => d.n));
-  const h = new Date().getHours(), t0 = today();
-  const todo = Object.values(sb).reduce((n, l) => n + l.length, 0);
-  const toDeliver = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || 0) <= t0).length;
-  const pl = (n, w) => n + " " + w + (n > 1 ? "s" : "");
-  // Tunnel : 4 étapes, taux d'une étape à l'autre
-  // Tunnel Kit Minceur v2 : chaque étape, combien restent, où on perd le plus
-  const fsteps = fu.steps, fmax = Math.max(1, fu.total);
-  const lost = fsteps.map((x, i) => i ? fsteps[i - 1].n - x.n : 0);
-  const wi = lost.reduce((b, v, i) => v > lost[b] ? i : b, 1), worst = lost[wi] > 0 ? { lost: lost[wi], from: fsteps[wi - 1].l, to: fsteps[wi].l, pct: fsteps[wi - 1].n ? Math.round(lost[wi] / fsteps[wi - 1].n * 100) : 0 } : null;
-  // Caisse : seulement les lignes utiles
-  const c = caisse(), cashTotal = PAIEMENTS.reduce((t, m) => t + s.cash[m].today, 0);
-  const cashLines = [...PAIEMENTS.filter(m => s.cash[m].today).map(m => [m, F(s.cash[m].today)]),
-    ...(c.avances.length ? [["Avances (payées, pas encore livrées)", F(c.avTotal) + " · " + c.avances.length]] : []),
-    ...Object.keys(c.enMain).map(n => ["Espèces chez " + esc(n), F(c.enMain[n].total)])];
-  const alText = a => /stock/i.test(a.t) && a.n <= 0 ? a.t.replace(/ \(disponibles\)/, "").replace(/^Rupture de stock : /, "Stock épuisé : ") : a.t;
-  const tile = (go, l, v, sub, hot) => `<button class="tile${hot ? " hot" : ""}" ${go}><span class="l">${l}</span><b>${v}</b><small>${sub}</small></button>`;
-  return `
-    <h1>${h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"} ${esc(myName)}</h1>
-    <p class="sub">${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · <button class="linkbtn" data-rev="0">revue du matin</button>${realRole === "ceo" ? ` · <button class="linkbtn" data-s="restart">étape par étape</button>` : ""}</p>
-    
-    <!-- Filtre par canal de vente -->
-    <div class="chan-seg" role="tablist" aria-label="Filtrer par canal">
-      <button class="chan-chip" data-dir-src="all" aria-pressed="${dirSourceFilter === 'all'}">
-        📊 Tous les canaux <span class="c">${orders.filter(o => !isProspect(o) && !isPromise(o)).length}</span>
-      </button>
-      <button class="chan-chip" data-dir-src="WhatsApp direct" aria-pressed="${dirSourceFilter === 'WhatsApp direct'}">
-        💬 WhatsApp direct <span class="c">${orders.filter(o => o.source === 'WhatsApp direct').length}</span>
-      </button>
-      <button class="chan-chip" data-dir-src="Tunnel" aria-pressed="${dirSourceFilter === 'Tunnel'}">
-        🌐 Tunnel <span class="c">${orders.filter(o => !o.source || o.source === 'Tunnel').length}</span>
-      </button>
-      <button class="chan-chip" data-dir-src="Appel" aria-pressed="${dirSourceFilter === 'Appel'}">
-        📞 Appel <span class="c">${orders.filter(o => o.source === 'Appel').length}</span>
-      </button>
-      <button class="chan-chip" data-dir-src="Bouche-à-oreille" aria-pressed="${dirSourceFilter === 'Bouche-à-oreille'}">
-        🗣️ Bouche-à-oreille <span class="c">${orders.filter(o => o.source === 'Bouche-à-oreille').length}</span>
-      </button>
-    </div>
-    ${dirSourceFilter !== "all" ? `
-      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--sunk);border:1.5px solid var(--bx);border-radius:14px;padding:9px 14px;margin-bottom:12px">
-        <span style="font-size:13.5px">Vue filtrée sur le canal : <b>${esc(dirSourceFilter)}</b></span>
-        <button class="btn small ghost" data-dir-src="all">Réinitialiser (Tous)</button>
-      </div>
-    ` : ""}
-
-    <div class="tiles">
-      ${tile('data-tabgo="orders"', "À traiter", todo, todo ? "clients à contacter" : "tout est à jour", todo > 0)}
-      ${tile('data-tabgo="orders"', "Commandes du jour", s.tOrders.length, F(s.todayValue))}
-      ${tile('data-tabgo="orders"', "À livrer aujourd'hui", toDeliver, pl(s.deliveredToday, "livrée") + " aujourd'hui")}
-      ${tile('data-scroll="caisse"', "Encaissé aujourd'hui", F(s.collected), pl(s.paidCount, "paiement"))}
-    </div>
-
-    ${todo ? `<h2>Commandes à traiter <span class="count">${todo}</span></h2>${todoBubbles(sb, "", "data-todo")}` : ""}
-    <div class="dcols"><div class="dcol">
-    <h2>À faire maintenant</h2>
-    <div class="alerts">${al.length ? al.slice(0, 5).map((a, i) => `<button class="alert ${a.lvl}" data-alert="${i}"><span class="dot"></span><span>${esc(alText(a))}</span>${/stock/i.test(a.t) && a.n <= 0 ? "" : `<span class="n">${a.n}</span>`}<span class="chev">›</span></button>`).join("") : `<div class="calm">✓ Rien de bloquant. Tout est sous contrôle.</div>`}</div>
-
-    <!-- Comparatif des canaux de vente -->
-    <h2>Performance par canal de vente</h2>
-    <div class="chan-grid">
-      ${chStats.map(cs => {
-        const isCur = dirSourceFilter === cs.source;
-        const barCol = cs.source.includes("WhatsApp") ? "#25D366" : cs.source.includes("Tunnel") ? "var(--bx)" : cs.source.includes("Appel") ? "#3B82F6" : "var(--gold)";
-        return `
-          <div class="chan-card" style="${isCur ? 'border-color:var(--bx);box-shadow:var(--shadow)' : ''}">
-            <div class="top-r">
-              <span style="font-weight:700;font-size:14.5px">${cs.source === "WhatsApp direct" ? "💬 " : cs.source === "Tunnel" ? "🌐 " : cs.source === "Appel" ? "📞 " : cs.source === "Bouche-à-oreille" ? "🗣️ " : "✨ "}${esc(cs.source)}</span>
-              <span class="tg" style="font-weight:700">${cs.share} % du CA</span>
-            </div>
-            <div class="v-big">${F(cs.ca)}</div>
-            <div class="share-bar"><div class="share-fill" style="width:${cs.share}%;background:${barCol}"></div></div>
-            <div class="meta" style="display:flex;justify-content:space-between;margin-top:2px">
-              <span><b>${cs.deliveredCount}</b> livrées / ${cs.count} cmd</span>
-              <span>Taux livr. : <b>${cs.delivRate} %</b></span>
-            </div>
-            <div class="meta" style="display:flex;justify-content:space-between">
-              <span>Potentiel commandé :</span>
-              <b>${F(cs.potential)}</b>
-            </div>
-            <div class="actions" style="margin-top:6px">
-              <button class="btn small ${isCur ? 'pri' : 'ghost'}" data-dir-src="${isCur ? 'all' : esc(cs.source)}">
-                ${isCur ? "Filtré ✓" : "Filtrer ce canal"}
-              </button>
-            </div>
-          </div>
-        `;
-      }).join("")}
-    </div>
-
-    <!-- Carte Taux de conversion des promesses -->
-    <div class="prom-stat-card">
-      <div class="prom-stat-head">
-        <div>
-          <span class="eyebrow" style="color:var(--bx)">Relances & Ventes manuelles</span>
-          <h3 style="margin:2px 0;font:700 20px var(--serif)">Taux de conversion des promesses</h3>
-          <p style="margin:0;font-size:13px;color:var(--mut)">Relances effectuées par Yasmine sur WhatsApp et Appel</p>
-        </div>
-        <div class="prom-rate-badge">
-          ${ps.convRate} %
-          <small>converties</small>
-        </div>
-      </div>
-      <div class="prom-stat-pills">
-        <div class="prom-pill">
-          <small>Total promesses</small>
-          <b>${ps.total}</b>
-        </div>
-        <div class="prom-pill" style="border-color:var(--ok)">
-          <small>Converties en commande</small>
-          <b style="color:var(--ok)">${ps.converted} (${F(ps.convertedCA)})</b>
-        </div>
-        <div class="prom-pill" style="${ps.due ? 'border-color:var(--bad)' : ''}">
-          <small>À relancer aujourd'hui</small>
-          <b style="${ps.due ? 'color:var(--bad)' : ''}">${ps.due} ${ps.due ? '⚠️' : '✓'}</b>
-        </div>
-        <div class="prom-pill">
-          <small>En attente / Reportées</small>
-          <b>${ps.active}</b>
-        </div>
-        <div class="prom-pill">
-          <small>Annulées</small>
-          <b style="color:var(--mut)">${ps.cancelled}</b>
-        </div>
-      </div>
-      <div class="actions">
-        <button class="btn small pri" data-todo="promesse">Voir les promesses à relancer →</button>
-        <button class="btn small" data-tabgo="orders" data-filter="promesses">Toutes les promesses (${ps.total})</button>
-        <button class="btn small" data-add-promesse="1" style="background:var(--hero);color:var(--gold);font-weight:700">🤝 + Ajouter une promesse</button>
-      </div>
-    </div>
-
-    ${renderTeamFollow()}
-    <h2>Tunnel ${tunCur() ? esc(tunCur()) : ""} aujourd'hui</h2>
-    ${tunProds().length > 1 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 10px">${tunProds().map(x => `<button class="chan-chip" data-tunprod="${esc(x.p)}" aria-pressed="${x.p === tunCur()}">🌐 ${esc(x.p)} <span class="c">${x.n}</span></button>`).join("")}</div>` : ""}
-    ${!visitsLoaded ? empty("Lecture des visites…") : fu.total ? `<div class="card tfun">${fsteps.map((x, i) => `<div class="tf${i === wi && worst ? " worst" : ""}"><div class="tf-top"><span>${esc(x.l)}</span><b>${x.n}</b></div><div class="tf-bar"><i style="width:${Math.round(x.n / fmax * 100)}%"></i></div>${i && lost[i] > 0 ? `<em>− ${lost[i]} (${fsteps[i - 1].n ? Math.round(lost[i] / fsteps[i - 1].n * 100) : 0} % partis)</em>` : ""}</div>`).join("")}</div>
-      ${worst ? `<p class="verdict">Plus gros décrochage : <b>${worst.lost} personne${worst.lost > 1 ? "s" : ""} (${worst.pct} %)</b> partent après « ${esc(worst.from)} », en rouge ci-dessus.</p>` : ""}
-      ${fu.raccourci || fu.questions ? `<p class="meta" style="margin:4px 2px 0">${fu.raccourci ? pl(fu.raccourci, "personne") + " " + (fu.raccourci > 1 ? "ont" : "a") + " touché « Commander directement » puis " + (fu.raccourci > 1 ? "sont partis" : "est partie") + " avant la ville" : ""}${fu.raccourci && fu.questions ? " · " : ""}${fu.questions ? pl(fu.questions, "personne") + " " + (fu.questions > 1 ? "ont" : "a") + " touché « J'ai une question »" : ""}.</p>` : ""}` : empty("Pas encore de visite sur le tunnel Kit Minceur aujourd'hui.")}
-
-    </div><div class="dcol">
-    <h2 id="caisse">Caisse</h2>
-    <div class="card cashcard">
-      <div class="cash-top"><span>Encaissé aujourd'hui</span><b>${F(cashTotal)}</b></div>
-      ${cashLines.length ? cashLines.map(([l, v]) => `<div class="fact"><span>${l}</span><b>${v}</b></div>`).join("") : `<p class="meta" style="margin:0">Aucun paiement enregistré aujourd'hui pour l'instant.</p>`}
-    </div>
-    ${c.aValider.length ? `<div class="list" style="margin-top:10px">${c.aValider.map(r => `<div class="card"><div class="c-top"><div><div class="place">${esc(r.livreur)} dit avoir remis</div><div class="meta">${esc(r.date)} · ${String(r.lignes).split(/[,\s]+/).filter(Boolean).length} livraison(s)</div></div><div class="amt">${F(r.montant)}</div></div>
-      <div class="actions"><button class="btn small ok" data-remise="${r.id}">Reçu ✓</button><button class="btn small ghost" data-remise-refus="${r.id}">Pas reçu</button></div></div>`).join("")}</div>` : ""}
-
-    <h2>Activité récente</h2>
-    <div class="card feed">${journal.length ? journal.slice(0, showFeed ? 30 : 5).map(j => `<div class="fi"><span class="t">${esc(String(j[0]).slice(0, 10) === new Date().toLocaleDateString("fr-FR") ? String(j[0]).slice(11, 16) : String(j[0]).slice(0, 5))}</span><span><b>${esc(j[1])}</b> · ${esc(j[2])}${j[4] ? ` <span class="meta">${esc(j[4])}</span>` : ""}</span></div>`).join("") + (journal.length > 5 ? `<button class="linkbtn" data-feed="1" style="margin:8px 0 4px">${showFeed ? "Voir moins" : "Voir plus (" + Math.min(30, journal.length) + ")"}</button>` : "") : `<p class="meta" style="margin:10px 0">Les actions de l'équipe s'afficheront ici.</p>`}</div>
-
-    <h2>Commandes · 7 derniers jours</h2>
-    <div class="bars" role="img" aria-label="Commandes par jour sur 7 jours">
-      ${s.days.map(d => `<div class="bar ${d.today ? "today" : ""}" style="height:${Math.round(d.n / max * 100)}%"><em>${d.n || ""}</em><i>${d.d.toLocaleDateString("fr-FR", { weekday: "short" }).slice(0, 3)}</i></div>`).join("")}
-    </div>
-    ${sample ? `<h2>Bilan du jour</h2>
-    <div id="bilanBox">${bilan ? `<div class="note">${esc(bilan)}</div>` : empty("L'IA lit tes chiffres et te dit quoi faire en priorité.")}</div>
-    <div class="actions" style="margin-top:10px"><button class="btn gold" id="bilanBtn">${I_SPARK} ${bilan ? "Refaire le bilan" : "Faire le bilan"}</button></div>` : ""}
-    </div></div>`;
-}
 const FILTERS = {
   all: ["Toutes", () => true],
   promesses: ["Promesses / À relancer", isPromise],
@@ -2067,7 +1359,7 @@ function renderTodo() {
   const totalProm = orders.filter(isPromise).length;
   if (jumpGroup) { todoGroup = jumpGroup; jumpGroup = null; }
   const g = TODO_GROUPS.find(x => x.k === todoGroup && b[x.k].length) || TODO_GROUPS.find(x => b[x.k].length);
-  return `<h1>Commandes</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter. Touche une bulle, puis un client." : "Rien à faire pour le moment 👍"}</p>${ordersSwitch()}
+  return `<h1>Commandes</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter. Touche une bulle, puis un client." : "Rien à faire pour le moment 👍"}</p>${iaHtml()}${ordersSwitch()}
     ${total ? `<div class="flow">${todoBubbles(b, g.k, "data-tg")}
       <section><div class="ghead"><h2>${g.t} <span class="count">${b[g.k].length}</span></h2></div><p class="ghint">${g.d}</p>
       <div class="list grid">${b[g.k].map((x, i) => orderCard(x.o, { task: x.t })).join("")}</div></section></div>` : empty("Toutes les commandes sont à jour. Les nouvelles apparaîtront ici automatiquement.")}
@@ -2077,7 +1369,7 @@ function renderOrders() {
   if (ordersMode !== "all") return renderTodo();
   const q = query.trim().toLowerCase();
   const list = orders.filter(FILTERS[filter][1]).filter(o => !q || [o.tel, o.lieu, o.produit, o.zone, o.livreur].join(" ").toLowerCase().includes(q)).sort((a, b) => (b.date || 0) - (a.date || 0));
-  return `<h1>Commandes</h1><p class="sub">${orders.length} lignes dans ton Google Sheet</p>${ordersSwitch()}
+  return `<h1>Commandes</h1><p class="sub">${orders.length} lignes dans ton Google Sheet</p>${iaHtml()}${ordersSwitch()}
     <div style="margin-top:14px"><input class="search" id="q" type="search" placeholder="Numéro, quartier, produit, livreur…" value="${esc(query)}" aria-label="Chercher"></div>
     <div class="chips">${Object.entries(FILTERS).map(([k, [l, fn]]) => `<button class="chip" data-filter="${k}" aria-pressed="${filter === k}">${l}<span class="c">${orders.filter(fn).length}</span></button>`).join("")}</div>
     <div class="list grid">${list.length ? list.slice(0, 80).map(o => orderCard(o, { task: taskFor(o) })).join("") : empty(orders.length ? "Aucune commande pour ce filtre." : "Les commandes de tes tunnels apparaîtront ici.")}</div>`;
@@ -2196,7 +1488,7 @@ function renderDay() {
   const left = done ? 0 : SALES_STEPS.slice(salesStep).reduce((n, s) => n + b[s.k].length, 0);
   const pct = total ? Math.round((1 - left / total) * 100) : 100;
   const fg = forgotten(), h = new Date().getHours(), nx = h + (h % 2 ? 1 : 2);
-  return `<h1>Ma journée</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter, étape par étape." : "Rien à traiter pour le moment."}</p>
+  return `<h1>Aujourd'hui</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter, étape par étape." : "Rien à traiter pour le moment."}</p>
     ${fg.length ? `<section class="remind" aria-label="Rappel"><span class="eyebrow">Rappel de ${h} h</span><b>Ces clients attendent encore</b><ul>${fg.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="meta">Prochain point à ${nx % 24} h.</span></section>` : ""}
     <div class="steps" role="list">${SALES_STEPS.map((s, i) => `<button class="stp ${b[s.k].length ? "" : "done"}" role="listitem" data-step-go="${i}" ${i === salesStep ? 'aria-current="step"' : ""}>${s.t}<b>${b[s.k].length || "✓"}</b></button>`).join("")}</div>
     <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
@@ -2254,51 +1546,6 @@ async function taskDone(type, cle, note, okText) {
 async function taskAdd(qui, texte) {
   try { await api("taskAdd", { qui, texte }); toast("Tâche ajoutée pour " + qui); load(true); }
   catch (e) { banner("Pas enregistré : " + errorCopy(e)); }
-}
-function renderSalesHome() {
-  const b = salesBuckets(), d = teamDay(myName), now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
-  const late = d.crs.filter(c => !c.t && mins >= c.h * 60 + 30);
-  const hhmm = t => String(t || "").slice(11, 16);
-  const ask = "Bonjour 🙏 c'est WillShop. Merci pour ta commande ! Enregistre notre numéro dans tes contacts pour voir nos nouveautés et nos promos dans nos statuts WhatsApp 😊";
-  const todo = TODO_GROUPS.filter(g => b[g.k].length);
-  const h = now.getHours();
-  return `<h1>${h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"} ${esc(myName)}</h1>
-    <p class="sub">Ma routine aujourd'hui : <b>${d.score}/${d.total}</b></p>
-    <div class="progress" aria-hidden="true"><span style="width:${d.total ? Math.round(d.score / d.total * 100) : 100}%"></span></div>
-    ${late.length ? `<div class="banner err" style="margin-top:12px">⏰ Compte-rendu de ${late.map(c => c.h + " h").join(", ")} pas encore posté dans le groupe.</div>` : ""}
-
-    <h2>À faire maintenant</h2>
-    ${todo.length ? todoBubbles(b, "", "data-todo") : `<div class="calm">✓ Tous les clients sont à jour. Les nouvelles commandes apparaîtront ici.</div>`}
-
-    <h2>Mes tâches du jour</h2>
-    <div class="tasks card">
-      <div class="task ${d.statuts ? "ok" : ""}"><span class="tick">${d.statuts ? "✓" : ""}</span><div class="tx"><b>Poster les statuts WhatsApp du matin</b><small>${d.statuts ? "Fait à " + hhmm(d.statuts.faite) : "Photos des produits, avis clientes, promo du jour"}</small></div>${d.statuts ? "" : `<button class="btn small ok" data-task="statuts">C'est fait ✓</button>`}</div>
-
-      <div class="task ${d.nc.length && d.contacts.length === d.nc.length ? "ok" : ""}"><span class="tick">${d.nc.length && d.contacts.length === d.nc.length ? "✓" : ""}</span><div class="tx"><b>Enregistrer les contacts des clients du jour · ${d.contacts.length}/${d.nc.length}</b><small>Enregistre le numéro, puis demande au client d'enregistrer le nôtre pour voir nos statuts.</small></div></div>
-      ${d.nc.length ? `<div class="sublist">${d.nc.map(o => { const ok = d.contacts.includes(o); return `<div class="subi ${ok ? "ok" : ""}"><span><b>${esc(o.tel)}</b> <span class="meta">${esc(o.lieu)}</span></span>${ok ? `<span class="meta">✓ enregistré</span>` : `<span class="acts"><a class="btn small" href="${esc(waLink(o.tel, ask))}" target="_blank" rel="noopener">${I_WA} Message</a><button class="btn small ok" data-contact="${esc(waNumber(o.tel))}">Enregistré ✓</button></span>`}</div>`; }).join("")}</div>` : `<p class="meta" style="margin:0 0 6px 36px">Pas encore de nouveau client aujourd'hui.</p>`}
-
-      <div class="task"><span class="tick">${d.dueCr.length && d.dueCr.every(c => c.t) ? "✓" : ""}</span><div class="tx"><b>Comptes-rendus dans le groupe WhatsApp</b><small>À 10 h, 12 h, 14 h, 16 h et 18 h. Le texte est écrit tout seul.</small></div></div>
-      <div class="crs">${d.crs.map(c => { const due = mins >= c.h * 60; return `<div class="cr ${c.t ? "ok" : due ? "due" : ""}"><b>${c.h} h</b><span>${c.t ? "✓ " + hhmm(c.t.faite) : due ? "à poster" : "plus tard"}</span>${!c.t && due ? `<button class="btn small pri" data-cr="${c.h}">${I_WA} Envoyer</button>` : ""}</div>`; }).join("")}</div>
-
-      ${d.libres.map(t => `<div class="task ${t.faite ? "ok" : ""}"><span class="tick">${t.faite ? "✓" : ""}</span><div class="tx"><b>${esc(t.note)}</b><small>${t.faite ? "Fait à " + hhmm(t.faite) : "Demandé par " + esc(t.par || "la direction")}</small></div>${t.faite ? "" : `<button class="btn small ok" data-libre="${t.id}">Fait ✓</button>`}</div>`).join("")}
-    </div>`;
-}
-function renderTeamFollow() {
-  const sellers = (team.length ? team.filter(m => /commerc/i.test(m.role) && m.actif !== false).map(m => m.nom) : [...new Set(tasks.map(t => t.qui))]);
-  if (!sellers.length) return "";
-  const hhmm = t => String(t || "").slice(11, 16), t0 = today();
-  return `<h2>Suivi de l'équipe commerciale</h2>${sellers.map(n => {
-    const d = teamDay(n);
-    const hist = [6, 5, 4, 3, 2, 1].map(i => { const day = new Date(t0.getTime() - i * DAY), x = teamDay(n, day); return `<div class="hd"><i>${day.toLocaleDateString("fr-FR", { weekday: "short" }).slice(0, 3)}</i><b>${x.total ? Math.round(x.score / x.total * 100) + "%" : "–"}</b></div>`; }).join("");
-    return `<div class="card follow">
-      <div class="c-top"><div class="place">${esc(n)}</div><div class="amt">${d.score}/${d.total}</div></div>
-      <div class="fact"><span>Statuts WhatsApp</span><b>${d.statuts ? "✓ " + hhmm(d.statuts.faite) : "✗ pas encore"}</b></div>
-      <div class="fact"><span>Contacts enregistrés</span><b>${d.contacts.length}/${d.nc.length}</b></div>
-      <div class="fact"><span>Comptes-rendus</span><b>${d.crs.map(c => `<span class="crdot ${c.t ? "ok" : d.dueCr.includes(c) ? "ko" : ""}" title="${c.h} h">${c.h}</span>`).join("")}</b></div>
-      ${d.libres.length ? d.libres.map(t => `<div class="fact"><span>${esc(t.note)}</span><b>${t.faite ? "✓ " + hhmm(t.faite) : "en attente"}</b></div>`).join("") : ""}
-      <div class="hist">${hist}<div class="hd today"><i>auj.</i><b>${d.total ? Math.round(d.score / d.total * 100) + "%" : "–"}</b></div></div>
-      <form class="addtask" data-addtask="${esc(n)}"><input class="field" placeholder="Ajouter une tâche pour ${esc(n)}…" maxlength="200"><button class="btn small pri">Ajouter</button></form>
-    </div>`; }).join("")}`;
 }
 
 /* ---------- Livreur ---------- */
@@ -3713,7 +2960,6 @@ function renderTabs() {
   document.getElementById("tabs").classList.toggle("n7", ROLES[role].length > 6);
   document.getElementById("tabs").innerHTML = ROLES[role].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
   document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
-  document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.role === role)));
 }
 function render() {
   if (micOn && tab !== "ai") micStop(false);
@@ -3726,13 +2972,13 @@ function render() {
   if (!cred) return renderLogin("");
   if (false) { view.innerHTML = `<h1>Connexion</h1>${empty("Cette app lit tes commandes dans Google Sheets. Ouvre-la dans Claude pour la connecter.")}`; return; }
   if (!loaded && tab !== "ai") { view.innerHTML = `<h1>Chargement</h1>${empty("Lecture de tes commandes dans Google Sheets…")}`; return; }
-  if (role === "ceo" && ["home", "dash", "day", "ov"].includes(tab)) tab = "s"; // 18/12 : les anciens accueils ne s'ouvrent plus pour la Direction
-  const simple = tab === "s";
-  const v2 = role === "ceo"; document.getElementById("nav").hidden = !v2; document.body.classList.toggle("v2", v2); document.body.classList.toggle("is-simple", simple);
-  if (fab && (simple || tab === "ov" || (role === "ceo" && tab !== "orders"))) fab.hidden = true;
+  const PLUS = { ceo: ["wa", "camp", "stock", "clients", "team", "ai"], sales: [], driver: [] }; // écrans ouverts depuis « Plus »
+  if (!ROLES[role].some(t => t[0] === tab) && !PLUS[role].includes(tab)) tab = ROLES[role][0][0]; // 18/12 : les anciens écrans n'existent plus
+  document.getElementById("nav").hidden = false; document.body.classList.add("v2");
+  if (fab && tab !== "orders") fab.hidden = true;
   const y = window.scrollY;
-  const R = { s: renderSimple, ov: renderOverview, camp: renderCamp, wa: renderSv, stock: renderStock, home: renderHome, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus, dash: renderDash };
-  view.innerHTML = (simple || tab === "ov" ? "" : `<button class="s-back" data-s="home">← Accueil</button>`) + (simple || tab === "ov" ? "" : ((tab === "home" || tab === "day") && realRole !== "driver" && loaded ? dailyHtml() : "")) + (R[tab] || R[ROLES[role][0][0]])() + (simple ? "" : `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>`) + (sh ? sheetHtml() : "");
+  const R = { s: renderToday, camp: renderCamp, wa: renderSv, stock: renderStock, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus };
+  view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
   bind();
   window.scrollTo(0, y);
 }
@@ -3777,10 +3023,7 @@ function bind() {
     setTimeout(() => { b.textContent = label; }, 1500);
   });
   view.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
-  bindSimple();
   bindV2();
-  view.querySelectorAll("[data-rev]").forEach(b => b.onclick = () => { const v = b.dataset.rev; if (v === "end") { reviewStep = -1; store("ws_review", dayKey()); } else reviewStep = +v; window.scrollTo(0, 0); render(); });
-  view.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { setRole("ceo", b.dataset.go); });
   view.querySelectorAll("[data-step-go]").forEach(b => b.onclick = () => { salesStep = Math.min(+b.dataset.stepGo, SALES_STEPS.length); if (salesStep >= SALES_STEPS.length) store("ws_dayDone", dayKey()); window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-task]").forEach(b => b.onclick = () => taskDone(b.dataset.task, "matin", "", "Statuts notés ✓"));
   view.querySelectorAll("[data-contact]").forEach(b => b.onclick = () => taskDone("contact", b.dataset.contact, "", "Contact noté ✓"));
@@ -3853,7 +3096,6 @@ function setRole(r, t) {
   role = r; tab = t || ROLES[r][0][0]; query = ""; panel = null; filter = "all";
   window.scrollTo(0, 0); render();
 }
-document.querySelectorAll(".seg button").forEach(b => b.onclick = () => setRole(b.dataset.role));
 
 /* ---------- IA ---------- */
 function dataForAI() {
@@ -3863,7 +3105,7 @@ function dataForAI() {
     + `\n\nTunnel aujourd'hui : ${fu.steps.map(s => s.l + " " + s.n).join(", ")}.`
     + `\nÉquipe : ${team.map(t => t.nom + " (" + t.role + ")").join(", ") || "pas encore renseignée"}.`
     + `\nStock : ${stockStats().map(x => x.produit + " : " + x.stock + " en stock, " + x.reserve + " réservés, " + x.sold7 + " vendus en 7 jours").join(" ; ") || "non renseigné"}.`
-    + aiTasks() + aiWhatsApp() + moneyForAI();
+    + aiTasks() + aiWhatsApp() + caissesForAI();
 }
 // Ce que l'équipe doit faire aujourd'hui (relances, livraisons, confirmations…)
 function aiTasks() {
@@ -4001,7 +3243,7 @@ function renderToday() {
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
-  <p class="sub" style="text-align:center;margin-top:20px"><span class="meta">Version ${APP_V}</span></p>`;
+  `;
 }
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
@@ -4194,7 +3436,6 @@ function bindV2() {
 }
 /* ---------- Fil Cédric dans l'app (16/12) : Cédric ne parle plus au boss sur WhatsApp ---------- */
 let cedFil = null, cedBusy = false, cedSeen = +(localStorage.getItem("ws_cedseen") || 0);
-const cedNew = () => (cedFil || []).filter(m => m.de === "Cédric" && m.i > cedSeen).length;
 function renderCed() {
   if (!cedFil) { cedLoad(); return `<h1>💬 Cédric</h1>${empty("Chargement des messages…")}`; }
   const last = cedFil.reduce((n, m) => Math.max(n, m.i), 0); if (last > cedSeen) { cedSeen = last; try { localStorage.setItem("ws_cedseen", String(last)); } catch (e) {} }
@@ -4258,7 +3499,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 144; // même numéro que willshop-vN dans sw.js
+const APP_V = 145; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -4277,7 +3518,6 @@ function aiDescribe(a) {
     const after = i.type === "inventaire" ? q : i.type === "entree" ? it.stock + q : it.stock - q;
     return { name: a.name, input: Object.assign({}, i, { produit: it.produit, quantite: q }), ok: true, label: `Stock ${it.produit} : ${it.stock} → ${after}` + (i.type === "entree" ? ` (entrée de ${q})` : i.type === "perte" ? ` (perte de ${q})` : "") };
   }
-  if (a.name === "caisse_maj") { if (realRole !== "ceo") return bad("Réservé à la direction."); const n = Math.round(Number(i.montant)); return n >= 0 ? { name: a.name, input: { montant: n }, ok: true, label: `💰 J'ai sur moi : ${F(n)} (avant : ${F(money().caisse)})` } : bad("Montant invalide."); }
   if (a.name === "commande_creer") {
     const tel = String(i.tel || "").replace(/\D/g, ""), k = svKey(tel);
     if (tel.length < 8) return bad("Numéro du client manquant.");
@@ -4325,8 +3565,7 @@ async function aiRun(id, yes) {
   a.state = "busy"; render();
   try {
     const p = a.input, o = p.ligne ? orders.find(x => x.row === Number(p.ligne)) : null;
-    if (a.name === "caisse_maj") { moneySetCaisse(a.input.montant); }
-    else if (a.name === "commande_creer") { const q = a.input; await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: q.produit, qte: q.qte, prix: q.prix, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "Créée par l'assistant" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") }); load(true); }
+    if (a.name === "commande_creer") { const q = a.input; await api("addOrder", { nom: q.nom || "Client WhatsApp", tel: q.tel, produit: q.produit, qte: q.qte, prix: q.prix, zone: "Ouagadougou", lieu: q.lieu || "", jour: q.jour || "Aujourd'hui", source: "WhatsApp direct", type: "commande", note: "Créée par l'assistant" + (q.preuve ? " · « " + String(q.preuve).slice(0, 150) + " »" : "") }); load(true); }
     else if (a.name === "stock_ajuster") { await api("stockMove", { produit: p.produit, type: p.type, qte: p.quantite, note: "Via l'assistant" + (p.note ? " · " + p.note : "") }); load(true); }
     else if (!o) throw new Error("Commande introuvable");
     else if (a.name === "commande_statut") { await api("update", { row: o.row, patch: { statut: p.statut } }); o.statut = p.statut; }
@@ -4383,91 +3622,24 @@ setInterval(autoOrders, 60000);
 setTimeout(autoOrders, 20000);
 
 /* ---------- Accueil : commandes de l'IA à vérifier, point du soir, bilan du jour ---------- */
-let eveOpen = null;
-function dailyHtml() {
-  const t0 = today(), h = new Date().getHours();
+function iaHtml() { // commandes créées par l'IA, à vérifier (en haut de Commandes)
   const ia = orders.filter(o => tagsOf(o).includes(AUTO_TAG) && !is(o, /^annul/i));
-  const iaHtml = ia.length ? `<article class="card" style="border-left:4px solid var(--bx);margin-bottom:12px"><div class="eyebrow">🤖 L'IA a créé ${ia.length} commande${ia.length > 1 ? "s" : ""} à vérifier</div>
+  const html = ia.length ? `<article class="card" style="border-left:4px solid var(--bx);margin-bottom:12px"><div class="eyebrow">🤖 L'IA a créé ${ia.length} commande${ia.length > 1 ? "s" : ""} à vérifier</div>
     ${ia.map(o => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="who" style="font-size:15px">${esc(o.nom || o.tel)} · ${esc(o.produit)} x${o.qte} · ${o.prix ? F(o.prix) : "prix ?"}</div>
       <div class="meta">${esc([o.lieu, o.jour].filter(Boolean).join(" · "))}${noteText(o) ? " · " + esc(noteText(o).slice(0, 140)) : ""}</div>
       <div class="actions"><button class="btn small pri" data-iaok="${o.row}">✅ C'est bon</button><button class="btn small" data-iaedit="${o.row}">Corriger</button><button class="btn small ghost" data-iano="${o.row}">Pas une commande</button></div></div>`).join("")}</article>` : "";
-  // Point du soir : livraisons prévues jusqu'à aujourd'hui, pas encore livrées
-  const aLivrer = orders.filter(o => isToDeliver(o) && (deliveryDate(o) || t0) <= t0 && !tagsOf(o).includes(AUTO_TAG));
-  const showEve = aLivrer.length && (h >= 19 || eveOpen === true) && eveOpen !== false;
-  const eveHtml = !aLivrer.length ? "" : showEve ? `<article class="card" style="border-left:4px solid var(--gold);margin-bottom:12px"><div class="c-top"><div class="eyebrow">🌙 Point du soir : ${aLivrer.length} livraison${aLivrer.length > 1 ? "s" : ""} du jour</div><button class="btn small ghost" data-eve="0">Fermer</button></div>
-    ${aLivrer.map(o => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="who" style="font-size:15px">${esc(o.nom || o.tel)} · ${esc(o.produit)} · ${F(o.prix)}</div><div class="meta">${esc([o.lieu, o.livreur].filter(Boolean).join(" · "))} · Livrée ?</div>
-      <div class="actions"><button class="btn small pri" data-evok="${o.row}|Espèces">Oui, espèces</button><button class="btn small pri" data-evok="${o.row}|Orange Money">Oui, Orange Money</button><button class="btn small pri" data-evok="${o.row}|Moov Money">Oui, Moov</button><button class="btn small ghost" data-evno="${o.row}">Non, demain</button></div></div>`).join("")}</article>`
-    : `<div class="actions" style="margin-bottom:10px"><button class="btn small" data-eve="1">🌙 Point des livraisons du jour (${aLivrer.length})</button></div>`;
-  // Bilan du jour (calculé, sans IA)
-  const recues = orders.filter(o => o.date && sameDay(o.date, t0) && !is(o, /^(prospect|annul)/i) && o.type !== "promesse");
-  const livrees = orders.filter(o => o.livreeLe && sameDay(o.livreeLe, t0) && is(o, /^livr/i));
-  const encaisse = orders.filter(o => o.payeLe && sameDay(o.payeLe, t0) && !is(o, /^annul/i)).reduce((n, o) => n + (Number(o.prix) || 0), 0);
-  const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
-  const pub = pubFor(t0) || 0, reste = encaisse - pub - cout;
-  const bilan = `<article class="card" style="margin-bottom:16px"><div class="eyebrow">📊 Bilan du jour</div>
-    <div class="meta" style="color:var(--ink);font-size:15px;line-height:1.7;margin-top:6px">Commandes reçues : <b>${recues.length}</b> · Livrées : <b>${livrees.length}</b><br>Encaissé : <b>${F(encaisse)}</b>${realRole === "ceo" ? `<br>Pub : ${pubFor(t0) === null ? "pas saisie" : F(pub)}${cout ? " · Coût produits : " + F(cout) : ""}<br>Il reste : <b>${F(reste)}</b>` : ""}</div></article>`;
-  return iaHtml + eveHtml + bilan + (realRole === "ceo" ? moneyHtml() : "");
+  return html;
 }
-/* ---------- Argent (direction seulement, gardé dans CE téléphone : rien dans le Sheet) ---------- */
-const MONEY_DEF = { caisse: 0, at: "", pub: 3600, frais: 0, env: [{ nom: "Moi", type: "%", val: 40 }, { nom: "Épargne", type: "%", val: 30 }, { nom: "Réserve stock", type: "%", val: 30 }], valide: "" };
-function money() { try { return Object.assign({}, MONEY_DEF, JSON.parse(store("ws_money") || "{}")); } catch (e) { return Object.assign({}, MONEY_DEF); } }
-function moneySave(m) { store("ws_money", JSON.stringify(m)); }
-function moneyPlan(m) {
-  m = m || money();
-  const manque = stockStats().filter(x => x.dispo < 0).map(x => ({ nom: "Racheter " + x.produit + " (" + (-x.dispo) + ")", montant: -x.dispo * (x.achat || 0) }));
-  const oblig = [{ nom: "Pub de demain", montant: Math.round(Number(m.pub) || 0) }, ...manque, { nom: "Expéditions / frais", montant: Math.round(Number(m.frais) || 0) }].filter(x => x.montant > 0);
-  let reste = Math.max(0, m.caisse - oblig.reduce((n, x) => n + x.montant, 0));
-  const fixes = m.env.filter(e => e.type === "F").map(e => { const v = Math.min(reste, Math.round(Number(e.val) || 0)); reste -= v; return { nom: e.nom, montant: v }; });
-  const totPct = m.env.filter(e => e.type === "%").reduce((n, e) => n + (Number(e.val) || 0), 0) || 1;
-  const base = reste;
-  const pcts = m.env.filter(e => e.type === "%").map(e => ({ nom: e.nom, montant: Math.floor(base * (Number(e.val) || 0) / totPct / 25) * 25 }));
-  const reparti = [...fixes, ...pcts];
-  const trou = m.caisse - oblig.reduce((n, x) => n + x.montant, 0);
-  return { oblig, reparti, trou, total: m.caisse };
-}
-function moneyHtml() {
-  const m = money(), pl = moneyPlan(m);
-  const line = x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span>${esc(x.nom)}</span><b>${F(x.montant)}</b></div>`;
-  const envRows = m.env.map((e, i) => `<div style="display:flex;gap:6px;margin:5px 0;align-items:center"><input class="field" data-envn="${i}" value="${esc(e.nom)}" style="flex:2;min-width:0"><input class="field" data-envv="${i}" type="number" inputmode="numeric" value="${esc(e.val)}" style="flex:1;min-width:0"><select class="field" data-envt="${i}" style="flex:0 0 64px"><option ${e.type === "%" ? "selected" : ""}>%</option><option ${e.type === "F" ? "selected" : ""}>F</option></select><button class="btn small ghost" data-envdel="${i}" aria-label="Supprimer">✕</button></div>`).join("");
-  return `<article class="card" style="margin-bottom:16px"><div class="eyebrow">💰 Mon argent</div>
-    <div style="display:flex;gap:8px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="meta">J'ai sur moi :</span><input class="field" id="mCaisse" type="number" inputmode="numeric" value="${m.caisse || ""}" placeholder="Ex : 15000" style="flex:1;min-width:110px"><button class="btn small pri" id="mSave">OK</button></div>
-    ${m.at ? `<div class="meta">Mis à jour ${esc(m.at)}</div>` : ""}
-    ${m.caisse ? `<div style="margin-top:10px"><div class="meta" style="font-weight:600">1. D'abord l'obligatoire</div>${pl.oblig.map(line).join("") || '<div class="meta">Rien</div>'}
-      ${pl.trou < 0 ? `<div class="banner warn" style="margin-top:6px">Il manque ${F(-pl.trou)} pour l'obligatoire. Baisse la pub ou attends les encaissements.</div>` : `<div class="meta" style="font-weight:600;margin-top:8px">2. Le reste (${F(pl.trou)}) dans tes enveloppes</div>${pl.reparti.map(line).join("")}`}
-      <div class="actions" style="margin-top:8px"><button class="btn small pri" id="mOk">${m.valide ? "✅ Validé " + esc(m.valide) + " · revalider" : "✅ Valider ce partage"}</button></div></div>` : ""}
-    <details style="margin-top:10px"><summary class="meta">Régler : pub par jour, frais, mes enveloppes</summary>
-      <div style="display:flex;gap:6px;margin:8px 0;align-items:center"><span class="meta" style="flex:2">Pub par jour (F)</span><input class="field" id="mPub" type="number" inputmode="numeric" value="${m.pub}" style="flex:1;min-width:0"></div>
-      <div style="display:flex;gap:6px;margin:8px 0;align-items:center"><span class="meta" style="flex:2">Expéditions / frais à payer (F)</span><input class="field" id="mFrais" type="number" inputmode="numeric" value="${m.frais}" style="flex:1;min-width:0"></div>
-      <div class="meta" style="margin-top:8px">Enveloppes (nom · valeur · % ou F fixe). Les montants fixes passent avant les %.</div>${envRows}
-      <div class="actions"><button class="btn small" id="mAdd">+ Enveloppe</button><button class="btn small pri" id="mSet">Enregistrer</button></div>
-      <div class="meta">Gardé seulement dans ce téléphone : personne d'autre ne le voit.</div></details></article>`;
-}
-function moneySetCaisse(n) { const m = money(); m.caisse = Math.max(0, Math.round(Number(n) || 0)); m.at = new Date().toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }); m.valide = ""; moneySave(m); }
-function bindMoney() {
-  const g = id => document.getElementById(id); if (!g("mSave")) return;
-  g("mSave").onclick = () => { moneySetCaisse(g("mCaisse").value); toast("Caisse enregistrée"); render(); };
-  if (g("mOk")) g("mOk").onclick = () => { const m = money(); m.valide = new Date().toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }); moneySave(m); toast("Partage validé ✓"); render(); };
-  const readEnv = () => { const m = money(); m.pub = Math.max(0, +g("mPub").value || 0); m.frais = Math.max(0, +g("mFrais").value || 0);
-    m.env = m.env.map((e, i) => ({ nom: (view.querySelector(`[data-envn="${i}"]`).value || "").trim() || "Enveloppe", val: Math.max(0, +view.querySelector(`[data-envv="${i}"]`).value || 0), type: view.querySelector(`[data-envt="${i}"]`).value })); return m; };
-  g("mSet").onclick = () => { moneySave(readEnv()); toast("Réglages enregistrés"); render(); };
-  g("mAdd").onclick = () => { const m = readEnv(); m.env.push({ nom: "Nouvelle", type: "%", val: 10 }); moneySave(m); render(); setTimeout(() => { const d = view.querySelector("details summary.meta"); if (d) d.parentElement.open = true; }, 0); };
-  view.querySelectorAll("[data-envdel]").forEach(b => b.onclick = () => { const m = readEnv(); m.env.splice(+b.dataset.envdel, 1); moneySave(m); render(); setTimeout(() => { const d = view.querySelector("details summary.meta"); if (d) d.parentElement.open = true; }, 0); });
-}
-function moneyForAI() {
-  if (realRole !== "ceo") return "";
-  const m = money(); if (!m.caisse) return "\n\nArgent : caisse pas encore indiquée.";
-  const pl = moneyPlan(m);
-  return `\n\nArgent de Wilfried (privé) : ${F(m.caisse)} sur lui (${m.at}). Obligatoire : ${pl.oblig.map(x => x.nom + " " + F(x.montant)).join(", ") || "rien"}. Reste ${F(pl.trou)} réparti : ${pl.reparti.map(x => x.nom + " " + F(x.montant)).join(", ")}. Pub prévue ${F(m.pub)} par jour.`;
+function caissesForAI() { // 18/12 : l'assistant voit les 4 caisses et le défi (remplace l'ancien « Mon argent » du téléphone)
+  if (realRole !== "ceo" || !caisses) return "";
+  const s = caisses.soldes, d = caisses.defi;
+  return `\n\nCaisses de WillShop : Stock ${F(s.Stock)}, Pub ${F(s.Pub)}, Moi ${F(s.Moi)}, Dettes ${F(s.Dettes)}.` + (d ? ` Défi 30 jours : jour ${Math.min(30, d.serie)}/30, fonds ${F(d.fonds)} / 50 000 F, ${d.moy} kits/jour (objectif 5).` : "");
 }
 function bindDaily() {
   const find = r => orders.find(o => o.row === Number(r));
   view.querySelectorAll("[data-iaok]").forEach(b => b.onclick = () => { const o = find(b.dataset.iaok); if (!o) return; const nt = tagsOf(o).filter(t => t !== AUTO_TAG), note = ((nt.length ? "[Tags: " + nt.join(", ") + "] " : "") + noteText(o)).trim(); change(o, { note }, { note }, "Commande validée ✓"); });
   view.querySelectorAll("[data-iano]").forEach(b => b.onclick = () => { const o = find(b.dataset.iano); if (o) change(o, { statut: "Annulée" }, { statut: "Annulée" }, "Retirée : ce n'était pas une commande"); });
   view.querySelectorAll("[data-iaedit]").forEach(b => b.onclick = () => { const o = find(b.dataset.iaedit); if (o) { tab = "orders"; query = o.tel; render(); } });
-  view.querySelectorAll("[data-eve]").forEach(b => b.onclick = () => { eveOpen = b.dataset.eve === "1"; render(); });
-  view.querySelectorAll("[data-evok]").forEach(b => b.onclick = () => { const [r, pay] = b.dataset.evok.split("|"), o = find(r); if (o) delivered(o, pay); });
-  view.querySelectorAll("[data-evno]").forEach(b => b.onclick = () => { const o = find(b.dataset.evno); if (o) reschedule(o, new Date(today().getTime() + DAY)); });
-  bindMoney();
 }
 
 /* ---------- Invitation ---------- */
