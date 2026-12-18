@@ -51,6 +51,7 @@
 - Qui livre (v150, Apps Script v104) : à la confirmation, fenêtre « Qui livre ? » (`askWho` : Moi ou un livreur) → colonne Livreur. Le livreur choisi reçoit une alerte (pushTo_ + LIV_PUSH qui insiste). La répartition suit la colonne Livreur (sinon Encaissé par). Si on change de livreur après la répartition, `caisAuto_` retire et refait les parts.
 - Expédition (v151, Apps Script v105) : choix « 📦 Expédition » dans « Qui livre ? » (colonne Livreur = « Expédition »). Répartie dès que la commande est PAYÉE (même pas livrée), comme livrée par le boss (frais local 1 000 F dans Moi). Les frais d'expédition payés par le client (ex. 4 500 = 3 500 + 1 000) restent hors caisses pour payer la compagnie.
 - 18/12 18h35 (Apps Script v106) : répartition dès que la commande est PAYÉE (colonne « Payé le »), pas seulement livrée. Annulée / échec / prospect → parts retirées. caisAuto_ tourne aussi après un paiement ou un changement de livreur.
+- Nouveau produit (v152, Apps Script v107) : `caisRegAuto_` crée ses parts dans Réglages (Stock = prix d'achat, Pub = 25 % du prix arrondi, reste Moi/Dettes 50/50, frais livreur 1 000).
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 3. Google Sheet : les onglets

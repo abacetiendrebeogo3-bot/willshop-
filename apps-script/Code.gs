@@ -3014,6 +3014,17 @@ function caisLivAdj_(lignes, reg, parLivreur) {
   else if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") { var dx = Math.min(f - fm, l.Dettes); l.Dettes -= dx; l.Moi += dx; }
   return lignes;
 }
+// 18/12 : nouveau produit dans le Stock → ses parts sont créées toutes seules dans Réglages (modifiables ensuite) :
+// Stock = prix d'achat, Pub = 25 % du prix (arrondi à 100 F), le reste partagé Moi / Dettes 50/50, frais livreur 1 000 F.
+function caisRegAuto_(nom, achat, vente) {
+  if (!(vente > 0)) return false;
+  var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }, t = nrm(nom);
+  if (caisReg_().some(function (p) { var w = nrm(p.n).split(/\s+/); return w.every(function (x) { return t.indexOf(x) >= 0; }) || nrm(nom).split(/\s+/).every(function (x) { return nrm(p.n).indexOf(x) >= 0; }); })) return false;
+  var pub = Math.round(vente * 0.25 / 100) * 100, st = Math.min(achat || 0, vente - pub);
+  ss_().getSheetByName("Reglages").appendRow([nom, vente, st, pub, 50, 50, 0, 1000]);
+  journal_("App", "Réglages des caisses : " + nom + " ajouté (stock " + st + " · pub " + pub + ")", "", "", "");
+  return true;
+}
 // La commande a-t-elle été livrée par un livreur ?
 function caisParLivreur_(r) { // 18/12 : on suit le CHOIX « qui livre » (colonne Livreur), sinon « Encaissé par »
   var qui = String(r[14] || r[19] || "").trim(); if (!qui) return false;
@@ -3479,7 +3490,8 @@ function api(action, cred, p) {
     if (ex) { ssh.getRange(ex.row, 3, 1, 3).setValues([[seuil, achat || "", vente || ""]]); ssh.getRange(ex.row, 6, 1, 2).setValues([[stamp_(), photo]]); }
     else ssh.appendRow([name, 0, seuil, achat || "", vente || "", stamp_(), photo]);
     if (ex && achat && achat !== ex.achat) journal_(me.nom, "Prix d'achat " + name + " : " + ex.achat + " → " + achat + " F", "", "", "");
-    return { ok: true, photo: photo };
+    var regAuto = false; try { regAuto = caisRegAuto_(name, achat, vente); } catch (e) {}
+    return { ok: true, photo: photo, regAuto: regAuto };
   }
   if (action === "taskDone") {
     if (role === "driver") throw new Error("Réservé à l'équipe commerciale");

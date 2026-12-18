@@ -3092,7 +3092,7 @@ function bind() {
   const pf = document.getElementById("prodForm");
   if (pf) pf.onsubmit = async e => { e.preventDefault(); const nom = document.getElementById("pNom").value.trim(); if (!nom) return;
     const bt = pf.querySelector('[type="submit"]'); bt.disabled = true; bt.textContent = "…";
-    try { await api("stockProduct", { produit: nom, seuil: +document.getElementById("pSeuil").value || 0, achat: +document.getElementById("pAchat").value || 0, vente: +document.getElementById("pVente").value || 0, photo: pPhoto || "" }); toast(nom + " enregistré"); pPhoto = ""; pf.reset(); load(true); }
+    try { await api("stockProduct", { produit: nom, seuil: +document.getElementById("pSeuil").value || 0, achat: +document.getElementById("pAchat").value || 0, vente: +document.getElementById("pVente").value || 0, photo: pPhoto || "" }).then(r => { toast(nom + " enregistré" + (r && r.regAuto ? " · parts des caisses créées (modifiables dans Argent → ⚙️)" : "")); return r; }); pPhoto = ""; pf.reset(); load(true); }
     catch (err) { banner("Pas enregistré : " + esc(err.message)); }
     bt.disabled = false; bt.textContent = "Enregistrer"; };
   const pph = document.getElementById("pPhoto");
@@ -3638,7 +3638,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 151; // même numéro que willshop-vN dans sw.js
+const APP_V = 152; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
