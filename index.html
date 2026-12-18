@@ -3256,7 +3256,7 @@ function renderToday() {
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
-  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div class="v2-lab" style="margin:14px 4px 0">💰 Tes 4 caisses</div>${cvGrid()}` : ""}
+  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 4px 0"><div class="v2-lab">💰 Tes 4 caisses</div><button class="linkbtn" data-tn="split">Répartir de l'argent</button></div>${cvGrid()}` : ""}
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
@@ -3305,7 +3305,7 @@ function cvSection() {
   const pd = cvPending(), n = pd.rep.length + pd.ret.length;
   return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Produit pas reconnu : dis ce qui a été vendu</div><div class="v2-mid">${n} vente${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Choisir le produit</button></section>` : ""}
   ${cvGrid()}
-  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-cv="entree">＋ Entrée d'argent</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>${cvDefi()}`;
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-tn="split">💰 Répartir de l'argent</button><button class="linkbtn" data-cv="entree">＋ Entrée</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>${cvDefi()}`;
 }
 function cvGrid() {
   if (!caisses) return "";
@@ -3449,7 +3449,8 @@ function tnMenu() {
   cvOpen(`<h2>Noter quoi ?</h2><div class="tn-ch">
     <button data-tn="perso"><span>🧾</span><div>Dépense perso<small>Repas, essence, crédit… sort de la caisse Moi</small></div></button>
     <button data-tn="achat"><span>📦</span><div>Achat stock<small>Sort de la caisse Stock, le stock monte</small></div></button>
-    <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button></div>
+    <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button>
+    <button data-tn="split"><span>💰</span><div>Répartir de l'argent<small>Argent déjà en main, sans commande</small></div></button></div>
     <button class="cv-x" data-cv="close">Fermer</button>`);
 }
 function tnPerso() {
@@ -3487,8 +3488,24 @@ function tnLivr() {
   cvOpen(`<h2>🛵 Livraison</h2>${L.length ? L.slice(0, 30).map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")}<br><span class="v2-mini" style="margin:0">${esc(o.produit)} · ${F(o.prix)} · ${esc(o.statut)}</span></span><button class="cv-sort" style="width:auto;margin:0;padding:9px 14px;background:#2f7d3a;color:#fff" data-tnl="${o.row}">Livrée</button></div>`).join("") : `<p>Aucune commande confirmée ou en livraison.</p>`}
     <button class="cv-x" data-cv="close">Fermer</button>`);
 }
+function tnSplitParts(m) { // mêmes proportions qu'une vente du produit principal
+  const p = caisses.reg[0]; if (!p || !p.prix) return null; const r = p.prix - p.st - p.pub, mo = Math.round(r * p.moi / 100), part = { Stock: p.st, Pub: p.pub, Moi: mo, Dettes: r - mo };
+  const o = {}; let reste = m; ["Stock", "Pub", "Moi"].forEach(k => { o[k] = Math.round(m * part[k] / p.prix); reste -= o[k]; }); o.Dettes = reste; return o;
+}
+function tnSplit() {
+  cvCtx = {}; const p = caisses.reg[0];
+  cvOpen(`<h2>💰 Répartir de l'argent</h2><p class="v2-mini" style="font-size:14px">Tape l'argent que tu as en main. L'app le partage comme une vente de ${esc(p ? p.n : "ton produit principal")}.</p>
+    <input id="tnS" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 10 000"><div id="tnSp"></div>
+    <button class="v2-big" data-tn="oksplit">Répartir</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  const i = document.getElementById("tnS"), d = document.getElementById("tnSp");
+  i.oninput = () => { const m = +String(i.value).replace(/\D/g, "") || 0, o = m && tnSplitParts(m); d.innerHTML = o ? `<div class="cv-bx" style="margin-top:10px">${CV.map(([k, ic]) => `<div class="v2-line"><span>${ic} ${k}</span><b>${nF(o[k])}</b></div>`).join("")}</div>` : ""; };
+  setTimeout(() => i.focus(), 50);
+}
 async function tnClick(b) {
   const a = b.dataset.tn;
+  if (a === "split") return tnSplit();
+  if (a === "oksplit") { const m = +String(document.getElementById("tnS").value).replace(/\D/g, "") || 0; if (!m) return toast("Écris le montant"); const o = tnSplitParts(m);
+    if (await cvSave("caisseSplit", { montant: m }, "✅ " + F(m) + " répartis : à toi " + F(o.Moi))) { cvClose(); render(); } return; }
   if (a === "menu") return tnMenu(); if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
   if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté : " + ((caisses.defi && caisses.defi.note) || 0) + "/30"); } return; }
   if (a === "okperso") {
@@ -3594,7 +3611,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 146; // même numéro que willshop-vN dans sw.js
+const APP_V = 147; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

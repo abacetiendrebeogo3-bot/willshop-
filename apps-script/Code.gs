@@ -3557,7 +3557,7 @@ function api(action, cred, p) {
   }
 
   // ---------- Ajout C « tout noter » (18/12) ----------
-  if (action === "depPerso" || action === "achatStock" || action === "toutNote") {
+  if (action === "depPerso" || action === "achatStock" || action === "toutNote" || action === "caisseSplit") {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var lkn = LockService.getScriptLock(); lkn.waitLock(10000);
     try {
@@ -3568,6 +3568,13 @@ function api(action, cred, p) {
         if (mtp > soldes[kp]) throw new Error("La caisse " + kp + " n'a que " + soldes[kp] + " F");
         caisMvSheet_().appendRow([nowS, "", "", kp, "Sortie", mtp, "Perso · " + mop, me.nom]);
         depPersoSheet_().appendRow(["'" + jourStr_(new Date()), "'" + Utilities.formatDate(new Date(), "GMT", "HH:mm"), mtp, mop, kp]);
+      } else if (action === "caisseSplit") { // argent déjà en main (sans commande) → réparti comme une vente du produit principal
+        var mts = Math.round(Number(p.montant) || 0), rg0 = caisReg_()[0]; if (!rg0 || !rg0.prix) throw new Error("Règle d'abord un produit dans Réglages");
+        if (!(mts > 0) || mts > 50000000) throw new Error("Montant invalide");
+        var r0 = rg0.prix - rg0.st - rg0.pub, mo0 = Math.round(r0 * rg0.moi / 100), part = { Stock: rg0.st, Pub: rg0.pub, Moi: mo0, Dettes: r0 - mo0 }, reste = mts, lig = [];
+        ["Stock", "Pub", "Moi"].forEach(function (k) { var v = Math.round(mts * part[k] / rg0.prix); reste -= v; lig.push([k, v]); }); lig.push(["Dettes", reste]);
+        var msp = caisMvSheet_(), mot = String(p.motif || "Argent en main").trim().slice(0, 100);
+        lig.forEach(function (l) { if (l[1] > 0) msp.appendRow([nowS, "", "", l[0], "Entrée", l[1], mot + " (réparti)", me.nom]); });
       } else if (action === "achatStock") {
         var ita = stockRows_().filter(function (x) { return x.produit === p.produit; })[0]; if (!ita) throw new Error("Produit introuvable");
         var qa = Math.round(Number(p.qte) || 0), mta = Math.round(Number(p.montant) || 0);
