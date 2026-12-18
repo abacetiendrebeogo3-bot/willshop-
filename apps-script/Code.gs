@@ -712,10 +712,18 @@ function agentCerveau_(txt, vocal) {
 // On GARDE les réglages : clés, puce, cerveau, règles, profil du boss, rappels, frais, notifications.
 // Remise à zéro (16/12, puis 18/12 « on repart à zéro, tout »). À lancer depuis l'éditeur APRÈS avoir fait une copie du Sheet.
 // Vide : commandes, journal, mouvements de stock, remises, 4 caisses, défi, idées, pub, dépenses, tâches. Stock remis à 0 (produits gardés).
-// Garde : Équipe, Reglages, Stock (produits), Visites, Messages, Suivi WA, Liens, Agent, Fil Cédric, Clients Pub.
+// Garde : Équipe, Reglages, Stock (produits), Visites, Suivi WA, Liens, Agent, Fil Cédric, Clients Pub.
+// Vide seulement les discussions WhatsApp lues (onglet Messages) : le compteur « X attendent ta réponse » repart de 0.
+// Copie avant : « Archive WillShop jusqu'au 18/12 ». Les nouveaux messages continuent d'arriver normalement.
+function viderWhatsApp() {
+  var sh = msgSheet_(), n = sh.getLastRow(); if (n > 1) sh.deleteRows(2, n - 1);
+  try { agentSheet_().appendRow([new Date().toISOString(), "🧹 WhatsApp vidé", "Nouveau départ", (n - 1) + " messages retirés (copie : Archive WillShop jusqu'au 18/12).", "", ""]); } catch (e) {}
+  Logger.log("WhatsApp vidé : " + Math.max(0, n - 1) + " messages retirés.");
+  return "ok";
+}
 function remiseAZero() {
   var ss = ss_();
-  ["Commandes", "Journal", "Mouvements", "Caisse", "Mouvements caisses", "Defi30", "Idees", "Pub", "Dépenses", "Tâches"].forEach(function (nom) {
+  ["Commandes", "Journal", "Mouvements", "Caisse", "Mouvements caisses", "Defi30", "Idees", "Pub", "Dépenses", "Tâches", "Messages"].forEach(function (nom) {
     var sh = ss.getSheetByName(nom); if (!sh) return; var n = sh.getLastRow(); if (n > 1) sh.deleteRows(2, n - 1);
   });
   var st = ss.getSheetByName("Stock"); if (st && st.getLastRow() > 1) { var k = st.getLastRow() - 1; st.getRange(2, 2, k, 1).setValues(Array(k).fill([0])); st.getRange(2, 6, k, 1).setValue(stamp_()); }
