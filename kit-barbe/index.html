@@ -1,8 +1,8 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kit Barbe complet · WillShop</title>
-<meta name="description" content="Ta barbe ne pousse pas ? Pack Barbe Complet : kit pousse barbe (shampoing + huile + baume) + tondeuse barbe et cheveux + tuto vidéo offert, 12 000 F. Livraison offerte à Ouaga, tu paies à la réception.">
-<meta property="og:title" content="Pack Barbe Complet + tondeuse · 12 000 F">
+<meta name="description" content="Ta barbe ne pousse pas ? Kit Barbe complet (shampoing + huile + baume) à 6 500 F. Livraison offerte à Ouaga, tu paies à la réception.">
+<meta property="og:title" content="Kit Barbe complet · 6 500 F">
 <meta property="og:description" content="Barbe pleine en 3 semaines. Livraison offerte à Ouaga, tu paies à la réception.">
 <meta property="og:image" content="https://willshop-app.vercel.app/media/kit-barbe/kit.jpg">
 <script>
@@ -467,8 +467,8 @@ if (f) f(custom ? "trackCustom" : "track", ev, data || {});
 } catch (e) {}
 }
 var S = { qty: 1 };
-var PRIX = { ouaga: [12000], ville: [13000] };
-var PROD_PRIX = [12000];
+var PRIX = { ouaga: [6500], ville: [7500] };
+var PROD_PRIX = [6500];
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
 function total() { return PRIX[S.zone][S.qty - 1] + (S.zone === "ouaga" ? (S.fee || 0) : 0); }
 
@@ -478,11 +478,11 @@ var INTRO_ASK = null;
 function start() {
 S = { qty: 1 };
 track("Arrivée");
-px("ViewContent", { content_name: "Kit Barbe", value: 12000, currency: "XOF" });
+px("ViewContent", { content_name: "Kit Barbe", value: 6500, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
 var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.4 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div><div class="pd p4"><div class="tim"><img src="' + M + 'tondeuse.jpg" alt="Tondeuse bleue rechargeable"></div><span>Tondeuse</span></div></div><i class="glass"></i></div><div class="tuto">🎁 Tuto vidéo offert</div><div class="hpr hval"><b>Barbe pleine + coupe nette</b><small>chez toi, sans le coiffeur</small><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div></div><i class="glass"></i></div><div class="hpr hval"><b>Ta barbe pleine en 3 produits</b><small>aide à pousser · remplit les trous</small><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
@@ -506,13 +506,7 @@ S.pb = "";
 var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><div class="im"><img src="' + M + x[0] + '" alt="Barbe avant et après"><b class="av">Avant</b><b class="ap">Après</b></div><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.7 + i * 0.6).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
 bot(["Résultat en 3 semaines 👇", { card: h }], function () {
 var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");
-setTimeout(function () {
-var TD = [["✂️", "Ta <b>barbe</b> bien tracée"], ["💈", "Tes <b>cheveux</b> coupés chez toi"], ["✨", "Des <b>contours</b> nets"], ["🤝", "Ta tondeuse à toi, même chez le <b>coiffeur</b>"]];
-var tc = '<div class="ben kb">' + TD.map(function (x, i) { var d = (0.25 + i * 0.4).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><i>' + x[0] + '</i><span>' + x[1] + '</span><em style="animation-delay:' + (0.6 + i * 0.4).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
-bot(["Et avec ta tondeuse bleue ✂️ :", { card: tc }, "🎁 <b>Tuto vidéo offert</b> pour bien l’utiliser."], function () {
-setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(40); zone(); }, 1200);
-});
-}, 2300);
+setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(40); zone(); }, 2300);
 });
 }
 
@@ -590,7 +584,7 @@ if (ouaga) return jourOuaga();
 var C = [];
 if (new Date().getUTCHours() < 18) C.push("Aujourd’hui"); /* heure de Ouaga */
 C.push("Demain", "Un autre jour");
-bot([ouaga ? "On te livre quel jour ?" : "On t’expédie ton pack quel jour ?"], function () {
+bot([ouaga ? "On te livre quel jour ?" : "On t’expédie ton kit quel jour ?"], function () {
 ask(C, function (a) {
 if (a === "Un autre jour") return autreJour();
 S.day = a; track("Jour"); phoneStep();
@@ -626,16 +620,16 @@ prog(80);
 var ouaga = S.zone === "ouaga";
 var msg = ouaga
 ? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". " + (S.fee ? "Livraison : <b>1 000 F</b>." : "🎁 <b>Livraison gratuite</b>.") + " Tu paies à la livraison."
-: "Pas de souci, on t’expédie ton pack à " + esc(S.lieu) + " " + S.day.toLowerCase() + " (expédition <b>1 000 F</b>).<br>Pour ta confiance : on t’envoie d’abord une <b>vidéo de ton pack avec ton prénom</b>, tu paies par Mobile Money, puis on t’envoie la <b>photo du reçu</b> du transport.";
+: "Pas de souci, on t’expédie ton kit à " + esc(S.lieu) + " " + S.day.toLowerCase() + " (expédition <b>1 000 F</b>).<br>Pour ta confiance : on t’envoie d’abord une <b>vidéo de ton kit avec ton prénom</b>, tu paies par Mobile Money, puis on t’envoie la <b>photo du reçu</b> du transport.";
 px("OffreVue", { zone: S.zone }, true);
 track("Offre vue");
 bot([msg], function () {
 dock.className = "";
 dock.innerHTML = '<div class="form">' +
-'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ PREMIUM</span><b>Pack Barbe Complet</b><em>12 000 F</em><small>Kit 3 produits + tondeuse bleue barbe et cheveux + 🎁 tuto offert</small></div></div>' +
+'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ COMPLET</span><b>Kit Barbe complet</b><em>6 500 F</em><small>Huile de pousse + shampoing + baume barbe</small></div></div>' +
 '<div class="note">' + (ouaga
 ? (S.fee ? "🚚 Livraison 1 000 F" : "🎁 <b>Livraison gratuite</b>") + "<br>✓ Tu paies à la livraison"
-: "📹 Vidéo de ton pack avant de payer<br>🧾 Reçu du transport envoyé sur WhatsApp") + '</div>' +
+: "📹 Vidéo de ton kit avant de payer<br>🧾 Reçu du transport envoyé sur WhatsApp") + '</div>' +
 '<div class="recu" id="recu">' + recu() + '</div>' +
 '<button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt">Commander · ' + fmt(total()) + '</span></button>' +
 '</div>';
@@ -643,11 +637,11 @@ scroll();
 });
 }
 var PRODUIT = 6500; function prodPrix() { return PROD_PRIX[S.qty - 1]; }
-function kits() { return "Pack Barbe Complet"; }
+function kits() { return "Kit Barbe complet"; }
 function setQty(n) { S.qty = n; document.querySelectorAll('#drb .qty .qbtn').forEach(function (b, i) { b.classList.toggle('sel', i === n - 1); }); document.getElementById('recu').innerHTML = recu(); document.getElementById('gotxt').textContent = 'Commander · ' + fmt(total()); }
 function recu() {
 var liv = total() - prodPrix();
-return '<div><span>' + kits() + ' (kit + tondeuse bleue)</span><span>' + fmt(prodPrix()) + '</span></div>' +
+return '<div><span>' + kits() + ' (3 produits)</span><span>' + fmt(prodPrix()) + '</span></div>' +
 '<div><span>' + (S.zone === "ouaga" ? "Livraison à " : "Expédition à ") + esc(S.lieu) + '</span><span>' + (liv ? "+ " + fmt(liv) : "🎁 Gratuite") + '</span></div>' +
 '<div class="tot"><span>Total à payer</span><span>' + fmt(total()) + '</span></div>';
 }
@@ -655,8 +649,8 @@ function waOrder() {
 var j = S.day.toLowerCase();
 var pb = S.pb ? " " + S.pb + "." : "";
 var t = S.zone === "ouaga"
-? "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(total()) + (S.fee ? ", livraison 1 000 F comprise" : ", livraison offerte") + "), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
-: "Bonjour WillShop, je veux le Pack Barbe Complet, kit + tondeuse bleue (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + ". Envoyez-moi la vidéo du pack pour que je paie." + pb;
+? "Bonjour WillShop, je veux le Kit Barbe complet (" + fmt(total()) + (S.fee ? ", livraison 1 000 F comprise" : ", livraison offerte") + "), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
+: "Bonjour WillShop, je veux le Kit Barbe complet (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + ". Envoyez-moi la vidéo du kit pour que je paie." + pb;
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
@@ -682,7 +676,7 @@ var SHEET = "https://script.google.com/macros/s/AKfycbxIaukPzsovSA39TKZa9FsETNUr
 function logSheet() {
 if (ESSAI) return;
 try {
-var d = JSON.stringify({ type: "order", sid: SID, produit: "Kit Barbe + tondeuse", qte: S.qty, prix: total(), zone: S.zone === "ouaga" ? "Ouaga" : "Autre ville", lieu: S.lieu, tel: S.tel, jour: S.day });
+var d = JSON.stringify({ type: "order", sid: SID, produit: "Kit Barbe", qte: S.qty, prix: total(), zone: S.zone === "ouaga" ? "Ouaga" : "Autre ville", lieu: S.lieu, tel: S.tel, jour: S.day });
 if (!(navigator.sendBeacon && navigator.sendBeacon(SHEET, d))) fetch(SHEET, { method: "POST", mode: "no-cors", body: d, keepalive: true });
 } catch (e) {}
 }
@@ -701,7 +695,7 @@ setTimeout(function () { goWA(url); }, 250);
 function other() {
 px("Contact");
 track("Question", { veut: "Question" });
-var url = "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent("Bonjour WillShop, j’ai une question sur le Pack Barbe (kit + tondeuse) : ");
+var url = "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent("Bonjour WillShop, j’ai une question sur le Kit Barbe : ");
 bot(["Écris-moi ta question sur WhatsApp, je te réponds vite."], function () {
 dock.className = "";
 dock.innerHTML = '<div class="go"><a class="cta" href="' + url + '" target="_top" rel="noopener">' + WA_ICON + 'Poser ma question</a><button class="qlink" onclick="start()">Revenir à la commande</button></div>';
