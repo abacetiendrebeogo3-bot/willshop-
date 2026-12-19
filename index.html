@@ -847,6 +847,10 @@ function doneTask(o, t) { return rsSend(o, t); }
 const RS_RE = /^Envoy[ée] (\d\d\/\d\d) (\d\dh\d\d)(?: (.+))?$/i;
 const rsSent = o => { for (const t of o.toks) { const m = RS_RE.exec(t); if (m) return { d: m[1], h: m[2], lab: m[3] || "" }; } return null; };
 const rsToday = o => o.toks.some(t => t.startsWith("Rép " + stampLabel()));
+const RS_LAST_RE = /^Rép (\d\d\/\d\d)(?: (\d\dh\d\d))? (\w+)$/;
+const rsLast = o => { for (let i = o.toks.length - 1; i >= 0; i--) { const m = RS_LAST_RE.exec(o.toks[i]); if (m) return { d: m[1], h: m[2] || "", k: m[3] }; } return null; };
+const RS_TXT = { conf: "✅ Il confirme", rep: "💬 Il a répondu, il réfléchit", rien: "😶 Pas de réponse", plus: "📅 Rappeler un jour", non: "❌ Pas intéressé" };
+const rsLastTxt = o => { const r = rsLast(o); return r ? (RS_TXT[r.k] || r.k) + " · " + (r.d === stampLabel() ? "aujourd'hui" : "le " + r.d) + (r.h ? " à " + r.h : "") : ""; };
 const RS_RES = [["conf", "✅ Il confirme", "passe dans « À livrer »", "ok"], ["rep", "💬 Il a répondu", "il réfléchit encore", ""], ["rien", "😶 Pas de réponse", "on relance plus tard", ""], ["plus", "📅 Rappeler un jour", "il a dit « plus tard »", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
 function rsSend(o, t) {
   if (t === undefined) t = taskFor(o);
@@ -857,7 +861,8 @@ function rsSend(o, t) {
   return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "Envoyé ✓ Dis-moi sa réponse quand il répond");
 }
 async function rsRes(o, k) {
-  const toks = o.toks.filter(x => !RS_RE.test(x)).concat(["Rép " + stampLabel() + " " + k]);
+  const h = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
+  const toks = o.toks.filter(x => !RS_RE.test(x) && !x.startsWith("Rép " + stampLabel())).concat(["Rép " + stampLabel() + " " + h + " " + k]); // une seule réponse par jour : la dernière choisie
   const local = { toks, relances: relOf(toks) }, patch = { relances: toks.join(", ") };
   const aConf = k === "conf" && (isPromise(o) || /^(prosp|nouv|injoig|échec|echec)/i.test(o.statut));
   if (aConf) { local.statut = patch.statut = "Confirmée"; if (isPromise(o)) { local.type = patch.type = "commande"; local.jour = patch.jour = "Aujourd'hui"; } }
@@ -1216,7 +1221,7 @@ function sheetHtml() {
   const top = `<div class="grab"></div><div class="sh-top k-${col}"><span class="pic">${esc(iniOf(o))}</span><div style="min-width:0"><h3>${esc(title)}</h3>
     <p>${esc(o.produit)}${o.qte > 1 ? " × " + o.qte : ""} · <b>${F(o.prix)}</b>${o.jour ? " · " + esc(o.jour.toLowerCase()) : ""}</p>
     <div class="oc-tags">
-      <span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
+      <span class="kb">${esc(isProm ? "Promesse" : (t && !(t.k !== "assign" && rsToday(o)) ? t.label : o.statut))}</span>
       ${isProm ? `<span class="kb kb-prom">🤝 Promesse</span>` : ""}
       ${isProm && relDateStr ? `<span class="tg tg-rel ${relDue ? "due" : ""}">📅 Relance : ${esc(relDateStr)}</span>` : ""}
       ${sourceBadge(o.source)}
@@ -1253,11 +1258,13 @@ function sheetHtml() {
         k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
         : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
     } else {
-      if (t && t.k === "call") next = `<div class="msg-box">${esc(text)}</div><div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" data-sdone="1">${I_WA} WhatsApp</a><a class="btn" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a></div><button class="bigb" data-sstat="Confirmée">${SV(AIC.check)} Commande confirmée</button>`;
+      const fait = t && t.k !== "assign" && rsToday(o) && !sh.force;
+      if (fait) next = `<div class="msg-box">Déjà fait aujourd'hui : <b>${esc(rsLastTxt(o))}</b>.<br>Il reviendra tout seul dans « À faire » au moment de la prochaine relance.</div>${is(o, /^(nouv|prosp)/i) ? `<button class="bigb" data-sstat="Confirmée">${SV(AIC.check)} Il a confirmé</button>` : ""}<button class="linkb" data-sforce>Relancer quand même</button>`;
+      else if (t && t.k === "call") next = `<div class="msg-box">${esc(text)}</div><div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" data-sdone="1">${I_WA} WhatsApp</a><a class="btn" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a></div><button class="bigb" data-sstat="Confirmée">${SV(AIC.check)} Commande confirmée</button>`;
       else if (t && t.k === "assign") next = drvChoices();
       else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}<button class="linkb" data-sskip>Déjà fait autrement (appel, vocal…)</button>`;
       else if (isToDeliver(o) && !o.livreur) next = drvChoices();
-      body = `${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? t.label : "Choisir un livreur")}</small><div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
+      body = `${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
           : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
@@ -1303,6 +1310,7 @@ function bindSheet() {
   view.querySelectorAll("[data-sclose]").forEach(b => b.onclick = closeSheet);
   view.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => openSheet(o.row, b.dataset.sv));
   view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh.v = "main"; setTimeout(() => rsSend(o, t), 400); }));
+  view.querySelectorAll("[data-sforce]").forEach(b => b.onclick = () => { sh.force = true; render(); });
   view.querySelectorAll("[data-sskip]").forEach(b => b.onclick = () => { sh.v = "main"; rsSend(o, taskFor(o)); });
   // « Livrée » sans paiement noté : on demande d'abord comment le client a payé (sinon 0 F encaissé)
   view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { const st = b.dataset.sstat; if (/^livr/i.test(st) && !o.payeLe) { sh = { row: o.row, v: "pay", deliver: true }; render(); return; } sh = null; setStatut(o, st); });
@@ -1343,7 +1351,7 @@ function orderCard(o, opts = {}) {
       <span class="oc-t">${esc(title)}</span>
       <span class="oc-d">${esc(sub)}</span>
       <span class="oc-tags">
-        ${rsS ? `<span class="rs-b" style="margin:0">✓ Envoyé à ${esc(rsS.h)} · réponse ?</span>` : ""}<span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
+        ${rsS ? `<span class="rs-b" style="margin:0">✓ Envoyé à ${esc(rsS.h)} · réponse ?</span>` : rsLast(o) && !is(o, /^(livr|annul)/i) ? `<span class="tg" style="background:#eef1ed">${esc(rsLastTxt(o))}</span>` : ""}<span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
         ${isProm ? `<span class="kb kb-prom">🤝 Promesse</span>` : ""}
         ${isProm && relDateStr ? `<span class="tg tg-rel ${relDue ? "due" : ""}">${relDue ? "⏰ " : "📅 "}Relance : ${esc(relDateStr)}</span>` : ""}
         ${sourceBadge(o.source)}
@@ -1449,7 +1457,8 @@ function renderOrders() {
 }
 /* 19/12 : « Toutes » rangée en sections (vrais clients, promesses, prospects…). Livrées et Annulées pliées. */
 const O_SECS = [
-  ["nouv", "🔴 À confirmer", "Nouvelles commandes : appelle ou écris", o => is(o, /^nouv/i)],
+  ["nouv", "🔴 À confirmer", "Nouvelles commandes pas encore contactées", o => is(o, /^nouv/i)],
+  ["rel", "📞 Contactés, à relancer", "Déjà écrits ou appelés, pas encore confirmés", () => false],
   ["liv", "🛵 À livrer", "Confirmées et en route", isToDeliver],
   ["prom", "🤝 Promesses", "Ont promis d'acheter plus tard", () => true],
   ["pros", "👀 Prospects", "Numéro laissé, pas encore commandé", isProspect],
@@ -1458,8 +1467,8 @@ const O_SECS = [
   ["annul", "✖️ Annulées", "", o => is(o, /^annul/i)],
   ["autre", "Autres", "", () => true]
 ];
-let oOpen = new Set((store("ws_osec") || "nouv,liv,prom,pros,pb,autre").split(","));
-function oSecOf(o) { if (is(o, /^annul/i)) return "annul"; if (isPromise(o)) return "prom"; const s = O_SECS.find(x => x[0] !== "prom" && x[0] !== "autre" && x[3](o)); return s ? s[0] : "autre"; }
+let oOpen = new Set((store("ws_osec") || "nouv,rel,liv,prom,pros,pb,autre").split(",")); if (!store("ws_osec_rel")) { oOpen.add("rel"); store("ws_osec_rel", "1"); }
+function oSecOf(o) { if (is(o, /^annul/i)) return "annul"; if (isPromise(o)) return "prom"; if (is(o, /^(nouv|prosp)/i) && (rsLast(o) || rsSent(o))) return "rel"; const s = O_SECS.find(x => x[0] !== "prom" && x[0] !== "autre" && x[3](o)); return s ? s[0] : "autre"; }
 function oSecs(list) {
   return O_SECS.map(([k, t, d]) => { const l = list.filter(o => oSecOf(o) === k); if (!l.length) return "";
     return `<details class="osec" data-osec="${k}"${oOpen.has(k) ? " open" : ""}><summary><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(o => orderCard(o, { task: taskFor(o) })).join("")}</div></details>`; }).join("");
