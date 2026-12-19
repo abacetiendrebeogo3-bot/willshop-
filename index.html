@@ -256,6 +256,24 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .ghead h2{margin:0}
 .ghint{color:var(--mut);margin:4px 0 12px;font-size:14px}
 @media (min-width:960px){.list.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rs-s{margin:14px 0}.rs-s h2{margin:0 0 2px;font-size:17px}
+.rs-c{background:var(--surface);border:2px solid #e0601a;border-radius:20px;padding:13px;margin-top:10px;box-shadow:var(--shadow)}
+.rs-n{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}.rs-n b{display:block;font-size:16px}.rs-n span{font-size:13px;color:var(--mut)}
+.rs-b{display:inline-block;margin-top:6px;background:#fff1e6;color:#c4520f;font-weight:800;font-size:12.5px;padding:4px 10px;border-radius:99px}
+.rs-q{font-weight:800;margin-top:10px}
+.rs-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.rs-g button{border:0;border-radius:14px;padding:11px 6px;min-height:52px;font:700 14px var(--sans);background:var(--sunk);color:var(--ink);cursor:pointer;line-height:1.25}
+.rs-g button small{display:block;font-weight:500;font-size:11.5px;color:var(--mut);margin-top:2px}
+.rs-g .ok{background:#e3f3e5;color:#1e6b2a}.rs-g .no{grid-column:1/-1;background:#fde8e6;color:#a8261d}
+.rs-a{display:block;text-align:center;margin-top:8px;font-size:13.5px;font-weight:700;color:var(--ok,#2f7d3a);text-decoration:none;padding:6px}
+.rs-w{display:flex;flex-direction:column;gap:6px}
+.rs-wa{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:99px;background:#1faa53;color:#fff;font-weight:800;text-decoration:none}
+.osec{background:var(--surface);border:1px solid var(--line);border-radius:20px;margin-top:10px;padding:0 10px}
+.osec summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 4px;cursor:pointer;list-style:none;min-height:44px}
+.osec summary::-webkit-details-marker{display:none}
+.osec summary small{display:block;font-size:12.5px;color:var(--mut);font-weight:500}
+.osec[open] summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+.osec .list{padding-bottom:10px}
 .ocard{--c:var(--mut);--s:var(--sunk);width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:13px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;box-shadow:var(--shadow);transition:transform .15s,box-shadow .2s;animation:wpop .35s both}
 .ocard:active{transform:scale(.98)}
 .ocard .pic,.sh-top .pic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--s);color:var(--c);font:700 15px var(--sans);flex:none}
@@ -825,10 +843,49 @@ function reschedule(o, d) {
   const label = JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.toLocaleDateString("fr-FR");
   return change(o, { statut: "Reprogrammée", jour: label }, { statut: "Reprogrammée", jour: label }, "Reprogrammée : " + label);
 }
-function doneTask(o, t) {
-  if (!t || !t.tok) return;
-  const toks = o.toks.filter(x => x.toLowerCase() !== t.tok.toLowerCase()).concat([t.tok]);
-  return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "C'est noté ✓");
+function doneTask(o, t) { return rsSend(o, t); }
+/* 19/12 : une relance envoyée reste visible (« Envoyé à 09h28 ») jusqu'à ce qu'on note la réponse du client.
+   Colonne K : jeton « Envoyé dd/mm HHhMM étape », puis remplacé par « Rép dd/mm code ». Une seule relance par client et par jour. */
+const RS_RE = /^Envoy[ée] (\d\d\/\d\d) (\d\dh\d\d)(?: (.+))?$/i;
+const rsSent = o => { for (const t of o.toks) { const m = RS_RE.exec(t); if (m) return { d: m[1], h: m[2], lab: m[3] || "" }; } return null; };
+const rsToday = o => o.toks.some(t => t.startsWith("Rép " + stampLabel()));
+const RS_RES = [["conf", "✅ Il confirme", "passe dans « À livrer »", "ok"], ["rep", "💬 Il a répondu", "il réfléchit encore", ""], ["rien", "😶 Pas de réponse", "on relance plus tard", ""], ["plus", "📅 Rappeler un jour", "il a dit « plus tard »", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
+function rsSend(o, t) {
+  if (t === undefined) t = taskFor(o);
+  const h = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
+  const toks = o.toks.filter(x => !RS_RE.test(x));
+  if (t && t.tok && !toks.some(x => x.toLowerCase() === t.tok.toLowerCase())) toks.push(t.tok);
+  toks.push("Envoyé " + stampLabel() + " " + h + (t && t.label ? " " + t.label.replace(/[,;]/g, " ") : isPromise(o) ? " Promesse" : ""));
+  return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "Envoyé ✓ Dis-moi sa réponse quand il répond");
+}
+async function rsRes(o, k) {
+  const toks = o.toks.filter(x => !RS_RE.test(x)).concat(["Rép " + stampLabel() + " " + k]);
+  const local = { toks, relances: relOf(toks) }, patch = { relances: toks.join(", ") };
+  const aConf = k === "conf" && (isPromise(o) || /^(prosp|nouv|injoig|échec|echec)/i.test(o.statut));
+  if (aConf) { local.statut = patch.statut = "Confirmée"; if (isPromise(o)) { local.type = patch.type = "commande"; local.jour = patch.jour = "Aujourd'hui"; } }
+  if (k === "non") { local.statut = patch.statut = "Annulée"; }
+  await change(o, local, patch, { conf: aConf ? "✅ Confirmée : elle passe dans « À livrer »" : "✅ Noté : il confirme", rep: "Noté : il réfléchit", rien: "Noté : pas de réponse", plus: "", non: "Noté : on ne le relance plus" }[k]);
+  if (aConf && (realRole || role) === "ceo" && /^confirm/i.test(o.statut) && !o.livreur) askWho(o);
+  if (k === "plus") rsDay(o);
+}
+function rsDay(o) {
+  cvCtx = { rs: o.row }; const t0 = today();
+  cvOpen(`<h2>📅 On le rappelle quand ?</h2><p>${esc(o.nom || o.lieu || o.tel || "Client")} · ${esc(o.produit)}</p>
+    <div class="cv-ch">${[1, 2, 3, 5, 7, 14].map(n => { const d = new Date(t0.getTime() + n * DAY); return `<button data-rsday="${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}">${n === 1 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate()}</button>`; }).join("")}</div>
+    <button class="cv-x" data-cv="close">Plus tard</button>`);
+}
+function rsCard(o) {
+  const s = rsSent(o); if (!s) return "";
+  const nm = o.nom ? o.nom + (o.lieu ? " · " + o.lieu : "") : (o.lieu || o.tel || "Client");
+  return `<div class="rs-c"><button class="rs-n" data-open="${o.row}"><b>${esc(nm)}</b><span>${esc(o.produit)}${s.lab ? " · " + esc(s.lab) : ""}</span></button>
+    <span class="rs-b">✓ Envoyé ${s.d === stampLabel() ? "" : "le " + esc(s.d) + " "}à ${esc(s.h)}</span>
+    <div class="rs-q">Qu'est-ce qu'il a répondu ?</div>
+    <div class="rs-g">${RS_RES.map(([k, l, d, c]) => `<button class="${c}" data-rsr="${o.row}" data-k="${k}">${l}<small>${d}</small></button>`).join("")}</div>
+    <a class="rs-a" href="${esc(waLink(o.tel, ""))}" target="_blank" rel="noopener">💬 Ouvrir la discussion</a></div>`;
+}
+function rsBlock() {
+  const l = orders.filter(rsSent); if (!l.length) return "";
+  return `<section class="rs-s"><h2>🟠 Envoyées : dis ce qu'il a répondu <span class="count">${l.length}</span></h2><p class="ghint">Elles restent ici tant que tu n'as pas choisi.</p>${l.map(rsCard).join("")}</section>`;
 }
 async function addMember(nom, r, tel, pin) {
   if (!nom) return;
@@ -1064,7 +1121,8 @@ const SALES_STEPS = [
 ];
 function salesBuckets() {
   const now = new Date(), b = Object.fromEntries(SALES_STEPS.map(s => [s.k, []]));
-  for (const o of orders) { const t = taskFor(o, now); if (t && b[t.k]) b[t.k].push({ o, t }); }
+  b.env = [];
+  for (const o of orders) { if (rsSent(o)) { b.env.push({ o }); continue; } const t = taskFor(o, now); if (t && b[t.k] && !(t.k !== "assign" && rsToday(o))) b[t.k].push({ o, t }); }
   b.call.sort((x, y) => (x.o.date || 0) - (y.o.date || 0));
   if (b.promesse) b.promesse.sort((x, y) => (x.o.dateRelance || 0) - (y.o.dateRelance || 0));
   b.relance.sort((x, y) => x.t.step - y.t.step);
@@ -1171,7 +1229,7 @@ function sheetHtml() {
     </div></div>
     <button class="shx" data-sclose aria-label="Fermer">${SV(AIC.x)}</button></div>`;
   const back = `<button class="shback" data-sv="main">‹ Retour</button>`;
-  const wa = `<a class="bigb" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" ${t && t.tok ? `data-sdone="1"` : ""}>${SV(AIC.wa)} Envoyer sur WhatsApp</a>`;
+  const wa = `<a class="bigb" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" ${t ? `data-sdone="1"` : ""}>${SV(AIC.wa)} Envoyer sur WhatsApp</a>`;
   const drvChoices = () => { const names = livreurs(); if ((realRole || role) === "ceo") names.push("Expédition"); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
     return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === myName ? "🙋 Moi" : n === "Expédition" ? "📦 Expédition" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
   let body = "";
@@ -1180,7 +1238,7 @@ function sheetHtml() {
     if (isProm) {
       next = `<div class="msg-box">${esc(text)}</div>
         <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
+          <a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" data-sdone="1">${I_WA} WhatsApp</a>
           <a class="btn" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a>
         </div>
         <button class="bigb ok" data-convert="${o.row}" style="margin-top:8px">${SV(AIC.check)} Convertir en commande confirmée</button>
@@ -1188,7 +1246,7 @@ function sheetHtml() {
           <button class="btn" data-postpone="${o.row}">📅 Reporter</button>
           <button class="btn ghost" data-cancel-prom="${o.row}">Annuler</button>
         </div>`;
-      body = `<div class="nextb k-orange">
+      body = `${rsCard(o)}<div class="nextb k-orange">
         <small>Promesse d'achat · Relance ${relDateStr ? "prévue le " + relDateStr : "à définir"}</small>
         <div class="q">${esc(o.note ? noteText(o) : "Client qui a promis d'acheter. Relance-le pour convenir de la livraison.")}</div>
         ${next}
@@ -1197,11 +1255,11 @@ function sheetHtml() {
         k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
         : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
     } else {
-      if (t && t.k === "call") next = `<div class="msg-box">${esc(text)}</div><div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a><a class="btn" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a></div><button class="bigb" data-sstat="Confirmée">${SV(AIC.check)} Commande confirmée</button>`;
+      if (t && t.k === "call") next = `<div class="msg-box">${esc(text)}</div><div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><a class="btn" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" data-sdone="1">${I_WA} WhatsApp</a><a class="btn" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a></div><button class="bigb" data-sstat="Confirmée">${SV(AIC.check)} Commande confirmée</button>`;
       else if (t && t.k === "assign") next = drvChoices();
-      else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}${t.tok ? `<button class="linkb" data-sskip>Déjà fait, sans message</button>` : ""}`;
+      else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}<button class="linkb" data-sskip>Déjà fait autrement (appel, vocal…)</button>`;
       else if (isToDeliver(o) && !o.livreur) next = drvChoices();
-      body = `${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? t.label : "Choisir un livreur")}</small><div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
+      body = `${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? t.label : "Choisir un livreur")}</small><div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
           : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
@@ -1246,8 +1304,8 @@ function bindSheet() {
   const o = orders.find(x => x.row === sh.row); if (!o) return;
   view.querySelectorAll("[data-sclose]").forEach(b => b.onclick = closeSheet);
   view.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => openSheet(o.row, b.dataset.sv));
-  view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh = null; setTimeout(() => doneTask(o, t), 400); }));
-  view.querySelectorAll("[data-sskip]").forEach(b => b.onclick = () => { sh = null; doneTask(o, taskFor(o)); });
+  view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh.v = "main"; setTimeout(() => rsSend(o, t), 400); }));
+  view.querySelectorAll("[data-sskip]").forEach(b => b.onclick = () => { sh.v = "main"; rsSend(o, taskFor(o)); });
   // « Livrée » sans paiement noté : on demande d'abord comment le client a payé (sinon 0 F encaissé)
   view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { const st = b.dataset.sstat; if (/^livr/i.test(st) && !o.payeLe) { sh = { row: o.row, v: "pay", deliver: true }; render(); return; } sh = null; setStatut(o, st); });
   view.querySelectorAll("[data-samt]").forEach(b => b.onclick = () => { const i = document.getElementById("shAmt"); if (i) i.value = b.dataset.samt; shAmt = +b.dataset.samt; });
@@ -1271,7 +1329,8 @@ function bindSheet() {
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (orderModalState && orderModalState.open) closeOrderModal(); else if (sh) closeSheet(); } });
 
 function orderCard(o, opts = {}) {
-  const t = opts.task === undefined ? taskFor(o) : opts.task;
+  let t = opts.task === undefined ? taskFor(o) : opts.task;
+  const rsS = rsSent(o); if (t && t.k !== "assign" && (rsS || rsToday(o))) t = null; // 19/12 : relance déjà envoyée ou réponse notée aujourd'hui
   const isProm = isPromise(o);
   const col = isProm ? "orange" : (t ? TASK_COLOR[t.k] || "grey" : statusColor(o));
   const sub = [o.produit + (o.qte > 1 ? " × " + o.qte : ""), o.jour ? o.jour.toLowerCase() : fmtDate(o.date)].filter(Boolean).join(" · ");
@@ -1286,7 +1345,7 @@ function orderCard(o, opts = {}) {
       <span class="oc-t">${esc(title)}</span>
       <span class="oc-d">${esc(sub)}</span>
       <span class="oc-tags">
-        <span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
+        ${rsS ? `<span class="rs-b" style="margin:0">✓ Envoyé à ${esc(rsS.h)} · réponse ?</span>` : ""}<span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
         ${isProm ? `<span class="kb kb-prom">🤝 Promesse</span>` : ""}
         ${isProm && relDateStr ? `<span class="tg tg-rel ${relDue ? "due" : ""}">${relDue ? "⏰ " : "📅 "}Relance : ${esc(relDateStr)}</span>` : ""}
         ${sourceBadge(o.source)}
@@ -1374,10 +1433,11 @@ function renderTodo() {
   const totalProm = orders.filter(isPromise).length;
   if (jumpGroup) { todoGroup = jumpGroup; jumpGroup = null; }
   const g = TODO_GROUPS.find(x => x.k === todoGroup && b[x.k].length) || TODO_GROUPS.find(x => b[x.k].length);
-  return `<h1>Commandes</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter. Touche une bulle, puis un client." : "Rien à faire pour le moment 👍"}</p>${iaHtml()}${ordersSwitch()}
+  const card = x => x.t && x.t.msg ? `<div class="rs-w">${orderCard(x.o, { task: x.t })}<a class="rs-wa" data-rsw="${x.o.row}" href="${esc(waLink(x.o.tel, msgFor(x.o, x.t)))}" target="_blank" rel="noopener">📲 Envoyer sur WhatsApp</a></div>` : orderCard(x.o, { task: x.t });
+  return `<h1>Commandes</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter. Touche une bulle, puis un client." : "Rien à faire pour le moment 👍"}</p>${iaHtml()}${ordersSwitch()}${rsBlock()}
     ${total ? `<div class="flow">${todoBubbles(b, g.k, "data-tg")}
       <section><div class="ghead"><h2>${g.t} <span class="count">${b[g.k].length}</span></h2></div><p class="ghint">${g.d}</p>
-      <div class="list grid">${b[g.k].map((x, i) => orderCard(x.o, { task: x.t })).join("")}</div></section></div>` : empty("Toutes les commandes sont à jour. Les nouvelles apparaîtront ici automatiquement.")}
+      <div class="list grid">${b[g.k].map(card).join("")}</div></section></div>` : empty("Toutes les commandes sont à jour. Les nouvelles apparaîtront ici automatiquement.")}
     ${totalProm > 0 ? `<div style="margin-top:16px;text-align:center"><button class="btn small" data-tabgo="orders" data-filter="promesses">🤝 Voir toutes les promesses enregistrées (${totalProm})</button></div>` : ""}`;
 }
 function renderOrders() {
@@ -1387,7 +1447,24 @@ function renderOrders() {
   return `<h1>Commandes</h1><p class="sub">${orders.length} lignes dans ton Google Sheet</p>${iaHtml()}${ordersSwitch()}
     <div style="margin-top:14px"><input class="search" id="q" type="search" placeholder="Numéro, quartier, produit, livreur…" value="${esc(query)}" aria-label="Chercher"></div>
     <div class="chips">${Object.entries(FILTERS).map(([k, [l, fn]]) => `<button class="chip" data-filter="${k}" aria-pressed="${filter === k}">${l}<span class="c">${orders.filter(fn).length}</span></button>`).join("")}</div>
-    <div class="list grid">${list.length ? list.slice(0, 80).map(o => orderCard(o, { task: taskFor(o) })).join("") : empty(orders.length ? "Aucune commande pour ce filtre." : "Les commandes de tes tunnels apparaîtront ici.")}</div>`;
+    ${filter === "all" && !q && list.length ? oSecs(list) : `<div class="list grid">${list.length ? list.slice(0, 80).map(o => orderCard(o, { task: taskFor(o) })).join("") : empty(orders.length ? "Aucune commande pour ce filtre." : "Les commandes de tes tunnels apparaîtront ici.")}</div>`}`;
+}
+/* 19/12 : « Toutes » rangée en sections (vrais clients, promesses, prospects…). Livrées et Annulées pliées. */
+const O_SECS = [
+  ["nouv", "🔴 À confirmer", "Nouvelles commandes : appelle ou écris", o => is(o, /^nouv/i)],
+  ["liv", "🛵 À livrer", "Confirmées et en route", isToDeliver],
+  ["prom", "🤝 Promesses", "Ont promis d'acheter plus tard", () => true],
+  ["pros", "👀 Prospects", "Numéro laissé, pas encore commandé", isProspect],
+  ["pb", "⚠️ Problèmes", "Injoignables, livraisons ratées", isProblem],
+  ["livr", "✅ Livrées", "", o => is(o, /^livr/i)],
+  ["annul", "✖️ Annulées", "", o => is(o, /^annul/i)],
+  ["autre", "Autres", "", () => true]
+];
+let oOpen = new Set((store("ws_osec") || "nouv,liv,prom,pros,pb,autre").split(","));
+function oSecOf(o) { if (is(o, /^annul/i)) return "annul"; if (isPromise(o)) return "prom"; const s = O_SECS.find(x => x[0] !== "prom" && x[0] !== "autre" && x[3](o)); return s ? s[0] : "autre"; }
+function oSecs(list) {
+  return O_SECS.map(([k, t, d]) => { const l = list.filter(o => oSecOf(o) === k); if (!l.length) return "";
+    return `<details class="osec" data-osec="${k}"${oOpen.has(k) ? " open" : ""}><summary><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(o => orderCard(o, { task: taskFor(o) })).join("")}</div></details>`; }).join("");
 }
 
 const CLIENT_FILTERS = {
@@ -3044,6 +3121,9 @@ function bind() {
   view.querySelectorAll("[data-contact]").forEach(b => b.onclick = () => taskDone("contact", b.dataset.contact, "", "Contact noté ✓"));
   view.querySelectorAll("[data-libre]").forEach(b => b.onclick = () => taskDone("libre", b.dataset.libre, "", "Tâche faite ✓"));
   view.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => { const h = b.dataset.cr; window.open("https://wa.me/?text=" + encodeURIComponent(crText(h)), "_blank"); setTimeout(() => taskDone("cr", h, "", "Compte-rendu de " + h + " h noté ✓"), 600); });
+  view.querySelectorAll("[data-rsr]").forEach(b => b.onclick = e => { e.stopPropagation(); const o = orders.find(x => x.row === +b.dataset.rsr); if (o) rsRes(o, b.dataset.k); });
+  view.querySelectorAll("[data-rsw]").forEach(a => a.addEventListener("click", () => { const o = orders.find(x => x.row === +a.dataset.rsw); if (o) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); window.scrollTo(0, 0); }, 400); } }));
+  view.querySelectorAll("details[data-osec]").forEach(d => d.ontoggle = () => { d.open ? oOpen.add(d.dataset.osec) : oOpen.delete(d.dataset.osec); store("ws_osec", [...oOpen].join(",")); });
   view.querySelectorAll("[data-todo]").forEach(b => b.onclick = () => {
     const k = b.dataset.todo;
     const bk = salesBuckets();
@@ -3247,8 +3327,8 @@ function todayTasks() {
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
   const sl = caisseSlot();
   if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
-  const rel = b.relance.length + (b.promesse || []).length;
-  if (rel) T.push({ k: "rel", t: `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.`, i: "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
+  const rel = b.relance.length + (b.promesse || []).length, env = b.env.length;
+  if (rel || env) T.push({ k: "rel" + env, t: rel ? `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.` : `${nb(env, "relance")} envoyée${env > 1 ? "s" : ""} : dis ce que le client a répondu.`, i: rel && env ? `Et ${env} envoyée${env > 1 ? "s" : ""} attend${env > 1 ? "ent" : ""} sa réponse` : "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
   const y0 = new Date(t0.getTime() - DAY);
   if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tn="pub">📣 Noter la pub</button>` });
   stockStats().filter(x => x.dispo <= 0).forEach(x => T.push({ k: "st" + x.produit, t: `Le stock de ${esc(x.produit)} est fini.`, i: "Pense à racheter avant de relancer la pub", main: `<button class="v2-big" data-tabgo="stock">📦 Voir le stock</button>` }));
@@ -3395,6 +3475,7 @@ async function cvClick(e) {
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
   if (b.dataset.tn) return tnClick(b);
   if (b.dataset.ev || b.dataset.evreg || b.dataset.tnm2 || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
+  if (b.dataset.rsday) { const o = orders.find(x => x.row === cvCtx.rs); cvClose(); if (o) { const d = new Date(b.dataset.rsday + "T12:00:00"); change(o, { type: "promesse", dateRelance: d, dateRelanceRaw: b.dataset.rsday }, { type: "promesse", dateRelance: b.dataset.rsday }, "📅 Rangé dans Promesses : rappel le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })); } return; }
   if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
   if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
@@ -3719,7 +3800,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 155; // même numéro que willshop-vN dans sw.js
+const APP_V = 156; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

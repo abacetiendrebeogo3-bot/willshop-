@@ -57,6 +57,12 @@
 - REVENU PERSO (v155) : bouton + → « 💵 Revenu perso » (aussi dans Mes enveloppes). = caisseMove entrée dans Moi, motif « Revenu perso · … », partagé par envSync_. Ne compte pas dans les ventes ni le bénéfice. Pas de changement Code.gs.
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
+## 2 quinquies. Relances « envoyé » + commandes en sections (19/12, sw v156)
+- Problème : le bouton WhatsApp notait la relance faite tout de suite (elle disparaissait avant qu'on note la réponse) ; confirmation, promesses et fidélisation n'étaient jamais notées (elles revenaient).
+- Maintenant (index.html seul, Code.gs inchangé) : envoyer = `rsSend` (aussi `doneTask`) ajoute dans la colonne K le jeton de l'étape + « Envoyé dd/mm HHhMM étape ». La commande sort des listes de tâches et va dans le bloc orange « Envoyées : dis ce qu'il a répondu » (`rsBlock`, en haut de Commandes → À faire, et `rsCard` dans la fiche). 5 réponses (`rsRes`) : conf (→ Confirmée, promesse → commande + jour Aujourd'hui, puis « Qui livre ? »), rep, rien, plus (choix du jour `rsDay` → type promesse + dateRelance), non (→ Annulée). Le jeton « Envoyé » est remplacé par « Rép dd/mm code » ; une réponse notée aujourd'hui = plus de relance ce jour-là pour ce client (sauf « Livreur à choisir »).
+- Bouton vert « Envoyer sur WhatsApp » directement sous chaque carte des groupes À faire (`data-rsw`).
+- « Toutes les commandes » (filtre Toutes, sans recherche) : sections `O_SECS` (À confirmer, À livrer, Promesses, Prospects, Problèmes, Livrées, Annulées, Autres) en `<details>` ; ouvertes/pliées gardées dans `ws_osec` (Livrées et Annulées pliées par défaut).
+
 ## 3. Google Sheet : les onglets
 
 | Onglet | Colonnes |
