@@ -3418,7 +3418,7 @@ function cvSection() {
 }
 function cvGrid() {
   if (!caisses) return "";
-  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
+  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button><button class="cv-sort" style="background:#fff;border:2px solid #2f7d3a;color:#2f7d3a" data-tn="revenu">➕ Argent perso</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -3564,7 +3564,7 @@ function tnMenu() {
   cvCtx = {};
   cvOpen(`<h2>Noter quoi ?</h2><div class="tn-ch">
     <button data-tn="perso"><span>🧾</span><div>Dépense perso<small>Repas, essence, crédit… sort de la caisse Moi</small></div></button>
-    <button data-tn="revenu"><span>💵</span><div>Revenu perso<small>Musique, orchestre… hors WillShop, va dans tes enveloppes</small></div></button>
+    <button data-tn="revenu"><span>💵</span><div>Ajouter de l'argent perso<small>Musique, prestations… hors WillShop, va dans tes enveloppes</small></div></button>
     <button data-tn="achat"><span>📦</span><div>Achat stock<small>Sort de la caisse Stock, le stock monte</small></div></button>
     <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button>
     <button data-tn="pub"><span>📣</span><div>Dépense pub<small>Combien la pub a coûté (hier ou aujourd'hui)</small></div></button>
@@ -3589,15 +3589,15 @@ function envOpen() {
   cvOpen(`<h2>👛 Mes enveloppes</h2><p class="v2-mini" style="font-size:13px">Tout ce qui entre dans Moi (${F(caisses.soldes.Moi || 0)}) est partagé tout seul.</p>
     ${ENV.map(([k, i, d]) => `<div class="cv-bx" style="padding:12px 14px"><div class="v2-line" style="border:0;padding:0"><span><b>${i} ${k}</b><br><span class="v2-mini" style="margin:0">${d}</span></span><span class="v2-mini" style="margin:0;font-weight:800;color:#2f7d3a;white-space:nowrap">${e.pct[k]} %</span></div>
     <div class="v2-mid" style="margin-top:4px">${nN(e.soldes[k] || 0)}<small> F</small></div><button class="cv-sort" data-ev="${k}">Sortir</button></div>`).join("")}
-    <div style="display:flex;gap:8px"><button class="cv-sort" style="background:#2f7d3a;color:#fff" data-tn="revenu">💵 Revenu perso</button><button class="cv-sort" style="background:#fff" data-evreg="1">⚙️ Les %</button></div>
+    <button class="v2-big" style="background:#2f7d3a;margin-top:4px" data-tn="revenu">➕ Ajouter de l'argent perso</button><p class="v2-mini" style="text-align:center;margin-top:4px">Musique, prestations… argent gagné hors WillShop</p><button class="cv-sort" style="background:#fff" data-evreg="1">⚙️ Changer les %</button>
     ${e.mv.length ? `<div class="cv-bx" style="padding:4px 14px">${e.mv.slice(-6).reverse().map(x => `<div class="v2-line"><span><span class="v2-mini" style="margin:0">${esc(String(x.d).slice(0, 16))} · ${esc(x.e)}</span><br>${esc(x.mo)}</span><b class="${x.m > 0 ? "v2-plus" : "v2-moins"}">${x.m > 0 ? "+" : "−"}${nN(Math.abs(x.m))}</b></div>`).join("")}</div>` : ""}
     <button class="cv-x" data-cv="close">Fermer</button>`);
 }
 function envRevenu() { // 19/12 : argent gagné hors WillShop (musique, orchestre…) → caisse Moi, partagé dans les enveloppes. Pas une vente.
   cvCtx = {}; const pc = caisses.env ? caisses.env.pct : null;
-  cvOpen(`<h2>💵 Revenu perso</h2><p class="v2-mini" style="font-size:13px">Argent gagné hors WillShop. Il ne compte pas dans les ventes : il va dans Moi et se partage dans tes enveloppes.</p>
+  cvOpen(`<h2>➕ Ajouter de l'argent perso</h2><p class="v2-mini" style="font-size:13px">Argent gagné hors WillShop. Il ne compte pas dans les ventes : il va dans Moi et se partage dans tes enveloppes.</p>
     <label>Montant</label><input id="rvM" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 7 000">
-    <label>D'où vient l'argent ?</label><div class="cv-ch">${["Piano bar", "Orchestre", "Spectacle", "Formation", "Autre"].map(m => `<button data-tnm2="${m}">${m}</button>`).join("")}</div>
+    <label>D'où vient l'argent ?</label><div class="cv-ch">${["Piano bar", "Orchestre", "Musique", "Prestation", "Formation", "Autre"].map(m => `<button data-tnm2="${m}">${m}</button>`).join("")}</div>
     <input id="rvMo" style="margin-top:8px" autocomplete="off" placeholder="ou écris" maxlength="100"><div id="rvP"></div>
     <button class="v2-big" data-tn="okrevenu">Ajouter</button><button class="cv-x" data-cv="close">Annuler</button>`);
   const i = document.getElementById("rvM"), d = document.getElementById("rvP");
@@ -3821,7 +3821,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 157; // même numéro que willshop-vN dans sw.js
+const APP_V = 158; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

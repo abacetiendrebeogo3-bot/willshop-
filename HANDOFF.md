@@ -55,6 +55,7 @@
 - 6 CAISSES (v153, Apps Script v108) : + Charges (loyer, électricité, transport) et Croissance (nouveau produit, étagère, matériel). Reglages col I « Part Charges », J « Part Croissance ». Kit Barbe 1900/1500/500/500, reste Moi/Dettes 50/50 ; Green Mask 1000/1000/250/250. Nouveau produit : 8 % du prix chacune. Livreur : ses frais pris dans Moi/Dettes puis Croissance/Charges si ça manque. `passer6Caisses()` (une fois) a refait les ventes déjà rangées.
 - ENVELOPPES DE MOI (v154, Apps Script v109) : bouton « 👛 Mes enveloppes » sur la caisse Moi. Besoins 60 / Plaisir 20 / Épargne 20 (propriété ENV_PCT). Onglet « Enveloppes ». envSync_ (dans caisData_) partage tout mouvement de Moi qui n’est pas « Enveloppe … » (propriété ENV_BASE = total déjà partagé). Actions envMove (montant, motif, from = enveloppe qui complète) et envReg. Dépense perso du + : choix de l’enveloppe.
 - REVENU PERSO (v155) : bouton + → « 💵 Revenu perso » (aussi dans Mes enveloppes). = caisseMove entrée dans Moi, motif « Revenu perso · … », partagé par envSync_. Ne compte pas dans les ventes ni le bénéfice. Pas de changement Code.gs.
+- v158 : bouton « ➕ Argent perso » directement sous la caisse Moi + gros bouton « ➕ Ajouter de l’argent perso » en haut de Mes enveloppes (Wilfried ne trouvait pas le +).
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 2 quinquies. Relances « envoyé » + commandes en sections (19/12, sw v156)
