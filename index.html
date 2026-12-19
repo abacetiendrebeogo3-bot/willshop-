@@ -3467,7 +3467,7 @@ function cvMove(k, type) {
     <button class="v2-big" data-cv="okmove">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
   setTimeout(() => { const i = document.getElementById("cvMt"); if (i) i.focus(); }, 50);
 }
-function cvReg() { cvCtx = { reg: (caisses.reg.length ? caisses.reg : [{ n: "", prix: 0, st: 0, pub: 0, ch: 0, cr: 0, moi: 50, pj: 0, liv: 1000 }]).map(p => ({ ...p })) }; cvRegDraw(); }
+function cvReg() { cvCtx = { cfg: Object.assign({ exp: 2000, ql: [], qlF: 1500 }, caisses.cfg || {}), reg: (caisses.reg.length ? caisses.reg : [{ n: "", prix: 0, st: 0, pub: 0, ch: 0, cr: 0, moi: 50, pj: 0, liv: 1000 }]).map(p => ({ ...p })) }; cvRegDraw(); }
 function cvRegDraw() {
   const R = p => p.prix - p.st - p.pub - (p.ch || 0) - (p.cr || 0), M = p => Math.round(R(p) * p.moi / 100);
   cvOpen(`<h2>Réglages des caisses</h2><p class="v2-mini" style="font-size:13px">Prix payé par un client de Ouaga, livraison comprise (Kit Barbe 6 500, Green Mask 4 500). Le livreur garde ses frais. Le reste (prix − stock − pub − charges − croissance) est partagé entre Moi et Dettes.</p>
@@ -3476,9 +3476,14 @@ function cvRegDraw() {
     <div><label>Charges</label><input data-ri="${i}" data-rf="ch" inputmode="numeric" value="${p.ch || 0}"></div><div><label>Croissance</label><input data-ri="${i}" data-rf="cr" inputmode="numeric" value="${p.cr || 0}"></div><div><label>Livreur</label><input data-ri="${i}" data-rf="liv" inputmode="numeric" value="${p.liv === undefined ? 1000 : p.liv}"></div>
     <div><label>% Moi</label><input data-ri="${i}" data-rf="moi" inputmode="numeric" value="${p.moi}"></div><div><label>% Dettes</label><input disabled value="${100 - p.moi}"></div><div><label>Pub / jour</label><input data-ri="${i}" data-rf="pj" inputmode="numeric" value="${p.pj}"></div></div>
     <div class="v2-mini">Reste ${nF(R(p))} → Moi ${nF(M(p))} · Dettes ${nF(R(p) - M(p))}</div></div>`).join("")}
+    <div class="cv-bx" style="padding:12px 14px"><b>🛵 Frais de livraison</b>
+    <label>Expédition (compagnie + déplacement du livreur jusqu'à la gare)</label><input id="cfgExp" inputmode="numeric" value="${cvCtx.cfg.exp}">
+    <label>Quartiers où le livreur prend ${nF(cvCtx.cfg.qlF || 1500)} (sépare par des virgules)</label><input id="cfgQl" autocomplete="off" placeholder="ex : Pisy, Saaba, Kossodo" value="${esc(cvCtx.cfg.ql.join(", "))}">
+    <div class="v2-mini">Ailleurs : les frais livreur du produit. Le prix vraiment payé par le client compte toujours.</div></div>
     <button class="cv-sort" style="background:#fff" data-cv="addp">＋ Ajouter un produit</button><button class="v2-big" data-cv="okreg">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
 }
 function cvRegRead() {
+  const ex = document.getElementById("cfgExp"), ql = document.getElementById("cfgQl"); if (ex && cvCtx.cfg) { cvCtx.cfg.exp = +String(ex.value).replace(/\D/g, "") || 0; cvCtx.cfg.ql = ql.value.split(/[,;]/).map(x => x.trim()).filter(Boolean); }
   document.querySelectorAll("#cvVoile [data-ri]").forEach(i => { const p = cvCtx.reg[+i.dataset.ri], f = i.dataset.rf; p[f] = f === "n" ? i.value.trim() : Math.max(0, parseInt(String(i.value).replace(/\D/g, ""), 10) || 0); if (f === "moi") p.moi = Math.min(100, p.moi); });
 }
 async function cvSave(action, p, ok) {
@@ -3514,7 +3519,7 @@ async function cvClick(e) {
   }
   if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); if (await cvSave("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30")) { cvClose(); render(); } return; }
   if (a === "addp") { cvRegRead(); cvCtx.reg.push({ n: "", prix: 0, st: 0, pub: 0, moi: 50, pj: 0 }); return cvRegDraw(); }
-  if (a === "okreg") { cvRegRead(); if (await cvSave("caisseReg", { prod: cvCtx.reg }, "Réglages enregistrés")) { cvClose(); render(); } return; }
+  if (a === "okreg") { cvRegRead(); const ex = document.getElementById("cfgExp"), ql = document.getElementById("cfgQl"); if (await cvSave("caisseReg", { prod: cvCtx.reg, cfg: { exp: +String(ex.value).replace(/\D/g, "") || 0, ql: ql.value } }, "Réglages enregistrés")) { cvClose(); render(); } return; }
 }
 /* Défi 30 jours + boîte à idées (18/12, lot 2) */
 function cvDefi() {
@@ -3821,7 +3826,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 161; // même numéro que willshop-vN dans sw.js
+const APP_V = 162; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

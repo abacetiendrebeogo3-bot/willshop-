@@ -58,6 +58,7 @@
 - v158 : bouton « ➕ Argent perso » directement sous la caisse Moi + gros bouton « ➕ Ajouter de l’argent perso » en haut de Mes enveloppes (Wilfried ne trouvait pas le +).
 - v159 : bouton Stock « Inventaire » renommé « 🔢 Corriger le stock » (je compte → l’app prend ce chiffre, ligne « Inventaire (compté : X) », pas une perte ni un mouvement de caisse). 19/12 : stock remis à GM 8 / KB 1.
 - v161 (Apps Script v111) : la répartition part du PRIX VRAIMENT PAYÉ (caisPaye_). Prix Réglages = prix Ouaga livraison comprise (Green Mask 4 500, Kit Barbe 6 500). Livreur ou expédition : 1 000 F partent ; boss : rien ne part, le surplus va dans Moi ; remise prise sur Dettes puis Moi. Écran Argent : « Argent que tu dois avoir » = total des 6 caisses (remplace la caisse Cédric), bénéfice du jour − livreurs/envois.
+- v162 (Apps Script v112) : Réglages → « Frais de livraison » : frais expédition (CAIS_EXP, 2 000 = compagnie + gare) et quartiers où le livreur prend 1 500 (CAIS_QL, Pisy par défaut). caisAuto_ refait tout seul une vente des 3 derniers jours si prix payé / livreur / frais changent (remplace « changement de livreur »).
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 2 quinquies. Relances « envoyé » + commandes en sections (19/12, sw v156)

@@ -3024,7 +3024,7 @@ function caisData_() {
   var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null, env = null;
   try { env = envData_(); } catch (e) {}
   try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
-  return { reg: reg, mv: mv.slice(-300), soldes: so, defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  return { reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -3190,9 +3190,16 @@ function caisAuto_() {
     var expe = String(r[18]).trim() && !/^(annul|[ée]chec|prosp)/i.test(r[8]);
     if (/^livr/i.test(r[8]) || expe) {
       if (id in net) {
-        var lv0 = caisParLivreur_(r) ? "L" : "B";
-        if (!kind[id] || kind[id] === lv0 || !(net[id] > 0)) return; // qui livre a changé après la répartition : on retire et on refait
-        Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Changement de livreur (auto)", "App"]); });
+        if (!(net[id] > 0)) return;
+        // 19/12 : prix payé, livreur ou frais changés après la répartition → on retire et on refait (seulement les 3 derniers jours,
+        // pour ne jamais réécrire l'histoire quand on change les Réglages)
+        var d0 = stampDate_(r[16]) || stampDate_(r[18]) || stampDate_(String(r[17]).split("·").pop());
+        if (!d0 || new Date() - d0 > 3 * 86400000) return;
+        var neuf = caisVenteRows_(reg, r, id, now); if (!neuf.length) return;
+        var vu = {}, diff = false; neuf.forEach(function (x) { var kk = id + "|" + x[3] + "|" + x[2]; vu[kk] = 1; if ((netKP[kk] || 0) !== x[5]) diff = true; });
+        Object.keys(netKP).forEach(function (kk) { if (kk.indexOf(id + "|") === 0 && !vu[kk] && netKP[kk]) diff = true; });
+        if (!diff) return;
+        Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Refait : prix, livreur ou frais changés (auto)", "App"]); });
       }
       var dl = stampDate_(r[16]) || (expe ? stampDate_(r[18]) : null) || stampDate_(String(r[17]).split("·").pop()); if (!dl) return;
       if (deb && Utilities.formatDate(dl, "GMT", "yyyy-MM-dd") < deb) return;
@@ -3206,24 +3213,37 @@ function caisAuto_() {
   if (out.length) { var msh = caisMvSheet_(); msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out); }
   return faits;
 }
+// 19/12 : frais réglables dans Réglages (app) : expédition = compagnie + déplacement du livreur jusqu'à la gare ;
+// quartiers où le livreur prend 1 500 F (au lieu des frais du produit).
+function caisCfg_() {
+  var pr = PropertiesService.getScriptProperties(), ql = [];
+  try { ql = JSON.parse(pr.getProperty("CAIS_QL") || "[\"Pisy\"]"); } catch (e) {} // Pisy : dit par Wilfried le 19/12
+  var ex = Number(pr.getProperty("CAIS_EXP")); return { exp: pr.getProperty("CAIS_EXP") === null ? 2000 : (ex >= 0 ? ex : 2000), ql: ql, qlF: Number(pr.getProperty("CAIS_QLF") || 1500) };
+}
+function caisFrais_(r, mode, p, cfg) {
+  if (mode === "E") return cfg.exp;
+  if (mode !== "L") return 0;
+  var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }, lieu = nrm(r[5]);
+  return cfg.ql.some(function (q) { q = nrm(q); return q && lieu.indexOf(q) >= 0; }) ? cfg.qlF : p.liv;
+}
 function caisVenteRows_(reg, r, id, now) {
   var items = caisGuess_(reg, r[1], r[2]), lv = caisParLivreur_(r), out = []; if (!items.length) return out;
   var expe = !lv && (/exp[ée]d/i.test(String(r[14])) || /autre ville/i.test(String(r[4])));
   var paid = Number(String(r[3]).replace(/\D/g, "")) || 0, lignes = caisParts_(reg, items);
-  if (lignes.length === 1 && paid > 0) caisPaye_(lignes[0], reg, lv ? "L" : expe ? "E" : "B", paid); else caisLivAdj_(lignes, reg, lv);
+  if (lignes.length === 1 && paid > 0) caisPaye_(lignes[0], reg, lv ? "L" : expe ? "E" : "B", paid, r); else caisLivAdj_(lignes, reg, lv);
   lignes.forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : expe ? " · expédition payée" : " · livrée par toi"), "App"]); }); });
   return out;
 }
 // 19/12 : on part du PRIX VRAIMENT PAYÉ (colonne D). Le prix des Réglages = prix payé à Ouaga, livraison comprise
 // (Kit Barbe 6 500, Green Mask 4 500 = 3 500 + 1 000). Livreur (L) ou expédition (E) : 1 000 F partent (livreur / compagnie).
 // Livré par le boss (B) : rien ne part. Ce qui dépasse la part normale va dans Moi ; une remise est prise sur Dettes puis Moi.
-function caisPaye_(l, reg, mode, paid) {
+function caisPaye_(l, reg, mode, paid, r) {
   var p = reg.filter(function (x) { return x.n === l.p; })[0]; if (!p) return l;
   var q = p.st ? Math.round(l.Stock / p.st) : 1; q = Math.max(1, q || 1);
   var f = p.liv, base = p.prix * q, fixe = l.Stock + l.Pub + l.Charges + l.Croissance;
   var std = Math.max(0, base - f - fixe), mo = Math.round(std * p.moi / 100);
   l.Moi = mo; l.Dettes = std - mo;
-  var net = paid - (mode === "B" ? 0 : f), extra = net - (base - f);
+  var fr = caisFrais_(r || [], mode, p, caisCfg_()), net = paid - fr, extra = net - (base - f);
   if (extra > 0) {
     if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") l.Moi += extra;
     else { var em = Math.round(extra * p.moi / 100); l.Moi += em; l.Dettes += extra - em; }
@@ -3231,7 +3251,7 @@ function caisPaye_(l, reg, mode, paid) {
     var manque = -extra;
     ["Dettes", "Moi", "Croissance", "Charges", "Pub", "Stock"].forEach(function (k) { if (manque > 0 && l[k] > 0) { var c = Math.min(manque, l[k]); l[k] -= c; manque -= c; } });
   }
-  l.liv = mode === "B" ? 0 : f;
+  l.liv = fr;
   return l;
 }
 // 18/12 soir : passage à 6 caisses. À lancer UNE fois dans l'éditeur : chaque vente déjà rangée est retirée puis refaite avec les nouvelles parts.
@@ -3704,6 +3724,11 @@ function api(action, cred, p) {
           var moi = Math.max(0, Math.min(100, Math.round(Number(x.moi) || 0)));
           return [String(x.n).trim().slice(0, 60), N0(x.prix), N0(x.st), N0(x.pub), moi, 100 - moi, N0(x.pj), x.liv === undefined || x.liv === null || x.liv === "" ? 1000 : N0(x.liv), N0(x.ch), N0(x.cr)];
         }));
+        if (p.cfg) {
+          var prc = PropertiesService.getScriptProperties();
+          prc.setProperty("CAIS_EXP", String(Math.max(0, Math.round(Number(p.cfg.exp) || 0))));
+          prc.setProperty("CAIS_QL", JSON.stringify(String(p.cfg.ql || "").split(/[,;\n]/).map(function (x) { return x.trim(); }).filter(String).slice(0, 40)));
+        }
         journal_(me.nom, "Réglages des caisses modifiés", "", "", lst.map(function (x) { return x.n; }).join(", "));
         return caisData_();
       }
