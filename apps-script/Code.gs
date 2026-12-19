@@ -111,9 +111,9 @@ function remises_() {
 }
 
 var FIELDS = {
-  ceo:    { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
+  ceo:    { frais: 27, paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   sales:  { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
-  driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8, prix: 4 } // prix : « Combien as-tu encaissé ? » (Ajout C)
+  driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8, prix: 4, frais: 27 } // frais : ce que le livreur garde (19/12) // prix : « Combien as-tu encaissé ? » (Ajout C)
 };
 
 // ---------- Tâches de la commerciale ----------
@@ -3184,7 +3184,7 @@ function caisAuto_() {
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
   if (n < 2) return [];
   var now = stamp_(), out = [], faits = [];
-  cs.getRange(2, 1, n - 1, 20).getDisplayValues().forEach(function (r, i) {
+  cs.getRange(2, 1, n - 1, Math.min(27, cs.getMaxColumns())).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
     // 18/12 (demande de Wilfried) : on répartit dès que la commande est PAYÉE, ou livrée. Annulée / échec / prospect = on retire.
     var expe = String(r[18]).trim() && !/^(annul|[ée]chec|prosp)/i.test(r[8]);
@@ -3221,6 +3221,7 @@ function caisCfg_() {
   var ex = Number(pr.getProperty("CAIS_EXP")); return { exp: pr.getProperty("CAIS_EXP") === null ? 2000 : (ex >= 0 ? ex : 2000), ql: ql, qlF: Number(pr.getProperty("CAIS_QLF") || 1500) };
 }
 function caisFrais_(r, mode, p, cfg) {
+  if (mode !== "B" && String(r[26] || "").trim() !== "" && !isNaN(Number(String(r[26]).replace(/\s/g, "")))) return Math.max(0, Number(String(r[26]).replace(/\s/g, ""))); // frais tapés par le livreur
   if (mode === "E") return cfg.exp;
   if (mode !== "L") return 0;
   var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }, lieu = nrm(r[5]);
@@ -3358,11 +3359,11 @@ function api(action, cred, p) {
     for (var colIdx = 21; colIdx < 26; colIdx++) {
       if (!h[colIdx]) sh.getRange(1, colIdx + 1).setValue(headers[colIdx]);
     }
-    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, 26).getDisplayValues();
+    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, Math.min(27, sh.getMaxColumns())).getDisplayValues();
     var out = rows.map(function (r, i) { return { row: i + 2, v: r }; });
     if (role === "driver") out = out.filter(function (x) { return x.v[14] === me.nom; });
     var t = team_();
-    var res = { rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
+    var res = { livCfg: caisCfg_(), rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
     if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj, photo: x.photo }; });
     var rem = remises_();
     if (role === "driver") res.remises = rem.filter(function (x) { return x.livreur === me.nom; }).slice(-10);
@@ -3460,7 +3461,8 @@ function api(action, cred, p) {
     lock.waitLock(10000);
     try {
       var sh2 = ss_().getSheetByName("Commandes");
-      if (sh2.getMaxColumns() < 26) sh2.insertColumnsAfter(sh2.getMaxColumns(), 26 - sh2.getMaxColumns());
+      if (sh2.getMaxColumns() < 27) sh2.insertColumnsAfter(sh2.getMaxColumns(), 27 - sh2.getMaxColumns());
+      if (sh2.getRange(1, 27).getValue() !== "Frais livreur") sh2.getRange(1, 27).setValue("Frais livreur");
       var row = Number(p && p.row);
       if (!(row >= 2 && row <= sh2.getLastRow())) throw new Error("Commande introuvable");
       if (role === "driver" && sh2.getRange(row, 15).getDisplayValue() !== me.nom) throw new Error("Cette livraison n'est pas à toi");
@@ -3478,7 +3480,7 @@ function api(action, cred, p) {
       if (patch.paiement && /^livr/i.test(patch.statut || "") && !before[18]) { sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); paidNow = true; }
       Object.keys(patch).forEach(function (k) {
         if (!(k in allowed)) throw new Error("Modification non autorisée");
-        var v = patch[k] === "now" ? stamp_() : k === "prix" ? Math.max(0, Math.round(Number(patch[k]) || 0)) : String(patch[k]).slice(0, 400);
+        var v = patch[k] === "now" ? stamp_() : k === "prix" || k === "frais" ? (k === "frais" && patch[k] === "" ? "" : Math.max(0, Math.round(Number(patch[k]) || 0))) : String(patch[k]).slice(0, 400);
         sh2.getRange(row, allowed[k]).setValue(v);
       });
       sh2.getRange(row, 18).setValue(me.nom + " · " + stamp_());

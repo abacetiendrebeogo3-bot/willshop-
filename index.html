@@ -684,7 +684,7 @@ function rowFrom(v, i) {
     statut: v[8] || "Nouvelle", note: v[9] || "",
     toks: tokList(v[10]), relances: relOf(tokList(v[10])),
     derniere: v[11] || "", sid: v[12] || "", etape: v[13] || "",
-    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]),
+    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]), frais: String(v[26] || "").trim() === "" ? null : Number(String(v[26]).replace(/\s/g, "")) || 0,
     // paiement : date, qui a encaissé, remise à la caisse (anciennes lignes : payées à la livraison)
     payeLe: parseDate(v[18]) || (/^livr/i.test(v[8] || "") && v[15] ? parseDate(v[16]) : null), payePar: v[19] || "", remisLe: parseDate(v[20]), modifLe: parseDate(String(v[17] || "").split("·").pop()),
     // Nouvelles colonnes : source, type, dateRelance, creePar, nom
@@ -789,7 +789,7 @@ function applyData(d) {
     const pending = orders.filter(o => o.row >= 100000 && (nowTime - (o.date ? o.date.getTime() : 0)) < 1800000);
     const stillPending = pending.filter(po => !fetched.some(fo => fo.tel === po.tel && fo.produit === po.produit && Math.abs((fo.date || 0) - (po.date || 0)) < 120000));
     orders = [...stillPending, ...fetched];
-    drivers = d.drivers || [];
+    drivers = d.drivers || []; if (d.livCfg) livCfg = d.livCfg;
     if (d.visits) { visits = d.visits.map(v => ({ date: parseDate(v[0]), produit: v[1] || "", step: v[3] || "Arrivée" })); visitsLoaded = true; }
     if (d.team) { team = d.team; teamLoaded = true; }
     if (d.stock) stock = d.stock;
@@ -840,6 +840,13 @@ async function validateRemise(id, refus) {
   const x = remises.find(r => r.id === id); if (x) { x.statut = refus ? "Refusée" : "Reçu"; render(); }
   try { await api("remiseOk", { id, refus }); toast(refus ? "Remise refusée" : "Argent reçu ✓"); load(true); }
   catch (e) { banner("Pas enregistré : " + esc(e.message)); load(true); }
+}
+let livCfg = { exp: 2000, ql: ["Pisy"], qlF: 1500 };
+const cvN = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+function fraisDef(o) { // 19/12 : ce que le livreur garde. Tapé par lui, sinon selon le quartier (Réglages)
+  if (o.frais !== null && o.frais !== undefined) return o.frais;
+  if (/autre ville/i.test(o.zone || "") || /exp[ée]d/i.test(o.livreur || "")) return livCfg.exp;
+  return (livCfg.ql || []).some(q => cvN(q) && cvN(o.lieu).includes(cvN(q))) ? (livCfg.qlF || 1500) : 1000;
 }
 const delivered = (o, pay, x = {}) => change(o, Object.assign({ statut: "Livrée", paiement: pay, livreeLe: new Date(), payeLe: o.payeLe || new Date(), payePar: o.payePar || myName }, x), Object.assign({ statut: "Livrée", paiement: pay, livreeLe: "now" }, x), "Livrée · " + F(x.prix || o.prix) + " en " + pay);
 function failed(o, motif) {
@@ -1666,7 +1673,7 @@ function driverCard(o) {
       <a class="btn small" href="${esc(waLink(o.tel, "Bonjour 👋 c'est le livreur WillShop pour ton " + (o.produit || "colis") + ". Je suis en route, tu es où exactement ?"))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
       <a class="btn small" href="${esc(mapLink(o))}" target="_blank" rel="noopener">${I_MAP} Itinéraire</a>
     </div>
-    ${p === "pay" ? `<div class="panel"><span class="eyebrow">Combien as-tu encaissé ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant encaissé" style="margin:6px 0 10px"><span class="eyebrow">Comment le client a payé ?</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
+    ${p === "pay" ? `<div class="panel"><span class="eyebrow">Combien as-tu encaissé ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant encaissé" style="margin:6px 0 10px"><span class="eyebrow">Tes frais pour cette livraison ?</span><input class="field" id="drvFr${o.row}" type="number" inputmode="numeric" min="0" value="${fraisDef(o)}" aria-label="Tes frais" style="margin:6px 0 10px"><span class="eyebrow">Comment le client a payé ?</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "fail" ? `<div class="panel"><span class="eyebrow">Pourquoi ça n'a pas marché ?</span><div class="opts">${MOTIFS.map(m => `<button class="btn small" data-fail="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "later" ? `<div class="panel"><span class="eyebrow">Nouveau jour de livraison</span><div class="opts">${next.map((d, i) => `<button class="btn small" data-later="${d.getTime()}">${i === 0 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : `<div class="big-actions">
@@ -1690,11 +1697,12 @@ function renderRuns() {
   const doneToday = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0));
   const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));
   const cashAll = driverOrders().filter(o => o.payeLe && /esp/i.test(o.paiement) && o.payePar === (me || o.payePar) && !o.remisLe && !is(o, /^annul/i));
-  const cash = cashAll.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0);
+  const cash = cashAll.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix - fraisDef(o), 0);
+  const fraisJ = doneToday.reduce((s, o) => s + fraisDef(o), 0);
   const declared = cashAll.filter(o => pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0);
   return `<h1>Mes livraisons</h1>${pushBanner()}${meSelect()}
     <section class="hero" aria-label="Ma journée de livraison"><span class="eyebrow">Aujourd'hui</span><div class="big">${now.length} à livrer</div>
-      <div class="row2"><span><b>${doneToday.length}</b> livrée${doneToday.length > 1 ? "s" : ""}</span><span>Encaissé <b>${F(doneToday.reduce((s, o) => s + o.prix, 0))}</b></span><span>Espèces à remettre <b>${F(cash)}</b></span></div></section>
+      <div class="row2"><span><b>${doneToday.length}</b> livrée${doneToday.length > 1 ? "s" : ""}</span><span>Encaissé <b>${F(doneToday.reduce((s, o) => s + o.prix, 0))}</b></span><span>Tes frais <b>${F(fraisJ)}</b></span><span>À remettre <b>${F(cash)}</b></span></div></section>
     ${realRole === "driver" && cash > 0 ? `<div class="remind" style="margin-top:12px"><span class="eyebrow">Ce soir</span><b>Tu as ${F(cash)} en espèces à remettre à Wilfried</b><div class="actions"><button class="btn pri" id="remiseBtn">J'ai remis ${F(cash)}</button></div></div>` : ""}
     ${declared > 0 ? `<div class="remind" style="margin-top:12px;background:var(--ok-soft);border-color:var(--ok)"><b>Remise de ${F(declared)} déclarée</b><span class="meta">En attente de la confirmation de Wilfried.</span></div>` : ""}
     <h2>À livrer maintenant <span class="count">${now.length}</span></h2>
@@ -3110,7 +3118,7 @@ function bind() {
   view.querySelectorAll('[data-act="go"]').forEach(b => b.onclick = () => { const o = findO(b); if (o) startRun(o); });
   ["pay", "fail", "later"].forEach(k => view.querySelectorAll(`[data-act="${k}"]`).forEach(b => b.onclick = () => { panel = { row: +b.closest("[data-row]").dataset.row, kind: k }; render(); }));
   view.querySelectorAll('[data-act="close"]').forEach(b => b.onclick = () => { panel = null; render(); });
-  view.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const o = findO(b); if (!o) return; const i = document.getElementById("drvAmt" + o.row), n = i ? Math.round(+i.value || 0) : 0; if (i && !(n > 0)) { toast("Écris combien tu as encaissé"); i.focus(); return; } delivered(o, b.dataset.pay, n && n !== o.prix ? { prix: n } : {}); });
+  view.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const o = findO(b); if (!o) return; const i = document.getElementById("drvAmt" + o.row), n = i ? Math.round(+i.value || 0) : 0; if (i && !(n > 0)) { toast("Écris combien tu as encaissé"); i.focus(); return; } const fi = document.getElementById("drvFr" + o.row), x = n && n !== o.prix ? { prix: n } : {}; if (fi && fi.value !== "") { x.frais = Math.max(0, Math.round(+fi.value || 0)); o.frais = x.frais; } delivered(o, b.dataset.pay, x); });
   view.querySelectorAll("[data-fail]").forEach(b => b.onclick = () => { const o = findO(b); if (o) failed(o, b.dataset.fail); });
   view.querySelectorAll("[data-later]").forEach(b => b.onclick = () => { const o = findO(b); if (o) reschedule(o, new Date(+b.dataset.later)); });
   view.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
@@ -3332,7 +3340,7 @@ function dayMoney() {
   const pubT = pubFor(t0), pub = pubT || 0;
   // 19/12 : les 1 000 F gardés par le livreur (ou payés à la compagnie pour une expédition) ne sont pas à nous
   const fr = o => { const g = caisses && caisses.reg ? cvGuess(o)[0] : null, r = g && caisses.reg.find(x => x.n === g.produit); return r && r.liv !== undefined ? r.liv : 1000; };
-  const liv = payees.reduce((n, o) => n + ((drivers.includes(o.payePar || o.livreur) || /exp[ée]d/i.test(o.livreur || "") || /autre ville/i.test(o.zone || "")) ? fr(o) : 0), 0);
+  const liv = payees.reduce((n, o) => n + ((drivers.includes(o.payePar || o.livreur) || /exp[ée]d/i.test(o.livreur || "") || /autre ville/i.test(o.zone || "")) ? (o.frais !== null && o.frais !== undefined ? o.frais : fr(o)) : 0), 0);
   return { livrees, payees, enc, cout, pubT, pub, liv, reste: enc - liv - pub - cout };
 }
 const nN = n => nF(n).replace(/\s*F$/, "");
@@ -3826,7 +3834,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 162; // même numéro que willshop-vN dans sw.js
+const APP_V = 163; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
