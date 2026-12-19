@@ -256,6 +256,15 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .ghead h2{margin:0}
 .ghint{color:var(--mut);margin:4px 0 12px;font-size:14px}
 @media (min-width:960px){.list.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.list:has(> .oln){display:flex!important;flex-direction:column;gap:6px;max-width:760px}
+.oln{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:10px 10px 10px 0;overflow:hidden;cursor:pointer;color:var(--ink);text-align:left}
+.oln:focus-visible{outline:3px solid #2f7d3a;outline-offset:2px}
+.ol-c{width:6px;align-self:stretch;border-radius:0 6px 6px 0;flex:none}
+.ol-m{flex:1;min-width:0;display:flex;flex-direction:column}
+.ol-n{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-n small{font-weight:500;color:var(--mut);font-size:13px}
+.ol-d{font-size:13px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-d b{color:var(--ink)}
+.ol-w{font-size:12px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ol-b{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;color:#fff;text-decoration:none}
 .rs-s{margin:14px 0}.rs-s h2{margin:0 0 2px;font-size:17px}
 .rs-c{background:var(--surface);border:2px solid #e0601a;border-radius:20px;padding:13px;margin-top:10px;box-shadow:var(--shadow)}
 .rs-n{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}.rs-n b{display:block;font-size:16px}.rs-n span{font-size:13px;color:var(--mut)}
@@ -1334,47 +1343,35 @@ function bindSheet() {
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape") { if (orderModalState && orderModalState.open) closeOrderModal(); else if (sh) closeSheet(); } });
 
+/* 19/12 (façon A) : une ligne par client. Couleur à gauche = quoi faire, bouton à droite = le faire. Le reste est dans la fiche. */
+const OL = { a: ["#d63a2f", "📞", "Appeler"], r: ["#e0601a", "💬", "Relancer"], l: ["#2f7d3a", "🛵", "Livrer"], p: ["#8a918b", "💬", "Écrire"], ok: ["#2f7d3a", "✓", ""], x: ["#b9bfba", "", ""] };
 function orderCard(o, opts = {}) {
   let t = opts.task === undefined ? taskFor(o) : opts.task;
-  const rsS = rsSent(o); if (t && t.k !== "assign" && (rsS || rsToday(o))) t = null; // 19/12 : relance déjà envoyée ou réponse notée aujourd'hui
-  const isProm = isPromise(o);
-  const col = isProm ? "orange" : (t ? TASK_COLOR[t.k] || "grey" : statusColor(o));
-  const sub = [o.produit + (o.qte > 1 ? " × " + o.qte : ""), o.jour ? o.jour.toLowerCase() : fmtDate(o.date)].filter(Boolean).join(" · ");
-  const title = o.nom ? `${o.nom}${o.lieu ? " · " + o.lieu : ""}` : (o.lieu || o.tel || "Client");
-  const relDue = isPromiseDue(o);
-  const relDateStr = o.dateRelance ? o.dateRelance.toLocaleDateString("fr-FR", { day: "2-digit", month: "short" }) : (o.dateRelanceRaw || "");
-
-  const tagN = isProm ? "div" : "button"; // une promesse contient des boutons : un bouton dans un bouton casse la carte
-  return `<${tagN} class="ocard k-${col}" data-open="${o.row}"${isProm ? ' role="button" tabindex="0"' : ""}>
-    <span class="pic">${esc(iniOf(o))}</span>
-    <span class="oc-m">
-      <span class="oc-t">${esc(title)}</span>
-      <span class="oc-d">${esc(sub)}</span>
-      <span class="oc-tags">
-        ${rsS ? `<span class="rs-b" style="margin:0">✓ Envoyé à ${esc(rsS.h)} · réponse ?</span>` : rsLast(o) && !is(o, /^(livr|annul)/i) ? `<span class="tg" style="background:#eef1ed">${esc(rsLastTxt(o))}</span>` : ""}<span class="kb">${esc(isProm ? "Promesse" : (t ? t.label : o.statut))}</span>
-        ${isProm ? `<span class="kb kb-prom">🤝 Promesse</span>` : ""}
-        ${isProm && relDateStr ? `<span class="tg tg-rel ${relDue ? "due" : ""}">${relDue ? "⏰ " : "📅 "}Relance : ${esc(relDateStr)}</span>` : ""}
-        ${sourceBadge(o.source)}
-        ${isProspect(o) && !t ? `<span class="tg">Arrêté à : ${esc(o.etape || "Numéro donné")}</span>` : ""}
-        ${o.livreur ? `<span class="tg">🛵 ${esc(o.livreur)}</span>` : ""}
-        ${o.payeLe ? `<span class="tg t-fid">Payé</span>` : ""}
-        ${!o.prix && !isProspect(o) && !is(o, /^annul/i) ? `<span class="tg" style="background:#fde8e8;color:#b71c1c">⚠️ Prix à noter</span>` : ""}
-        ${o.creePar && o.creePar !== "Tunnel" ? `<span class="tg">👤 ${esc(o.creePar)}</span>` : ""}
-        ${tagChips(o)}
-      </span>
-      ${isProm && o.note ? `<span class="oc-d" style="margin-top:5px;font-style:italic">💬 ${esc(noteText(o))}</span>` : ""}
-      ${isProm ? `
-        <span class="prom-acts" onclick="event.stopPropagation()">
-          <a class="btn small" href="${esc(waLink(o.tel, msgForPromesse(o)))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
-          <a class="btn small" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a>
-          <button class="btn small ok" data-convert="${o.row}">${SV(AIC.check)} Convertir en commande</button>
-          <button class="btn small" data-postpone="${o.row}">Reporter</button>
-          <button class="btn small ghost" data-cancel-prom="${o.row}">Annuler</button>
-        </span>
-      ` : ""}
-    </span>
-    <span class="oc-r"><b>${F(o.prix)}</b>${SV(AIC.chev)}</span>
-  </${tagN}>`;
+  const rsS = rsSent(o), rl = rsLast(o); if (t && t.k !== "assign" && (rsS || rsToday(o))) t = null;
+  const isProm = isPromise(o), tk = t ? t.k : "";
+  let k = "x";
+  if (is(o, /^livr/i)) k = "ok";
+  else if (is(o, /^annul/i)) k = "x";
+  else if (tk === "call" || (is(o, /^nouv/i) && !isProm && !rl && !rsS)) k = "a";
+  else if (["jour", "veille", "assign"].includes(tk) || (isToDeliver(o) && !isProm)) k = "l";
+  else if (isProm || rsS || rl || ["relance", "promesse", "problem", "hot", "fid"].includes(tk) || isProblem(o)) k = "r";
+  else if (isProspect(o)) k = "p";
+  const [c, ic, lab] = OL[k], d8 = String(o.tel || "").replace(/\D/g, "");
+  const nom = o.nom || (d8 ? "Client ···" + d8.slice(-4) : "Client");
+  const quand = isProm && o.dateRelance ? "rappel " + o.dateRelance.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "2-digit" }) : (o.jour ? o.jour.toLowerCase() : fmtDate(o.date));
+  const w = rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) ? rsLastTxt(o)
+    : !o.prix && !isProspect(o) && !is(o, /^annul/i) ? "⚠️ Prix à noter"
+    : o.livreur ? (o.livreur === "Expédition" ? "📦 Expédition" : "🛵 " + o.livreur) + (o.payeLe ? " · payé" : "")
+    : isProspect(o) ? "S'est arrêté à : " + (o.etape || "numéro donné").toLowerCase()
+    : t ? t.label : o.payeLe ? "Payé" : "";
+  let btn = "";
+  if (k === "a") btn = `<a class="ol-b" style="background:${c}" href="${esc(telLink(o.tel))}" aria-label="${lab}" ${t ? `data-rsw="${o.row}"` : ""} onclick="event.stopPropagation()">${ic}</a>`;
+  else if (k === "r" || k === "p") btn = `<a class="ol-b" style="background:${c}" href="${esc(waLink(o.tel, isProm ? msgForPromesse(o) : t && t.msg ? msgFor(o, t) : ""))}" target="_blank" rel="noopener" aria-label="${lab}" ${(t && t.msg) || isProm ? `data-rsw="${o.row}"` : ""} onclick="event.stopPropagation()">${ic}</a>`;
+  else if (k === "l") btn = `<span class="ol-b" style="background:${c}" aria-hidden="true">${ic}</span>`;
+  return `<div class="oln" data-open="${o.row}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()"><span class="ol-c" style="background:${c}"></span>
+    <span class="ol-m"><span class="ol-n">${esc(nom)}${o.lieu ? ` <small>· ${esc(o.lieu)}</small>` : ""}</span>
+    <span class="ol-d">${esc(o.produit + (o.qte > 1 ? " × " + o.qte : ""))} · <b>${esc(quand || "")}</b></span>
+    ${w ? `<span class="ol-w" style="color:${k === "x" || k === "ok" ? "#6b726c" : c}">${esc(w)}</span>` : ""}</span>${btn}</div>`;
 }
 
 /* ---------- Direction : revue du matin, une étape à la fois ---------- */
@@ -1439,7 +1436,7 @@ function renderTodo() {
   const totalProm = orders.filter(isPromise).length;
   if (jumpGroup) { todoGroup = jumpGroup; jumpGroup = null; }
   const g = TODO_GROUPS.find(x => x.k === todoGroup && b[x.k].length) || TODO_GROUPS.find(x => b[x.k].length);
-  const card = x => x.t && x.t.msg ? `<div class="rs-w">${orderCard(x.o, { task: x.t })}<a class="rs-wa" data-rsw="${x.o.row}" href="${esc(waLink(x.o.tel, msgFor(x.o, x.t)))}" target="_blank" rel="noopener">📲 Envoyer sur WhatsApp</a></div>` : orderCard(x.o, { task: x.t });
+  const card = x => orderCard(x.o, { task: x.t });
   return `<h1>Commandes</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter. Touche une bulle, puis un client." : "Rien à faire pour le moment 👍"}</p>${iaHtml()}${ordersSwitch()}${rsBlock()}
     ${total ? `<div class="flow">${todoBubbles(b, g.k, "data-tg")}
       <section><div class="ghead"><h2>${g.t} <span class="count">${b[g.k].length}</span></h2></div><p class="ghint">${g.d}</p>
@@ -3821,7 +3818,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 159; // même numéro que willshop-vN dans sw.js
+const APP_V = 160; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
