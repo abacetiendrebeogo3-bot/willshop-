@@ -3208,8 +3208,31 @@ function caisAuto_() {
 }
 function caisVenteRows_(reg, r, id, now) {
   var items = caisGuess_(reg, r[1], r[2]), lv = caisParLivreur_(r), out = []; if (!items.length) return out;
-  caisLivAdj_(caisParts_(reg, items), reg, lv).forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : " · livrée par toi"), "App"]); }); });
+  var expe = !lv && (/exp[ée]d/i.test(String(r[14])) || /autre ville/i.test(String(r[4])));
+  var paid = Number(String(r[3]).replace(/\D/g, "")) || 0, lignes = caisParts_(reg, items);
+  if (lignes.length === 1 && paid > 0) caisPaye_(lignes[0], reg, lv ? "L" : expe ? "E" : "B", paid); else caisLivAdj_(lignes, reg, lv);
+  lignes.forEach(function (l) { CAISSES_.forEach(function (k) { if (l[k]) out.push([now, id, l.p, k, "Entrée", l[k], (/^livr/i.test(r[8]) ? "Vente livrée (auto)" : "Vente payée (auto)") + (lv ? " · livreur" : expe ? " · expédition payée" : " · livrée par toi"), "App"]); }); });
   return out;
+}
+// 19/12 : on part du PRIX VRAIMENT PAYÉ (colonne D). Le prix des Réglages = prix payé à Ouaga, livraison comprise
+// (Kit Barbe 6 500, Green Mask 4 500 = 3 500 + 1 000). Livreur (L) ou expédition (E) : 1 000 F partent (livreur / compagnie).
+// Livré par le boss (B) : rien ne part. Ce qui dépasse la part normale va dans Moi ; une remise est prise sur Dettes puis Moi.
+function caisPaye_(l, reg, mode, paid) {
+  var p = reg.filter(function (x) { return x.n === l.p; })[0]; if (!p) return l;
+  var q = p.st ? Math.round(l.Stock / p.st) : 1; q = Math.max(1, q || 1);
+  var f = p.liv, base = p.prix * q, fixe = l.Stock + l.Pub + l.Charges + l.Croissance;
+  var std = Math.max(0, base - f - fixe), mo = Math.round(std * p.moi / 100);
+  l.Moi = mo; l.Dettes = std - mo;
+  var net = paid - (mode === "B" ? 0 : f), extra = net - (base - f);
+  if (extra > 0) {
+    if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") l.Moi += extra;
+    else { var em = Math.round(extra * p.moi / 100); l.Moi += em; l.Dettes += extra - em; }
+  } else if (extra < 0) {
+    var manque = -extra;
+    ["Dettes", "Moi", "Croissance", "Charges", "Pub", "Stock"].forEach(function (k) { if (manque > 0 && l[k] > 0) { var c = Math.min(manque, l[k]); l[k] -= c; manque -= c; } });
+  }
+  l.liv = mode === "B" ? 0 : f;
+  return l;
 }
 // 18/12 soir : passage à 6 caisses. À lancer UNE fois dans l'éditeur : chaque vente déjà rangée est retirée puis refaite avec les nouvelles parts.
 function passer6Caisses() {

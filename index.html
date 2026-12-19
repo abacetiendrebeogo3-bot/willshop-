@@ -3330,7 +3330,10 @@ function dayMoney() {
   const enc = payees.reduce((n, o) => n + (Number(o.prix) || 0), 0);
   const cout = livrees.reduce((n, o) => { const it = stock.find(x => unitsFor(o, x.produit) > 0); return n + (it && it.achat ? it.achat * unitsFor(o, it.produit) : 0); }, 0);
   const pubT = pubFor(t0), pub = pubT || 0;
-  return { livrees, payees, enc, cout, pubT, pub, reste: enc - pub - cout };
+  // 19/12 : les 1 000 F gardés par le livreur (ou payés à la compagnie pour une expédition) ne sont pas à nous
+  const fr = o => { const g = caisses && caisses.reg ? cvGuess(o)[0] : null, r = g && caisses.reg.find(x => x.n === g.produit); return r && r.liv !== undefined ? r.liv : 1000; };
+  const liv = payees.reduce((n, o) => n + ((drivers.includes(o.payePar || o.livreur) || /exp[ée]d/i.test(o.livreur || "") || /autre ville/i.test(o.zone || "")) ? fr(o) : 0), 0);
+  return { livrees, payees, enc, cout, pubT, pub, liv, reste: enc - liv - pub - cout };
 }
 const nN = n => nF(n).replace(/\s*F$/, "");
 const caisseSlot = () => { const h = new Date().getHours(); return [20, 18, 15, 12].find(x => h >= x) || 0; };
@@ -3370,11 +3373,11 @@ function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
   return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
-  <section class="v2-card"><div class="v2-lab">Caisse réelle (comptée avec Cédric)</div><div class="v2-num">${ok ? nN(c.now) : "?"} <small>F</small></div>
-    ${ok ? `<div class="v2-mini">Compté ${esc(c.j)} : ${nF(c.base)}${c.enc ? " + ventes " + nF(c.enc) : ""}${c.sort ? " − dépenses " + nF(c.sort) : ""}</div>` : `<div class="v2-mini">Pas encore comptée aujourd'hui</div>`}
+  <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0)) : "?"} <small>F</small></div>
+    <div class="v2-mini">= le total de tes 6 caisses. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
     <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
-  <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Entré</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div></div></div>
-  <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées − pub${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
+  <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Ventes payées aujourd'hui</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub du jour</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div>${m.pubT === null ? `<div class="v2-mini">pas notée : + → Dépense pub</div>` : ""}</div></div>
+  <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées${m.liv ? " − livreurs / envois (" + nF(m.liv) + ")" : ""} − pub${m.pubT === null ? " (pas encore notée)" : ""}${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
   ${m.payees.length || m.pubT ? `<section class="v2-card" style="padding:4px 18px">${m.payees.map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)}</span><b class="v2-plus">+${nF(o.prix)}</b></div>`).join("")}${m.pubT ? `<div class="v2-line"><span>Pub</span><b class="v2-moins">−${nF(m.pub)}</b></div>` : ""}</section>` : ""}
   ${cvHist()}
   <div class="v2-grid"><button data-tabgo="stock">📦 Stock</button><button data-tabgo="plus">••• Plus</button></div>`;
@@ -3467,7 +3470,7 @@ function cvMove(k, type) {
 function cvReg() { cvCtx = { reg: (caisses.reg.length ? caisses.reg : [{ n: "", prix: 0, st: 0, pub: 0, ch: 0, cr: 0, moi: 50, pj: 0, liv: 1000 }]).map(p => ({ ...p })) }; cvRegDraw(); }
 function cvRegDraw() {
   const R = p => p.prix - p.st - p.pub - (p.ch || 0) - (p.cr || 0), M = p => Math.round(R(p) * p.moi / 100);
-  cvOpen(`<h2>Réglages des caisses</h2><p class="v2-mini" style="font-size:13px">Par produit, sans la livraison. Le reste (prix − stock − pub − charges − croissance) est partagé entre Moi et Dettes.</p>
+  cvOpen(`<h2>Réglages des caisses</h2><p class="v2-mini" style="font-size:13px">Prix payé par un client de Ouaga, livraison comprise (Kit Barbe 6 500, Green Mask 4 500). Le livreur garde ses frais. Le reste (prix − stock − pub − charges − croissance) est partagé entre Moi et Dettes.</p>
     ${cvCtx.reg.map((p, i) => `<div class="cv-bx" style="padding:12px 14px"><input data-ri="${i}" data-rf="n" value="${esc(p.n)}" placeholder="Nom du produit" style="font-weight:800" maxlength="60">
     <div class="cv-g3"><div><label>Prix</label><input data-ri="${i}" data-rf="prix" inputmode="numeric" value="${p.prix}"></div><div><label>Part stock</label><input data-ri="${i}" data-rf="st" inputmode="numeric" value="${p.st}"></div><div><label>Part pub</label><input data-ri="${i}" data-rf="pub" inputmode="numeric" value="${p.pub}"></div>
     <div><label>Charges</label><input data-ri="${i}" data-rf="ch" inputmode="numeric" value="${p.ch || 0}"></div><div><label>Croissance</label><input data-ri="${i}" data-rf="cr" inputmode="numeric" value="${p.cr || 0}"></div><div><label>Livreur</label><input data-ri="${i}" data-rf="liv" inputmode="numeric" value="${p.liv === undefined ? 1000 : p.liv}"></div>
@@ -3818,7 +3821,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 160; // même numéro que willshop-vN dans sw.js
+const APP_V = 161; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
