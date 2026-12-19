@@ -1939,7 +1939,7 @@ function renderStock() {
   const card = x => {
     const lvl = x.dispo <= 0 ? ["s-bad", "Rupture"] : x.dispo <= x.seuil ? ["s-conf", "Stock bas"] : ["s-ok", "OK"];
     const p = stockPanel && stockPanel.produit === x.produit ? stockPanel.type : null;
-    const lab = { entree: ["Combien d'unités sont arrivées ?", "Ajouter au stock"], inventaire: ["Combien en as-tu compté ?", "Corriger le stock"], perte: ["Combien d'unités perdues ou cassées ?", "Retirer du stock"] };
+    const lab = { entree: ["Combien d'unités sont arrivées ?", "Ajouter au stock"], inventaire: ["Combien en as-tu vraiment en main ? L’app prend ce chiffre (ce n’est pas une perte).", "Corriger le stock"], perte: ["Combien d'unités perdues ou cassées ?", "Retirer du stock"] };
     return `<article class="card" data-prod="${esc(x.produit)}">
       <div class="c-top"><div style="display:flex;gap:10px;align-items:center;min-width:0;flex:1">${x.photo ? `<img class="ph-img" src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.photo)}&sz=w200" alt="" loading="lazy">` : ""}<div><div class="who">${esc(x.produit)}</div><div class="meta">Seuil d'alerte : ${x.seuil || 3}${x.achat ? " · acheté " + F(x.achat) : ""}${x.vente ? " · vendu " + F(x.vente) : ""}</div></div></div>
         <div style="text-align:right"><div class="amt" style="font-size:26px">${x.stock}</div><span class="pill ${lvl[0]}">${lvl[1]}</span></div></div>
@@ -1948,7 +1948,7 @@ function renderStock() {
           <input class="field" name="q" type="number" inputmode="numeric" min="0" required placeholder="Quantité" aria-label="Quantité">
           <input class="field" name="n" placeholder="Note (fournisseur, raison…)" aria-label="Note">
           <div class="actions"><button class="btn pri" type="submit">${lab[p][1]}</button><button class="btn ghost" type="button" data-stockclose="1">Annuler</button></div></form>`
-        : `<div class="actions"><button class="btn small" data-pedit="${esc(x.produit)}">✏️ Modifier</button><button class="btn small pri" data-stock="entree">+ Entrée</button><button class="btn small" data-stock="inventaire">Inventaire</button><button class="btn small ghost" data-stock="perte">Perte</button></div>`}
+        : `<div class="actions"><button class="btn small" data-pedit="${esc(x.produit)}">✏️ Modifier</button><button class="btn small pri" data-stock="entree">+ Entrée</button><button class="btn small" data-stock="inventaire">🔢 Corriger le stock</button><button class="btn small ghost" data-stock="perte">Perte</button></div>`}
     </article>`;
   };
   return `<h1>Stock</h1><p class="sub">Le stock baisse tout seul quand une commande passe en « Livrée ». « Réservé » = commandes confirmées pas encore livrées.</p>
@@ -3821,7 +3821,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 158; // même numéro que willshop-vN dans sw.js
+const APP_V = 159; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

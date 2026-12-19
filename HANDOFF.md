@@ -56,6 +56,7 @@
 - ENVELOPPES DE MOI (v154, Apps Script v109) : bouton « 👛 Mes enveloppes » sur la caisse Moi. Besoins 60 / Plaisir 20 / Épargne 20 (propriété ENV_PCT). Onglet « Enveloppes ». envSync_ (dans caisData_) partage tout mouvement de Moi qui n’est pas « Enveloppe … » (propriété ENV_BASE = total déjà partagé). Actions envMove (montant, motif, from = enveloppe qui complète) et envReg. Dépense perso du + : choix de l’enveloppe.
 - REVENU PERSO (v155) : bouton + → « 💵 Revenu perso » (aussi dans Mes enveloppes). = caisseMove entrée dans Moi, motif « Revenu perso · … », partagé par envSync_. Ne compte pas dans les ventes ni le bénéfice. Pas de changement Code.gs.
 - v158 : bouton « ➕ Argent perso » directement sous la caisse Moi + gros bouton « ➕ Ajouter de l’argent perso » en haut de Mes enveloppes (Wilfried ne trouvait pas le +).
+- v159 : bouton Stock « Inventaire » renommé « 🔢 Corriger le stock » (je compte → l’app prend ce chiffre, ligne « Inventaire (compté : X) », pas une perte ni un mouvement de caisse). 19/12 : stock remis à GM 8 / KB 1.
 - Stock : photo produit (colonne G « Photo » = id Drive, dossier « WillShop photos produits », vignette drive.google.com/thumbnail) + bouton « Modifier » (prix d'achat, vente, seuil).
 
 ## 2 quinquies. Relances « envoyé » + commandes en sections (19/12, sw v156)
