@@ -431,7 +431,7 @@ function agentTunnelChk_(force) {
         var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
           (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
           (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
-        pushBoss_(rappel ? "⏰ Commande pas encore confirmée" : "🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row);
+        pushBoss_(rappel ? "⏰ Commande pas encore confirmée" : "🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row, "/?row=" + r.row); // 19/12 : le clic ouvre la commande
         agentReply0_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }, { l: "Autre : j'écris une note ✍️", a: { wait: "note", x: { row: r.row, who: nm(r) }, say: "✍️ Écris ta note pour la commande de " + nm(r) + ". Je l'ajoute sur la commande." } }] };
@@ -1561,7 +1561,7 @@ function pushDoneSet_(k) { if (!k) return; var o = pushDoneGet_(); o.k[k.slice(0
 function livPush_(tel, text) {
   var lv = livreurDe_(last8_(tel)); if (!lv) return;
   var t = String(text || "").replace(/^[\u2063\s]+/, "").replace(/\*/g, "").slice(0, 300);
-  if (!pushTo_(lv.nom, "🛵 Cédric", t, "liv", "/")) return;
+  if (!pushTo_(lv.nom, "🛵 Cédric", t, "liv", "/?tab=runs")) return;
   var pr = PropertiesService.getScriptProperties(), o = {}; try { o = JSON.parse(pr.getProperty("LIV_PUSH") || "{}"); } catch (e) {}
   o[lv.nom] = { at: Date.now(), t: t }; pr.setProperty("LIV_PUSH", JSON.stringify(o));
 }
@@ -1569,7 +1569,7 @@ function livInsist_() {
   var pr = PropertiesService.getScriptProperties(), o = {}, vu = {}, now = Date.now();
   try { o = JSON.parse(pr.getProperty("LIV_PUSH") || "{}"); vu = JSON.parse(pr.getProperty("LIV_VU") || "{}"); } catch (e) {}
   Object.keys(o).forEach(function (nom) { var x = o[nom];
-    if (x && x.at > (vu[nom] || 0) && now - x.at > 5 * 60000 && now - x.at < 2 * 3600000) pushTo_(nom, "🛵 Cédric attend ta réponse", x.t, "liv", "/"); });
+    if (x && x.at > (vu[nom] || 0) && now - x.at > 5 * 60000 && now - x.at < 2 * 3600000) pushTo_(nom, "🛵 Cédric attend ta réponse", x.t, "liv", "/?tab=runs"); });
 }
 function pushInsist_() {
   if (!pushOn_() || AGENT_DRY_) return;
@@ -1581,12 +1581,12 @@ function pushInsist_() {
   if (h >= 8 && !done.matin) {
     var cai = {}; try { cai = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
     var auj = cai.at && Utilities.formatDate(new Date(cai.at), "GMT", "yyyyMMdd") === Utilities.formatDate(new Date(), "GMT", "yyyyMMdd");
-    if (!auj) { pushBoss_("☀️ Bilan du matin pas encore fait", "Argent en main + stock. Fais-le maintenant, puis touche « C'est fait ».", "matin", "/?cedric=1"); n++; }
+    if (!auj) { pushBoss_("☀️ Bilan du matin pas encore fait", "Compte l'argent en main et le stock. Touche ici : l'écran Argent s'ouvre.", "matin", "/?tab=argent"); n++; }
   }
   // 2. Commandes du tunnel pas encore appelées (statut encore « Nouvelle »), au moins 5 min après l'alerte
   agentTunnelRows_(80).forEach(function (r) {
     if (n >= 3 || done["tun" + r.row] || !/^nouv/i.test(String(r[8])) || now - r.at < 5 * M || now - r.at > 12 * 3600000) return;
-    var p = prix_(r); pushBoss_("📞 Appelle ce client : commande pas confirmée", (cli_(r) || "Client du tunnel") + " · " + r[1] + (p ? " · " + fmtF_(p) : "") + " · depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/"); n++;
+    var p = prix_(r); pushBoss_("📞 Appelle ce client : commande pas confirmée", (cli_(r) || "Client du tunnel") + " · " + r[1] + (p ? " · " + fmtF_(p) : "") + " · depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/?row=" + r.row); n++;
   });
   // 3. Cédric attend une réponse (question en cours) depuis plus de 5 min : on insiste jusqu'à la réponse (2 h max)
   var q = null; try { q = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_Q") || "null"); } catch (e) {}
@@ -3445,7 +3445,7 @@ function api(action, cred, p) {
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
       if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
         var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (patch.prix || before[3]) + " F à encaisser. Ouvre l'app.";
-        if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/")) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
+        if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/?row=" + row)) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
       } catch (e) {}
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
       if (patch.jour !== undefined && patch.statut === undefined) notes.push("Livraison prévue " + patch.jour);

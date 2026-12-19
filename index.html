@@ -768,9 +768,7 @@ async function load(quiet) {
     pushFait();
     if ((realRole || role) === "driver") api("pushVu").catch(() => {}); // il a ouvert l'app : l'alerte qui insiste s'arrête
     if ((realRole || role) === "ceo" && cedFil === null && tab !== "ced") cedLoad();
-    if (new URLSearchParams(location.search).get("cedric")) { history.replaceState(null, "", location.pathname); tab = "ced"; render(); }
-    const qs = new URLSearchParams(location.search), nt = qs.get("noter"), qt = qs.get("tab");
-    if ((nt || qt) && (realRole || role) === "ceo") { history.replaceState(null, "", location.pathname); if (qt === "argent" || qt === "orders") tab = qt; else tab = "s"; render(); if (nt === "perso") tnPerso(); else if (nt === "achat") tnAchat(); else if (nt === "fin") tnMenu(); }
+    pushGo();
   } catch (e) {
     if (!e.net && /PIN|essais/i.test(e.message)) { logout("Ton code a changé. Reconnecte-toi."); }
     else { banner("Pas de connexion pour le moment. Les dernières données restent affichées."); document.getElementById("sync").textContent = "Hors ligne"; }
@@ -3295,6 +3293,20 @@ async function askAI(q) {
   const c = document.getElementById("chat"); if (c && c.lastElementChild) c.lastElementChild.scrollIntoView({ block: "end" });
 }
 
+// 19/12 : le clic sur une notification ouvre l'écran de la tâche (demande de Wilfried : « je suis perdu »)
+// ?cedric=1 → fil Cédric · ?tab=argent|orders|runs… → cet écran · ?row=N → la commande N ouverte · ?noter=perso|achat|fin → la saisie
+function pushGo() {
+  const qs = new URLSearchParams(location.search), ced = qs.get("cedric"), nt = qs.get("noter"), qt = qs.get("tab"), row = +qs.get("row") || 0;
+  if (!ced && !nt && !qt && !row) return;
+  history.replaceState(null, "", location.pathname);
+  const r = realRole || role, ok = t => ROLES[r] && ROLES[r].some(x => x[0] === t);
+  if (ced && r === "ceo") tab = "ced";
+  else if (row) { const o = orders.find(x => x.row === row); tab = r === "driver" ? "runs" : "orders"; if (o) { sh = null; openSheet(row); window.scrollTo(0, 0); return; } toast("Commande introuvable : elle a peut-être déjà été traitée."); }
+  else if (qt && ok(qt)) tab = qt;
+  else if (nt && r === "ceo") tab = "s";
+  window.scrollTo(0, 0); render();
+  if (r === "ceo") { if (nt === "perso") tnPerso(); else if (nt === "achat") tnAchat(); else if (nt === "fin") tnMenu(); }
+}
 // « ✅ C'est fait » touché sur une alerte qui insiste : l'app prévient le Sheet, le téléphone arrête de sonner pour cette tâche
 async function pushFait() {
   const k = new URLSearchParams(location.search).get("fait"); if (!k) return;
@@ -3800,7 +3812,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 156; // même numéro que willshop-vN dans sw.js
+const APP_V = 157; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
