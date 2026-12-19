@@ -3394,7 +3394,7 @@ async function cvClick(e) {
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
   if (b.dataset.tn) return tnClick(b);
-  if (b.dataset.ev || b.dataset.evreg || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
+  if (b.dataset.ev || b.dataset.evreg || b.dataset.tnm2 || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
   if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
   if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
@@ -3462,6 +3462,7 @@ function tnMenu() {
   cvCtx = {};
   cvOpen(`<h2>Noter quoi ?</h2><div class="tn-ch">
     <button data-tn="perso"><span>🧾</span><div>Dépense perso<small>Repas, essence, crédit… sort de la caisse Moi</small></div></button>
+    <button data-tn="revenu"><span>💵</span><div>Revenu perso<small>Musique, orchestre… hors WillShop, va dans tes enveloppes</small></div></button>
     <button data-tn="achat"><span>📦</span><div>Achat stock<small>Sort de la caisse Stock, le stock monte</small></div></button>
     <button data-tn="livr"><span>🛵</span><div>Livraison<small>Marquer une commande livrée</small></div></button>
     <button data-tn="pub"><span>📣</span><div>Dépense pub<small>Combien la pub a coûté (hier ou aujourd'hui)</small></div></button>
@@ -3486,9 +3487,20 @@ function envOpen() {
   cvOpen(`<h2>👛 Mes enveloppes</h2><p class="v2-mini" style="font-size:13px">Tout ce qui entre dans Moi (${F(caisses.soldes.Moi || 0)}) est partagé tout seul.</p>
     ${ENV.map(([k, i, d]) => `<div class="cv-bx" style="padding:12px 14px"><div class="v2-line" style="border:0;padding:0"><span><b>${i} ${k}</b><br><span class="v2-mini" style="margin:0">${d}</span></span><span class="v2-mini" style="margin:0;font-weight:800;color:#2f7d3a;white-space:nowrap">${e.pct[k]} %</span></div>
     <div class="v2-mid" style="margin-top:4px">${nN(e.soldes[k] || 0)}<small> F</small></div><button class="cv-sort" data-ev="${k}">Sortir</button></div>`).join("")}
-    <button class="cv-sort" style="background:#fff" data-evreg="1">⚙️ Changer les %</button>
+    <div style="display:flex;gap:8px"><button class="cv-sort" style="background:#2f7d3a;color:#fff" data-tn="revenu">💵 Revenu perso</button><button class="cv-sort" style="background:#fff" data-evreg="1">⚙️ Les %</button></div>
     ${e.mv.length ? `<div class="cv-bx" style="padding:4px 14px">${e.mv.slice(-6).reverse().map(x => `<div class="v2-line"><span><span class="v2-mini" style="margin:0">${esc(String(x.d).slice(0, 16))} · ${esc(x.e)}</span><br>${esc(x.mo)}</span><b class="${x.m > 0 ? "v2-plus" : "v2-moins"}">${x.m > 0 ? "+" : "−"}${nN(Math.abs(x.m))}</b></div>`).join("")}</div>` : ""}
     <button class="cv-x" data-cv="close">Fermer</button>`);
+}
+function envRevenu() { // 19/12 : argent gagné hors WillShop (musique, orchestre…) → caisse Moi, partagé dans les enveloppes. Pas une vente.
+  cvCtx = {}; const pc = caisses.env ? caisses.env.pct : null;
+  cvOpen(`<h2>💵 Revenu perso</h2><p class="v2-mini" style="font-size:13px">Argent gagné hors WillShop. Il ne compte pas dans les ventes : il va dans Moi et se partage dans tes enveloppes.</p>
+    <label>Montant</label><input id="rvM" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 7 000">
+    <label>D'où vient l'argent ?</label><div class="cv-ch">${["Piano bar", "Orchestre", "Spectacle", "Formation", "Autre"].map(m => `<button data-tnm2="${m}">${m}</button>`).join("")}</div>
+    <input id="rvMo" style="margin-top:8px" autocomplete="off" placeholder="ou écris" maxlength="100"><div id="rvP"></div>
+    <button class="v2-big" data-tn="okrevenu">Ajouter</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  const i = document.getElementById("rvM"), d = document.getElementById("rvP");
+  i.oninput = () => { const m = +String(i.value).replace(/\D/g, "") || 0; if (!m || !pc) { d.innerHTML = ""; return; } let r = m; d.innerHTML = `<div class="cv-bx" style="margin-top:10px">${ENV.map(([k, ic], j) => { const v = j < ENV.length - 1 ? Math.round(m * pc[k] / 100) : r; r -= j < ENV.length - 1 ? v : 0; return `<div class="v2-line"><span>${ic} ${k}</span><b>${nF(v)}</b></div>`; }).join("")}</div>`; };
+  setTimeout(() => i.focus(), 50);
 }
 function envSortir(k, p) {
   const e = caisses.env, d = ENV.find(x => x[0] === k); cvCtx = { env: k };
@@ -3525,6 +3537,7 @@ function envReg() {
 async function envClick(b) {
   if (b.dataset.ev) return envSortir(b.dataset.ev);
   if (b.dataset.evreg) return envReg();
+  if (b.dataset.tnm2) { document.getElementById("rvMo").value = b.dataset.tnm2; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.evm) { document.getElementById("evMo").value = b.dataset.evm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.evc) return envSave(b.dataset.evc, cvCtx.envp.m, cvCtx.envp.motif);
   if (b.dataset.evf) return envSave(cvCtx.env, cvCtx.m, cvCtx.motif, b.dataset.evf);
@@ -3595,7 +3608,11 @@ async function tnClick(b) {
     catch (e) { bt.disabled = false; toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); } return; }
   if (a === "oksplit") { const m = +String(document.getElementById("tnS").value).replace(/\D/g, "") || 0; if (!m) return toast("Écris le montant"); const o = tnSplitParts(m);
     if (await cvSave("caisseSplit", { montant: m }, "✅ " + F(m) + " répartis : à toi " + F(o.Moi))) { cvClose(); render(); } return; }
-  if (a === "menu") return tnMenu(); if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
+  if (a === "menu") return tnMenu(); if (a === "revenu") return envRevenu();
+  if (a === "okrevenu") {
+    const m = Math.round(+String(document.getElementById("rvM").value).replace(/\D/g, "") || 0), mo = document.getElementById("rvMo").value.trim();
+    if (!m) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris d'où vient l'argent");
+    if (await cvSave("caisseMove", { caisse: "Moi", type: "entree", montant: m, motif: "Revenu perso · " + mo }, "✅ +" + F(m) + " partagés dans tes enveloppes")) { cvClose(); render(); if (caisses.env) envOpen(); } return; } if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
   if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté : " + ((caisses.defi && caisses.defi.note) || 0) + "/30"); } return; }
   if (a === "okperso") {
     const p = tnParse(document.getElementById("tnT").value); if (!p.m) return toast("Écris le montant, ex : 1 500 repas");
@@ -3702,7 +3719,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 154; // même numéro que willshop-vN dans sw.js
+const APP_V = 155; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
