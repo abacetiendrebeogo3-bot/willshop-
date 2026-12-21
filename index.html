@@ -3435,7 +3435,7 @@ function cvSection() {
 }
 function cvGrid() {
   if (!caisses) return "";
-  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button><button class="cv-sort" style="background:#fff;border:2px solid #2f7d3a;color:#2f7d3a" data-tn="revenu">➕ Argent perso</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
+  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Stock" && caisses.avance && Object.keys(caisses.avance).length ? `<div class="cv-al" style="color:#8a5a00">↩ Doit ${Object.keys(caisses.avance).map(c => F(caisses.avance[c]) + " à " + c).join(", ")} (remboursé sur les prochaines ventes)</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button><button class="cv-sort" style="background:#fff;border:2px solid #2f7d3a;color:#2f7d3a" data-tn="revenu">➕ Argent perso</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -3857,7 +3857,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 165; // même numéro que willshop-vN dans sw.js
+const APP_V = 166; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

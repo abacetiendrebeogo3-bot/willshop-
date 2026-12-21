@@ -3024,7 +3024,7 @@ function caisData_() {
   var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null, env = null;
   try { env = envData_(); } catch (e) {}
   try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
-  return { reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  return { reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, avance: caisAvance_(mv), defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -3211,7 +3211,22 @@ function caisAuto_() {
     }
   });
   if (out.length) { var msh = caisMvSheet_(); msh.getRange(msh.getLastRow() + 1, 1, out.length, 8).setValues(out); }
+  try { caisRembStock_(); } catch (e) {}
   return faits;
+}
+// 21/12 : avance faite au Stock par une autre caisse (achat plus cher que la caisse Stock).
+// Dette = sorties « (manque de la caisse Stock) » − entrées « Remboursement avance Stock ». Remboursée dès que Stock a de l'argent.
+function caisAvance_(mv) {
+  var d = {}; mv.forEach(function (x) {
+    if (x.m < 0 && /\(manque de la caisse Stock\)/.test(x.mo)) d[x.k] = (d[x.k] || 0) - x.m;
+    else if (x.m > 0 && /^Remboursement avance Stock/.test(x.mo)) d[x.k] = (d[x.k] || 0) - x.m;
+  }); Object.keys(d).forEach(function (k) { if (d[k] <= 0) delete d[k]; }); return d;
+}
+function caisRembStock_() {
+  var mv = caisMv_(), d = caisAvance_(mv), st = caisSoldes_(mv).Stock, now = stamp_(), rows = [];
+  ["Moi", "Dettes", "Pub", "Charges", "Croissance"].forEach(function (k) { if (!d[k] || st <= 0) return; var v = Math.min(d[k], st); st -= v;
+    rows.push([now, "", "", "Stock", "Sortie", v, "Rembourse l'avance de " + k, "App"], [now, "", "", k, "Entrée", v, "Remboursement avance Stock", "App"]); });
+  if (rows.length) { var sh = caisMvSheet_(); sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows); }
 }
 // 19/12 : frais réglables dans Réglages (app) : expédition = compagnie + déplacement du livreur jusqu'à la gare ;
 // quartiers où le livreur prend 1 500 F (au lieu des frais du produit).
