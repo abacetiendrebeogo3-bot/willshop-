@@ -866,6 +866,16 @@ async function validateRemise(id, refus) {
 }
 let livCfg = { exp: 2000, ql: ["Pisy"], qlF: 1500 };
 const cvN = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+// 21/12 : le boss voit et corrige ce qui a été encaissé (prix payé + frais du livreur). Les caisses sont refaites par le serveur.
+const encVu = () => { try { return JSON.parse(localStorage.getItem("ws_encvu") || "{}"); } catch (e) { return {}; } };
+function encBox(o) {
+  if ((realRole || role) !== "ceo" || !o.payeLe || is(o, /^annul/i)) return "";
+  const parLiv = drivers.includes(o.payePar || o.livreur), fr = parLiv ? fraisDef(o) : 0, aVoir = parLiv && !encVu()[o.row];
+  return `<div class="nextb ${aVoir ? "k-orange" : "k-green"}" style="margin-bottom:10px"><small>${aVoir ? "À vérifier · " + esc(o.payePar || o.livreur) + " a noté" : "Argent encaissé"}</small>
+    <div style="display:grid;grid-template-columns:${parLiv ? "1fr 1fr" : "1fr"};gap:8px;margin-top:6px"><label style="font-size:13px">Payé par le client<input class="field" id="encP${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || 0}"></label>${parLiv ? `<label style="font-size:13px">Frais du livreur<input class="field" id="encF${o.row}" type="number" inputmode="numeric" min="0" value="${fr}"></label>` : ""}</div>
+    ${parLiv ? `<p class="ghint" style="margin:6px 0 0">Il doit te remettre <b>${F((o.prix || 0) - fr)}</b>.</p>` : ""}
+    <div style="display:grid;grid-template-columns:${aVoir ? "1fr 1fr" : "1fr"};gap:8px;margin-top:8px">${aVoir ? `<button class="btn ok" data-encok="${o.row}">✅ C'est bon</button>` : ""}<button class="btn" data-encsave="${o.row}">✏️ Corriger</button></div></div>`;
+}
 function fraisDef(o) { // 19/12 : ce que le livreur garde. Tapé par lui, sinon selon le quartier (Réglages)
   if (o.frais !== null && o.frais !== undefined) return o.frais;
   if (/autre ville/i.test(o.zone || "") || /exp[ée]d/i.test(o.livreur || "")) return livCfg.exp;
@@ -1317,7 +1327,7 @@ function sheetHtml() {
       else if (t && t.k === "assign") next = drvChoices();
       else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}<button class="linkb" data-sskip>Déjà fait autrement (appel, vocal…)</button>`;
       else if (isToDeliver(o) && !o.livreur) next = drvChoices();
-      body = `${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
+      body = `${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
           : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
@@ -1364,6 +1374,14 @@ function bindSheet() {
   view.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => openSheet(o.row, b.dataset.sv));
   view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh.v = "main"; setTimeout(() => rsSend(o, t), 400); }));
   view.querySelectorAll("[data-sforce]").forEach(b => b.onclick = () => { sh.force = true; render(); });
+  view.querySelectorAll("[data-encok]").forEach(b => b.onclick = () => { const v = encVu(); v[b.dataset.encok] = 1; localStorage.setItem("ws_encvu", JSON.stringify(v)); toast("✅ Montant vérifié"); render(); });
+  view.querySelectorAll("[data-encsave]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.encsave); if (!o) return;
+    const p = Math.round(+document.getElementById("encP" + o.row).value || 0), fi = document.getElementById("encF" + o.row), x = {};
+    if (!(p > 0)) return toast("Écris le montant payé"); if (p !== o.prix) x.prix = p;
+    if (fi) { const f = Math.max(0, Math.round(+fi.value || 0)); if (f !== fraisDef(o)) x.frais = f; }
+    const v = encVu(); v[o.row] = 1; localStorage.setItem("ws_encvu", JSON.stringify(v));
+    if (!Object.keys(x).length) { toast("Rien n'a changé"); render(); return; }
+    change(o, x, x, "✏️ Corrigé · les caisses sont refaites"); });
   view.querySelectorAll("[data-sskip]").forEach(b => b.onclick = () => { sh.v = "main"; rsSend(o, taskFor(o)); });
   // « Livrée » sans paiement noté : on demande d'abord comment le client a payé (sinon 0 F encaissé)
   view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { const st = b.dataset.sstat; if (/^livr/i.test(st) && !o.payeLe) { sh = { row: o.row, v: "pay", deliver: true }; render(); return; } sh = null; setStatut(o, st); });
@@ -3920,7 +3938,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 172; // même numéro que willshop-vN dans sw.js
+const APP_V = 173; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
