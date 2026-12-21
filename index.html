@@ -3857,11 +3857,17 @@ function bindCed() {
 setInterval(() => { if (cred && (realRole || role) === "ceo" && !cedBusy && document.visibilityState === "visible" && (tab === "ced" || tab === "s")) cedLoad(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && (realRole || role) === "driver") api("pushVu").catch(() => {}); });
 // 21/12 : l'app installée peut rester ouverte des jours : au retour, on revérifie l'abonnement (pushCheck refait un abonnement neuf toutes les 6 h)
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && Date.now() - (+(localStorage.getItem("ws_pushfresh") || 0)) > 6 * 3600000) pushCheck().then(() => render()).catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && (!PUSH_MOBILE || Date.now() - (+(localStorage.getItem("ws_pushfresh") || 0)) > 6 * 3600000)) pushCheck().then(() => render()).catch(() => {}); });
 /* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
 let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
+const PUSH_MOBILE = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent);
 async function pushCheck() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { pushState = "non"; return; }
+  if (!PUSH_MOBILE) { // 21/12 : Wilfried veut les alertes SEULEMENT sur le téléphone. Sur l'ordi : on désinscrit et on prévient le Sheet.
+    pushState = "pc";
+    try { const reg = await navigator.serviceWorker.ready, old = await reg.pushManager.getSubscription(); if (old) { api("pushOff", { endpoint: old.endpoint }).catch(() => {}); await old.unsubscribe(); } } catch (e) {}
+    return;
+  }
   if (Notification.permission === "denied") { pushState = "bloque"; return; }
   try {
     const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(), granted = Notification.permission === "granted";
@@ -3886,6 +3892,7 @@ async function pushFresh(reg) {
 }
 function pushBanner() {
   if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?") render(); }); return ""; }
+  if (pushState === "pc") return `<p class="db-note" style="margin:0 0 10px">📱 Les alertes sonnent seulement sur ton téléphone, pas sur l'ordinateur.</p>`;
   if (pushState === "off") return `<button class="db-alert" data-push="on">🔔 Active les alertes sonores sur ce téléphone <b>›</b></button>`;
   if (pushState === "bloque") return `<p class="db-note" style="margin:0 0 10px">🔕 Les notifications sont bloquées. Va dans Réglages du téléphone → Applications → Chrome (ou WillShop) → Notifications → Autoriser.</p>`;
   if (pushState === "on") return `<p class="db-note" style="margin:0 0 10px">🔔 Alertes sonores actives sur ce téléphone · <button class="linkbtn" data-push="test">Tester</button></p>`;
@@ -3894,6 +3901,7 @@ function pushBanner() {
 async function pushAct(what) {
   try {
     if (what === "test") { toast("Envoi du test…"); const r = await api("pushTest"); toast(r && r.ok ? "✅ Test envoyé : ton téléphone doit sonner" : "⚠️ Le test n'est pas parti. Les clés sont-elles dans Vercel ?"); return; }
+    if (pushState === "pc") { toast("Les alertes sonnent seulement sur le téléphone."); return; }
     if (pushState === "non") { toast("Ce téléphone ne peut pas recevoir les alertes. Ouvre l'app avec Chrome."); return; }
     const perm = await Notification.requestPermission();
     if (perm !== "granted") { pushState = perm === "denied" ? "bloque" : "off"; render(); return; }
@@ -3909,7 +3917,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 169; // même numéro que willshop-vN dans sw.js
+const APP_V = 170; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
