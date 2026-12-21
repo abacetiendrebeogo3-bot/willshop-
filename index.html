@@ -3497,7 +3497,7 @@ function cvSection() {
 }
 function cvGrid() {
   if (!caisses) return "";
-  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Stock" && caisses.avance && Object.keys(caisses.avance).length ? `<div class="cv-al" style="color:#8a5a00">↩ Doit ${Object.keys(caisses.avance).map(c => F(caisses.avance[c]) + " à " + c).join(", ")} (remboursé sur les prochaines ventes)</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button><button class="cv-sort" style="background:#fff;border:2px solid #2f7d3a;color:#2f7d3a" data-tn="revenu">➕ Argent perso</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div>`;
+  return `<div class="cv-g">${CV.map(([k, i]) => { const [cl, m] = cvAlert(k); return `<div class="v2-card ${cl}"><div class="v2-lab">${i} ${k}</div><div class="v2-mid">${nN(caisses.soldes[k] || 0)}<small> F</small></div>${m ? `<div class="cv-al">${esc(m)}</div>` : ""}${k === "Stock" && caisses.avance && Object.keys(caisses.avance).length ? `<div class="cv-al" style="color:#8a5a00">↩ Doit ${Object.keys(caisses.avance).map(c => F(caisses.avance[c]) + " à " + c).join(", ")} (remboursé sur les prochaines ventes)</div>` : ""}${k === "Moi" ? `<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-cvs="Moi">👛 Mes enveloppes</button><button class="cv-sort" style="background:#fff;border:2px solid #2f7d3a;color:#2f7d3a" data-tn="revenu">➕ Argent perso</button>` : `<button class="cv-sort" data-cvs="${k}">Sortir</button>`}</div>`; }).join("")}</div><button class="cv-sort" style="background:#fff;border:2px solid #111;margin-top:10px" data-cvtr="1">🔁 Déplacer de l'argent d'une caisse à une autre</button>`;
 }
 function cvHist() {
   if (!caisses || !caisses.mv.length) return "";
@@ -3535,6 +3535,13 @@ function cvRet(o) {
   cvOpen(`<h2>Commande ${esc(String(o.statut).toLowerCase())} ↩</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} était rangée dans les caisses. On retire ses parts :</p>
     <div class="cv-bx">${CV.filter(([k]) => per[k] > 0).map(([k, i]) => `<div class="v2-line"><span>${i} ${k}</span><b class="v2-moins">−${nF(per[k])}</b></div>`).join("")}</div>
     <button class="v2-big" data-cv="okret">C'est fait</button><button class="cv-x" data-cv="close">Plus tard</button>`);
+}
+function cvTr(first) {
+  if (first) cvCtx = { de: "", vers: "" }; const so = caisses.soldes || {}, mt = document.getElementById("cvMt"), keep = mt ? mt.value : "";
+  cvOpen(`<h2>🔁 Déplacer de l'argent</h2><label>Prendre dans</label><div class="cv-ch">${CV.filter(([c]) => (so[c] || 0) > 0).map(([c, i]) => `<button class="${c === cvCtx.de ? "on" : ""}" data-cvtrd="${c}">${i} ${c} (${nN(so[c])})</button>`).join("")}</div>
+    <label style="margin-top:10px">Mettre dans</label><div class="cv-ch">${CV.filter(([c]) => c !== cvCtx.de).map(([c, i]) => `<button class="${c === cvCtx.vers ? "on" : ""}" data-cvtrv="${c}">${i} ${c}</button>`).join("")}</div>
+    <label style="margin-top:10px">Montant</label><input id="cvMt" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 3 000" value="${esc(keep)}">
+    <button class="v2-big" data-cv="oktr">Déplacer</button><button class="cv-x" data-cv="close">Annuler</button>`);
 }
 function cvMove(k, type) {
   cvCtx = { k, type };
@@ -3585,6 +3592,8 @@ async function cvClick(e) {
   if (b.dataset.cvq) { const it = cvCtx.items.map(x => ({ ...x })); it[0].q = Math.max(1, Math.min(50, it[0].q + +b.dataset.cvq)); return cvRep(cvCtx.o, it); }
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
+  if (b.dataset.cvtrd) { cvCtx.de = b.dataset.cvtrd; if (cvCtx.vers === cvCtx.de) cvCtx.vers = ""; return cvTr(); }
+  if (b.dataset.cvtrv) { cvCtx.vers = b.dataset.cvtrv; return cvTr(); }
   if (b.dataset.tn) return tnClick(b);
   if (b.dataset.ev || b.dataset.evreg || b.dataset.tnm2 || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
   if (b.dataset.rsday) { const o = orders.find(x => x.row === cvCtx.rs); cvClose(); if (o) { const d = new Date(b.dataset.rsday + "T12:00:00");
@@ -3598,6 +3607,15 @@ async function cvClick(e) {
   if (b.dataset.tnl) { const o = orders.find(x => x.row === +b.dataset.tnl); cvClose(); if (!o) return; if (o.payeLe) deliverPaid(o); else { tab = "orders"; sh = { row: o.row, v: "pay", deliver: true }; render(); } return; }
   if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 6 caisses")) { render(); cvRanger(); } return; }
   if (a === "okret") { if (await cvSave("caisseRetour", { id: cvId(cvCtx.o) }, "↩ Parts retirées des caisses")) { render(); cvRanger(); } return; }
+  if (a === "oktr") { // 21/12 : déplacer = sortie d'une caisse + entrée dans l'autre
+    const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), de = cvCtx.de, ve = cvCtx.vers;
+    if (!de || !ve) return toast("Choisis les 2 caisses"); if (!v) return toast("Écris le montant");
+    if (v > (caisses.soldes[de] || 0)) return toast("❌ La caisse " + de + " n'a que " + F(caisses.soldes[de] || 0));
+    cvClose(); render(); toast("⏳ J'enregistre…");
+    try { await api("caisseMove", { caisse: de, type: "sortie", montant: v, motif: "Déplacé vers " + ve }, 1); caisses = await api("caisseMove", { caisse: ve, type: "entree", montant: v, motif: "Déplacé depuis " + de }, 1); toast("🔁 " + F(v) + " : " + de + " → " + ve); render(); }
+    catch (e) { banner("⚠️ Pas fini (" + esc(e.message || "pas de connexion") + "). Vérifie tes caisses avant de refaire."); load(true); }
+    return;
+  }
   if (a === "okmove") {
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), mo = document.getElementById("cvMo").value.trim(), k = cvCtx.k;
     if (!v) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris le motif");
@@ -3840,6 +3858,7 @@ function bindCv() {
   bindCvDefi();
   view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
   view.querySelectorAll("[data-remisb]").forEach(b => b.onclick = () => remisBoss(b.dataset.remisb));
+  view.querySelectorAll("[data-cvtr]").forEach(b => b.onclick = () => cvTr(1));
   view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => b.dataset.cvs === "Moi" ? envOpen() : cvMove(b.dataset.cvs, "sortie"));
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
@@ -3952,7 +3971,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 174; // même numéro que willshop-vN dans sw.js
+const APP_V = 175; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
