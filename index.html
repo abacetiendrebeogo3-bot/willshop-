@@ -3856,16 +3856,33 @@ function bindCed() {
 // le fil se met à jour tout seul quand l'app est ouverte (toutes les 60 s)
 setInterval(() => { if (cred && (realRole || role) === "ceo" && !cedBusy && document.visibilityState === "visible" && (tab === "ced" || tab === "s")) cedLoad(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && (realRole || role) === "driver") api("pushVu").catch(() => {}); });
+// 21/12 : l'app installée peut rester ouverte des jours : au retour, on revérifie l'abonnement (pushCheck refait un abonnement neuf toutes les 6 h)
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cred && Date.now() - (+(localStorage.getItem("ws_pushfresh") || 0)) > 6 * 3600000) pushCheck().then(() => render()).catch(() => {}); });
 /* ---------- Alertes sonores (16/12) : le téléphone sonne même app fermée ---------- */
 let pushState = "?"; // ? = on ne sait pas encore · on · off · non = téléphone incompatible · bloque = notifications refusées
 async function pushCheck() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) { pushState = "non"; return; }
   if (Notification.permission === "denied") { pushState = "bloque"; return; }
   try {
-    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushState = sub && Notification.permission === "granted" ? "on" : "off";
-    // 18/12 : le téléphone se ré-inscrit à chaque ouverture (si le Sheet l'a perdu, les alertes n'arrivaient plus sans qu'on le voie)
-    if (pushState === "on" && /^(ceo|driver)$/.test(realRole || role)) api("pushSub", { sub: sub.toJSON() }).catch(() => {});
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(), granted = Notification.permission === "granted";
+    pushState = sub && granted ? "on" : "off";
+    // 21/12 : Google peut déclarer l'abonnement expiré (410) alors que le téléphone le garde. À l'ouverture (au plus toutes les 6 h),
+    // on refait un abonnement NEUF et on l'envoie au Sheet. Permission déjà donnée sans abonnement : on se réinscrit sans rien demander.
+    if (granted && /^(ceo|driver)$/.test(realRole || role)) {
+      const last = +(localStorage.getItem("ws_pushfresh") || 0);
+      if (!sub || Date.now() - last > 6 * 3600000) { if (await pushFresh(reg)) { pushState = "on"; try { localStorage.setItem("ws_pushfresh", String(Date.now())); } catch (e) {} } }
+      else api("pushSub", { sub: sub.toJSON() }).catch(() => {});
+    }
   } catch (e) { pushState = "off"; }
+}
+async function pushFresh(reg) {
+  try {
+    const k = await fetch("/api/push", { cache: "no-store" }).then(r => r.json()); if (!k.pub) return false;
+    const raw = atob(k.pub.replace(/-/g, "+").replace(/_/g, "/")), key = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+    const old = await reg.pushManager.getSubscription(); if (old) { try { await old.unsubscribe(); } catch (e) {} }
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api("pushSub", { sub: sub.toJSON() }); return true;
+  } catch (e) { return false; }
 }
 function pushBanner() {
   if (pushState === "?") { pushCheck().then(() => { if (pushState !== "?") render(); }); return ""; }
@@ -3892,7 +3909,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 168; // même numéro que willshop-vN dans sw.js
+const APP_V = 169; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
