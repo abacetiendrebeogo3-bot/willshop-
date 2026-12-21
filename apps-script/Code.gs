@@ -3785,13 +3785,24 @@ function api(action, cred, p) {
         var msp = caisMvSheet_(), mot = String(p.motif || "Argent en main").trim().slice(0, 100);
         lig.forEach(function (l) { if (l[1] > 0) msp.appendRow([nowS, "", "", l[0], "Entrée", l[1], mot + " (réparti)", me.nom]); });
       } else if (action === "achatStock") {
-        var ita = stockRows_().filter(function (x) { return x.produit === p.produit; })[0]; if (!ita) throw new Error("Produit introuvable");
         var qa = Math.round(Number(p.qte) || 0), mta = Math.round(Number(p.montant) || 0);
         if (!(qa > 0) || qa > 10000) throw new Error("Quantité invalide");
         if (!(mta > 0)) throw new Error("Écris le montant payé");
-        if (mta > soldes.Stock) throw new Error("La caisse Stock n'a que " + soldes.Stock + " F");
-        caisMvSheet_().appendRow([nowS, "", ita.produit, "Stock", "Sortie", mta, "Achat stock · " + qa + " " + ita.produit, me.nom]);
-        moveStock_(ita, qa, "Achat", me.nom, mta + " F (caisse Stock)");
+        var nmA = String(p.produit || "").trim().slice(0, 60), ita = stockRows_().filter(function (x) { return x.produit.toLowerCase() === nmA.toLowerCase(); })[0];
+        if (!ita && p.nouveau && nmA) { // 21/12 : produit pas encore dans le Stock → créé ici (prix d'achat = montant ÷ quantité)
+          var paA = Math.round(mta / qa); ss_().getSheetByName("Stock").appendRow([nmA, 0, 1, paA, "", stamp_(), ""]);
+          try { caisRegAuto_(nmA, paA, 0); } catch (e) {} ita = stockRows_().filter(function (x) { return x.produit === nmA; })[0];
+        }
+        if (!ita) throw new Error("Produit introuvable");
+        // 21/12 : achat plus cher que la caisse Stock → Stock est vidée, le manque vient d'une autre caisse ou d'argent hors app
+        var stA = Math.max(0, Math.min(mta, soldes.Stock)), mqA = mta - stA, frA = String(p.from || ""), motA = "Achat stock · " + qa + " " + ita.produit, msA = caisMvSheet_();
+        if (mqA > 0) {
+          if (frA !== "hors" && (CAISSES_.indexOf(frA) < 0 || frA === "Stock")) throw new Error("La caisse Stock n'a que " + soldes.Stock + " F : choisis d'où vient le manque");
+          if (frA !== "hors" && mqA > soldes[frA]) throw new Error("La caisse " + frA + " n'a que " + soldes[frA] + " F");
+        }
+        if (stA > 0) msA.appendRow([nowS, "", ita.produit, "Stock", "Sortie", stA, motA, me.nom]);
+        if (mqA > 0 && frA !== "hors") msA.appendRow([nowS, "", ita.produit, frA, "Sortie", mqA, motA + " (manque de la caisse Stock)", me.nom]);
+        moveStock_(ita, qa, "Achat", me.nom, mta + " F (" + (mqA > 0 ? "Stock " + stA + " + " + (frA === "hors" ? "argent hors app" : frA) + " " + mqA : "caisse Stock") + ")");
       } else {
         var dsh2 = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour", "Tout noté"]), td = jourStr_(new Date()), dn2 = dsh2.getLastRow(), at2 = -1;
         if (dsh2.getRange(1, 4).getValue() !== "Tout noté") dsh2.getRange(1, 4).setValue("Tout noté");

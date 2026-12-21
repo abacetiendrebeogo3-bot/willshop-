@@ -3525,6 +3525,7 @@ async function cvClick(e) {
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
   if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
   if (b.dataset.tnp) return tnAchat(b.dataset.tnp);
+  if (b.dataset.tnfr) { cvCtx.from = b.dataset.tnfr; return tnManque(); }
   if (b.dataset.tnl) { const o = orders.find(x => x.row === +b.dataset.tnl); cvClose(); if (!o) return; if (o.payeLe) deliverPaid(o); else { tab = "orders"; sh = { row: o.row, v: "pay", deliver: true }; render(); } return; }
   if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 6 caisses")) { render(); cvRanger(); } return; }
   if (a === "okret") { if (await cvSave("caisseRetour", { id: cvId(cvCtx.o) }, "↩ Parts retirées des caisses")) { render(); cvRanger(); } return; }
@@ -3687,14 +3688,25 @@ async function tnPersoSave(p, k) {
   if (await cvSave("depPerso", { montant: p.m, motif: p.motif || "Sans motif", caisse: k }, "✅ " + F(p.m) + " notés (caisse " + k + ")")) { cvClose(); render(); }
 }
 function tnAchat(prod) {
-  const L = stock.filter(x => x.produit); if (!L.length) { toast("Ajoute d'abord un produit dans Stock"); return; }
-  const x = L.find(y => y.produit === prod) || L[0]; cvCtx = { achat: x.produit };
-  cvOpen(`<h2>📦 Achat stock</h2><div class="cv-ch">${L.map(y => `<button class="${y.produit === x.produit ? "on" : ""}" data-tnp="${esc(y.produit)}">${esc(y.produit)}</button>`).join("")}</div>
+  const L = stock.filter(x => x.produit), neu = prod === "__new" || !L.length;
+  const x = neu ? { produit: "", stock: 0, achat: 0 } : (L.find(y => y.produit === prod) || L[0]); cvCtx = { achat: x.produit, neu, from: "" };
+  cvOpen(`<h2>📦 Achat stock</h2><div class="cv-ch">${L.map(y => `<button class="${!neu && y.produit === x.produit ? "on" : ""}" data-tnp="${esc(y.produit)}">${esc(y.produit)}</button>`).join("")}<button class="${neu ? "on" : ""}" data-tnp="__new">➕ Autre produit</button></div>
+    ${neu ? `<div style="margin-top:10px"><label>Nom du produit</label><input id="tnN" autocomplete="off" placeholder="ex : Savon au curcuma"></div>` : ""}
     <div class="cv-g3" style="grid-template-columns:1fr 1.4fr;margin-top:10px"><div><label>Quantité</label><input id="tnQ" inputmode="numeric" value="10"></div><div><label>Montant payé</label><input id="tnM" inputmode="numeric" placeholder="${x.achat ? "≈ " + nN(10 * x.achat) : "ex : 19 000"}"></div></div>
-    <div class="tn-ok" id="tnS">Caisse Stock : ${F(caisses.soldes.Stock || 0)} · en stock : ${x.stock}</div>
+    <div class="tn-ok" id="tnS">Caisse Stock : ${F(caisses.soldes.Stock || 0)}${neu ? "" : " · en stock : " + x.stock}</div><div id="tnF"></div>
     <button class="v2-big" data-tn="okachat">Noter l'achat</button><button class="cv-x" data-cv="close">Annuler</button>`);
   const q = document.getElementById("tnQ"), m = document.getElementById("tnM");
-  q.oninput = () => { if (x.achat) m.placeholder = "≈ " + nN((+q.value || 0) * x.achat); };
+  q.oninput = () => { if (x.achat) m.placeholder = "≈ " + nN((+q.value || 0) * x.achat); tnManque(); };
+  m.oninput = tnManque;
+}
+function tnManque() { // 21/12 : achat > caisse Stock → l'app montre le manque et demande d'où il vient
+  const d = document.getElementById("tnF"); if (!d) return; const so = caisses.soldes || {}, st = Math.max(0, so.Stock || 0);
+  const q = +String(document.getElementById("tnQ").value).replace(/\D/g, "") || 0, x = stock.find(y => y.produit === cvCtx.achat);
+  const m = +String(document.getElementById("tnM").value).replace(/\D/g, "") || (x && x.achat ? q * x.achat : 0), mq = m - st;
+  if (mq <= 0) { cvCtx.from = ""; d.innerHTML = ""; return; }
+  const ok = CV.map(c => c[0]).filter(k => k !== "Stock" && (so[k] || 0) >= mq);
+  if (cvCtx.from && cvCtx.from !== "hors" && ok.indexOf(cvCtx.from) < 0) cvCtx.from = "";
+  d.innerHTML = `<div class="cv-bx" style="margin-top:10px"><p style="margin:0 0 8px"><b>Il manque ${F(mq)}.</b> La caisse Stock donne ses ${F(st)}. Le reste vient d'où ?</p><div class="cv-ch">${ok.map(k => `<button class="${cvCtx.from === k ? "on" : ""}" data-tnfr="${k}">${k} (${F(so[k] || 0)})</button>`).join("")}<button class="${cvCtx.from === "hors" ? "on" : ""}" data-tnfr="hors">💵 Argent hors app</button></div></div>`;
 }
 function tnLivr() {
   const L = orders.filter(o => o.row < 100000 && is(o, /^(confirm|en livr|reprog)/i));
@@ -3749,9 +3761,10 @@ async function tnClick(b) {
   if (a === "okachat") {
     const q = Math.round(+String(document.getElementById("tnQ").value).replace(/\D/g, "") || 0), x = stock.find(y => y.produit === cvCtx.achat);
     const m = Math.round(+String(document.getElementById("tnM").value).replace(/\D/g, "") || 0) || (x && x.achat ? q * x.achat : 0);
-    if (!q) return toast("Écris la quantité"); if (!m) return toast("Écris le montant payé");
-    if (m > (caisses.soldes.Stock || 0)) return toast("❌ La caisse Stock n'a que " + F(caisses.soldes.Stock || 0));
-    if (await cvSave("achatStock", { produit: cvCtx.achat, qte: q, montant: m }, "✅ +" + q + " " + cvCtx.achat + " · −" + F(m) + " caisse Stock")) { if (x) x.stock += q; cvClose(); render(); load(true); }
+    const nm = cvCtx.neu ? String((document.getElementById("tnN") || {}).value || "").trim() : cvCtx.achat;
+    if (!nm) return toast("Écris le nom du produit"); if (!q) return toast("Écris la quantité"); if (!m) return toast("Écris le montant payé");
+    if (m > Math.max(0, caisses.soldes.Stock || 0) && !cvCtx.from) { tnManque(); return toast("Choisis d'où vient le manque"); }
+    if (await cvSave("achatStock", { produit: nm, nouveau: cvCtx.neu ? 1 : 0, qte: q, montant: m, from: cvCtx.from }, "✅ +" + q + " " + nm + " · −" + F(m))) { if (x) x.stock += q; cvClose(); render(); load(true); }
   }
 }
 function bindCv() {
@@ -3844,7 +3857,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 164; // même numéro que willshop-vN dans sw.js
+const APP_V = 165; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
