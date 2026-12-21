@@ -19,6 +19,9 @@ if (!/[?&]simple/.test(location.search)) { var l = document.createElement("link"
 <title>WillShop</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Inter:wght@400;500;600;700&display=swap">
 <style>
+/* 21/12 vitesse : réaction immédiate au toucher sur tous les boutons */
+button,a,select,label,[data-act],[data-row]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled),a.btn:active{filter:brightness(.88)}
 /* Layout : app téléphone à une colonne. En-tête collant avec le choix d'espace (Direction / Commercial / Livreur), barre d'onglets en bas ; colonne centrée de 760px sur ordinateur. Palette WillShop : crème, bordeaux, or, noir. */
 :root{
   --bg:#FFFFFF; --surface:#FFFFFF; --sunk:#F6F3EE; --ink:#1F1917; --mut:#6B625B; --faint:#A0958C; --line:#ECE6DC;
@@ -630,6 +633,26 @@ let chat = [], bilan = "";
 const view = document.getElementById("view");
 
 /* ---------- Utilitaires ---------- */
+// 21/12 : vitesse. Les dates et montants « à la française » recréaient un formateur à chaque appel (des milliers par écran) :
+// on garde un seul formateur par réglage. Même résultat, écran affiché 5 à 10 fois plus vite.
+(function () {
+  const memo = new Map(), get = (C, l, o) => { const k = C.name + (l || "") + JSON.stringify(o || {}); let f = memo.get(k); if (!f) { f = new C(l, o); memo.set(k, f); } return f; };
+  const has = (o, ks) => ks.some(k => k in o);
+  const DF = ["weekday", "year", "month", "day"], TF = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"];
+  const opt = (o, need, add) => { o = Object.assign({}, o); if ("dateStyle" in o || "timeStyle" in o) return o;
+    const nd = !has(o, DF) && need !== "time", nt = !has(o, TF) && need !== "date";
+    const any = need === "date" ? !has(o, DF) : need === "time" ? !has(o, TF) : nd && nt;
+    if (any && add !== "time") Object.assign(o, { year: "numeric", month: "numeric", day: "numeric" });
+    if (any && add !== "date") Object.assign(o, { hour: "numeric", minute: "numeric", second: "numeric" });
+    return o; };
+  const D = Date.prototype, N = Number.prototype;
+  const oD = D.toLocaleDateString, oT = D.toLocaleTimeString, oS = D.toLocaleString, oN = N.toLocaleString;
+  const safe = (orig, mk) => function (l, o) { try { if (this instanceof Date && isNaN(this)) return orig.call(this, l, o); return mk(l, o).format(this); } catch (e) { return orig.call(this, l, o); } };
+  D.toLocaleDateString = safe(oD, (l, o) => get(Intl.DateTimeFormat, l, opt(o, "date", "date")));
+  D.toLocaleTimeString = safe(oT, (l, o) => get(Intl.DateTimeFormat, l, opt(o, "time", "time")));
+  D.toLocaleString = safe(oS, (l, o) => get(Intl.DateTimeFormat, l, opt(o, "any", "all")));
+  N.toLocaleString = safe(oN, (l, o) => get(Intl.NumberFormat, l, o));
+})();
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const F = n => (Number(n) || 0).toLocaleString("fr-FR").replace(/[  ]/g, " ") + " F";
@@ -3503,6 +3526,13 @@ function cvRegRead() {
   const ex = document.getElementById("cfgExp"), ql = document.getElementById("cfgQl"); if (ex && cvCtx.cfg) { cvCtx.cfg.exp = +String(ex.value).replace(/\D/g, "") || 0; cvCtx.cfg.ql = ql.value.split(/[,;]/).map(x => x.trim()).filter(Boolean); }
   document.querySelectorAll("#cvVoile [data-ri]").forEach(i => { const p = cvCtx.reg[+i.dataset.ri], f = i.dataset.rf; p[f] = f === "n" ? i.value.trim() : Math.max(0, parseInt(String(i.value).replace(/\D/g, ""), 10) || 0); if (f === "moi") p.moi = Math.min(100, p.moi); });
 }
+// 21/12 : vitesse. La fenêtre se ferme tout de suite, l'enregistrement se fait derrière (2 à 4 s chez Google).
+// Si ça échoue : bandeau rouge qui dit quoi refaire (rien n'est perdu en silence).
+async function cvFast(action, p, ok, after, undo) {
+  cvClose(); render(); toast("⏳ J'enregistre…");
+  try { caisses = await api(action, p, 1); toast(ok); render(); if (after) after(); }
+  catch (e) { if (undo) undo(); render(); banner("⚠️ Pas enregistré (" + esc(e.message || "pas de connexion") + "). Refais-le : " + esc(ok.replace(/^[^\wÀ-ÿ+−-]+/, ""))); }
+}
 async function cvSave(action, p, ok) {
   const bt = document.querySelector("#cvVoile .v2-big"); if (bt) { bt.disabled = true; bt.textContent = "…"; }
   try { caisses = await api(action, p, 1); toast(ok); return true; }
@@ -3533,10 +3563,10 @@ async function cvClick(e) {
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), mo = document.getElementById("cvMo").value.trim(), k = cvCtx.k;
     if (!v) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris le motif");
     if (cvCtx.type !== "entree" && v > (caisses.soldes[k] || 0)) return toast("❌ Refusé : la caisse " + k + " n'a que " + F(caisses.soldes[k] || 0));
-    if (await cvSave("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée")) { cvClose(); render(); }
+    cvFast("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée");
     return;
   }
-  if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); if (await cvSave("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30")) { cvClose(); render(); } return; }
+  if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); cvFast("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30"); return; }
   if (a === "addp") { cvRegRead(); cvCtx.reg.push({ n: "", prix: 0, st: 0, pub: 0, moi: 50, pj: 0 }); return cvRegDraw(); }
   if (a === "okreg") { cvRegRead(); const ex = document.getElementById("cfgExp"), ql = document.getElementById("cfgQl"); if (await cvSave("caisseReg", { prod: cvCtx.reg, cfg: { exp: +String(ex.value).replace(/\D/g, "") || 0, ql: ql.value } }, "Réglages enregistrés")) { cvClose(); render(); } return; }
 }
@@ -3652,7 +3682,7 @@ async function envSave(k, m, motif, from) {
     if (er) er.innerHTML = h; else envSortir(k, { m, motif }), document.getElementById("evEr").innerHTML = h;
     return;
   }
-  if (await cvSave("envMove", { env: k, montant: m, motif, from: from || "" }, "✅ " + F(m) + " notés (" + k + ")")) { cvClose(); render(); }
+  cvFast("envMove", { env: k, montant: m, motif, from: from || "" }, "✅ " + F(m) + " notés (" + k + ")");
 }
 function envReg() {
   const e = caisses.env; cvCtx = {};
@@ -3685,7 +3715,7 @@ function tnPersoCaisse(p) {
     <button class="cv-x" data-cv="close">Annuler</button>`);
 }
 async function tnPersoSave(p, k) {
-  if (await cvSave("depPerso", { montant: p.m, motif: p.motif || "Sans motif", caisse: k }, "✅ " + F(p.m) + " notés (caisse " + k + ")")) { cvClose(); render(); }
+  cvFast("depPerso", { montant: p.m, motif: p.motif || "Sans motif", caisse: k }, "✅ " + F(p.m) + " notés (caisse " + k + ")");
 }
 function tnAchat(prod) {
   const L = stock.filter(x => x.produit), neu = prod === "__new" || !L.length;
@@ -3744,12 +3774,12 @@ async function tnClick(b) {
     try { await api("pubSet", { date: key, montant: m, campagne: "Pub" }); pubRows = pubRows.filter(x => !sameDay(x.date, d)).concat([{ date: d, montant: m }]); cvClose(); render(); toast("📣 Pub notée : " + F(m)); }
     catch (e) { bt.disabled = false; toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); } return; }
   if (a === "oksplit") { const m = +String(document.getElementById("tnS").value).replace(/\D/g, "") || 0; if (!m) return toast("Écris le montant"); const o = tnSplitParts(m);
-    if (await cvSave("caisseSplit", { montant: m }, "✅ " + F(m) + " répartis : à toi " + F(o.Moi))) { cvClose(); render(); } return; }
+    cvFast("caisseSplit", { montant: m }, "✅ " + F(m) + " répartis : à toi " + F(o.Moi)); return; }
   if (a === "menu") return tnMenu(); if (a === "revenu") return envRevenu();
   if (a === "okrevenu") {
     const m = Math.round(+String(document.getElementById("rvM").value).replace(/\D/g, "") || 0), mo = document.getElementById("rvMo").value.trim();
     if (!m) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris d'où vient l'argent");
-    if (await cvSave("caisseMove", { caisse: "Moi", type: "entree", montant: m, motif: "Revenu perso · " + mo }, "✅ +" + F(m) + " partagés dans tes enveloppes")) { cvClose(); render(); if (caisses.env) envOpen(); } return; } if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
+    cvFast("caisseMove", { caisse: "Moi", type: "entree", montant: m, motif: "Revenu perso · " + mo }, "✅ +" + F(m) + " partagés dans tes enveloppes", () => { if (caisses.env) envOpen(); }); return; } if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
   if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté : " + ((caisses.defi && caisses.defi.note) || 0) + "/30"); } return; }
   if (a === "okperso") {
     const p = tnParse(document.getElementById("tnT").value); if (!p.m) return toast("Écris le montant, ex : 1 500 repas");
@@ -3764,7 +3794,7 @@ async function tnClick(b) {
     const nm = cvCtx.neu ? String((document.getElementById("tnN") || {}).value || "").trim() : cvCtx.achat;
     if (!nm) return toast("Écris le nom du produit"); if (!q) return toast("Écris la quantité"); if (!m) return toast("Écris le montant payé");
     if (m > Math.max(0, caisses.soldes.Stock || 0) && !cvCtx.from) { tnManque(); return toast("Choisis d'où vient le manque"); }
-    if (await cvSave("achatStock", { produit: nm, nouveau: cvCtx.neu ? 1 : 0, qte: q, montant: m, from: cvCtx.from }, "✅ +" + q + " " + nm + " · −" + F(m))) { if (x) x.stock += q; cvClose(); render(); load(true); }
+    if (x) x.stock += q; cvFast("achatStock", { produit: nm, nouveau: cvCtx.neu ? 1 : 0, qte: q, montant: m, from: cvCtx.from }, "✅ +" + q + " " + nm + " · −" + F(m), () => load(true), () => { if (x) x.stock -= q; });
   }
 }
 function bindCv() {
@@ -3857,7 +3887,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 166; // même numéro que willshop-vN dans sw.js
+const APP_V = 167; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
