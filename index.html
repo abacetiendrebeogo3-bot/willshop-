@@ -893,7 +893,9 @@ const rsLastTxt = o => { const r = rsLast(o); return r ? (RS_TXT[r.k] || r.k) + 
 const RS_RES = [["conf", "✅ Il confirme", "passe dans « À livrer »", "ok"], ["rep", "💬 Il a répondu", "il réfléchit encore", ""], ["rien", "😶 Pas de réponse", "on relance plus tard", ""], ["plus", "📅 Rappeler un jour", "il a dit « plus tard »", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
 // 21/12 : client déjà livré (fidélisation) : pas de « confirme », on parle de racheter
 const RS_FID = [["rach", "🛒 Il recommande", "on note sa nouvelle commande", "ok"], ["rep", "💬 Il a répondu", "content, pas de commande", ""], ["rien", "😶 Pas de réponse", "on reprend plus tard", ""], ["stop", "🛑 Ne plus lui écrire", "il ne veut plus de messages", "no"]];
+const rsQuiet = o => { if ((realRole || role) === "ceo") api("pushDone", { k: "tun" + o.row }).catch(() => {}); }; // 21/12 : client contacté = plus d'alerte « Appelle ce client » toutes les 5 min aujourd'hui
 function rsSend(o, t) {
+  rsQuiet(o);
   if (t === undefined) t = taskFor(o);
   const h = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
   const toks = o.toks.filter(x => !RS_RE.test(x));
@@ -902,6 +904,7 @@ function rsSend(o, t) {
   return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "Envoyé ✓ Dis-moi sa réponse quand il répond");
 }
 async function rsRes(o, k) {
+  rsQuiet(o);
   const h = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
   const toks = o.toks.filter(x => !RS_RE.test(x) && !x.startsWith("Rép " + stampLabel())).concat(["Rép " + stampLabel() + " " + h + " " + k]); // une seule réponse par jour : la dernière choisie
   const local = { toks, relances: relOf(toks) }, patch = { relances: toks.join(", ") };
@@ -3917,7 +3920,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 170; // même numéro que willshop-vN dans sw.js
+const APP_V = 171; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
