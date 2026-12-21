@@ -3588,6 +3588,13 @@ function api(action, cred, p) {
     } finally { lk3.releaseLock(); }
   }
 
+  if (action === "remisBoss") { // 21/12 : le boss note « le livreur m'a remis l'argent » pour des lignes précises
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var cmr = ss_().getSheetByName("Commandes"), nowR = stamp_(), nR = 0;
+    (p.rows || []).forEach(function (l) { l = Number(l); if (l >= 2 && l <= cmr.getLastRow() && !String(cmr.getRange(l, 21).getDisplayValue()).trim()) { cmr.getRange(l, 21).setValue(nowR); nR++; } });
+    journal_(me.nom, "Argent reçu de " + String(p.livreur || "livreur") + " : " + Math.round(Number(p.montant) || 0) + " F (" + nR + " livraisons)", "", "", "");
+    return { ok: true, n: nR };
+  }
   if (action === "stockMove") {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var lk = LockService.getScriptLock(); lk.waitLock(10000);

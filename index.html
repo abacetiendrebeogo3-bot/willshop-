@@ -3435,12 +3435,25 @@ function renderToday() {
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
+// 21/12 : argent des ventes encaissées par un livreur et pas encore remis (prix − ses frais), depuis le début des caisses
+function chezLiv() {
+  const deb = caisses && caisses.debut ? new Date(caisses.debut + "T00:00:00") : null, g = {};
+  orders.filter(o => o.payeLe && !o.remisLe && drivers.includes(o.payePar) && !is(o, /^annul/i) && (!deb || o.payeLe >= deb))
+    .forEach(o => { const k = o.payePar; g[k] = g[k] || { n: k, m: 0, rows: [] }; g[k].m += (o.prix || 0) - fraisDef(o); g[k].rows.push(o.row); });
+  return Object.values(g).filter(x => x.m > 0);
+}
+async function remisBoss(n) {
+  const x = chezLiv().find(y => y.n === n); if (!x) return;
+  try { await api("remisBoss", { livreur: n, rows: x.rows, montant: x.m }); orders.forEach(o => { if (x.rows.includes(o.row)) o.remisLe = new Date(); }); toast("✅ " + F(x.m) + " reçus de " + n); render(); }
+  catch (e) { banner("Pas enregistré : " + esc(e.message)); }
+}
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
   return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
-  <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0)) : "?"} <small>F</small></div>
-    <div class="v2-mini">= le total de tes 6 caisses. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
+  <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0)) : "?"} <small>F</small></div>
+    ${chezLiv().map(x => `<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div><button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">✅ ${esc(x.n)} m'a remis ${F(x.m)}</button>`).join("")}
+    <div class="v2-mini">= le total de tes 6 caisses${chezLiv().length ? ", moins l'argent encore chez le livreur" : ""}. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
     <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
   <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Ventes payées aujourd'hui</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub du jour</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div>${m.pubT === null ? `<div class="v2-mini">pas notée : + → Dépense pub</div>` : ""}</div></div>
   <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées${m.liv ? " − livreurs / envois (" + nF(m.liv) + ")" : ""} − pub${m.pubT === null ? " (pas encore notée)" : ""}${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
@@ -3826,6 +3839,7 @@ async function tnClick(b) {
 function bindCv() {
   bindCvDefi();
   view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
+  view.querySelectorAll("[data-remisb]").forEach(b => b.onclick = () => remisBoss(b.dataset.remisb));
   view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => b.dataset.cvs === "Moi" ? envOpen() : cvMove(b.dataset.cvs, "sortie"));
   view.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { const a = b.dataset.cv; if (a === "ranger") cvRanger(); if (a === "entree") cvMove("Stock", "entree"); if (a === "reg") cvReg(); if (a === "idee") cvIdee(); });
 }
@@ -3938,7 +3952,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 173; // même numéro que willshop-vN dans sw.js
+const APP_V = 174; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
