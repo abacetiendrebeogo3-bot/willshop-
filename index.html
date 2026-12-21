@@ -1404,8 +1404,9 @@ function orderCard(o, opts = {}) {
   const [c, ic, lab] = OL[k], d8 = String(o.tel || "").replace(/\D/g, "");
   const nom = o.nom || (d8 ? "Client ···" + d8.slice(-4) : "Client");
   const quand = isProm && o.dateRelance ? "rappel " + o.dateRelance.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "2-digit" }) : (o.jour ? o.jour.toLowerCase() : fmtDate(o.date));
-  const w = rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) ? rsLastTxt(o)
+  const w = rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) && !(isToDeliver(o) && !isPromise(o)) ? rsLastTxt(o)
     : !o.prix && !isProspect(o) && !is(o, /^annul/i) ? "⚠️ Prix à noter"
+    : isToDeliver(o) && !isPromise(o) ? (o.livreur === "Expédition" ? "📦 Expédition" : is(o, /^en livr/i) ? "🛵 " + (o.livreur ? (o.livreur === myName ? "Tu es" : o.livreur + " est") : "Livreur") + " en route" : is(o, /^reprog/i) ? "📅 Reprogrammée" + (o.livreur ? " · " + o.livreur : "") : o.livreur ? "⏳ Pas encore parti · " + (o.livreur === myName ? "toi" : o.livreur) : "⚠️ Livreur pas choisi") + (o.payeLe ? " · payé" : "")
     : o.livreur ? (o.livreur === "Expédition" ? "📦 Expédition" : "🛵 " + o.livreur) + (o.payeLe ? " · payé" : "")
     : jourFutur(o) ? "📅 Il a choisi " + jourFutur(o).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "2-digit" }) + " · rien à faire avant"
     : isProspect(o) ? "S'est arrêté à : " + (o.etape || "numéro donné").toLowerCase()
@@ -1454,8 +1455,7 @@ const FILTERS = {
   promesses: ["Promesses / À relancer", isPromise],
   pro: ["Prospects", isProspect],
   nouv: ["Nouvelles", o => is(o, /^nouv/i) && !isPromise(o)],
-  conf: ["Confirmées", o => is(o, /^confirm/i) && !isPromise(o)],
-  road: ["En route", o => is(o, /^(en livr|reprog)/i) && !isPromise(o)],
+  conf: ["🛵 À livrer", o => isToDeliver(o) && !isPromise(o)], // 21/12 : confirmées + en livraison ensemble
   pb: ["Problèmes", isProblem],
   livr: ["Livrées", o => is(o, /^livr/i)],
   annul: ["Annulées", o => is(o, /^annul/i)],
@@ -3920,7 +3920,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 171; // même numéro que willshop-vN dans sw.js
+const APP_V = 172; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
