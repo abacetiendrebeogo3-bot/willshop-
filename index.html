@@ -496,7 +496,7 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-pill{display:inline-block;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;background:#2f7d3a1a;color:#2f7d3a}
 .v2-task .v2-pill{background:rgba(255,255,255,.18);color:#fff}
 .v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
-.v2-task .i{color:#d9e8d2;font-size:14px;font-weight:600;margin-top:8px}
+.v2-task .i{color:#e6f0e0;font-size:15px;font-weight:600;margin-top:10px;line-height:1.6}.v2-task .i b{color:#fff}.v2-task .rs-c{color:#111;margin-top:12px}
 .v2-big{display:flex;width:100%;min-height:56px;border-radius:99px;background:#111;color:#fff;font:800 18px var(--sans);justify-content:center;align-items:center;gap:8px;margin-top:14px;border:0;text-decoration:none;cursor:pointer}
 .v2-sec{display:flex;width:100%;min-height:50px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font:800 16px var(--sans);justify-content:center;align-items:center;margin-top:8px;border:0;cursor:pointer}
 .v2-fait{display:block;background:none;border:0;color:#e6f0e0;font:700 16px var(--sans);width:100%;padding:12px 0 2px;cursor:pointer}
@@ -911,7 +911,7 @@ function rsSend(o, t) {
   const toks = o.toks.filter(x => !RS_RE.test(x));
   if (t && t.tok && !toks.some(x => x.toLowerCase() === t.tok.toLowerCase())) toks.push(t.tok);
   toks.push("Envoyé " + stampLabel() + " " + h + (t && t.label ? " " + t.label.replace(/[,;]/g, " ") : isPromise(o) ? " Promesse" : ""));
-  return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "Envoyé ✓ Dis-moi sa réponse quand il répond");
+  return change(o, { toks, relances: relOf(toks) }, { relances: toks.join(", "), derniere: "now" }, "Noté ✓ Dis-moi ensuite ce qu'il a répondu");
 }
 async function rsRes(o, k) {
   rsQuiet(o);
@@ -937,7 +937,7 @@ function rsDay(o) {
 }
 function rsCard(o) {
   const s = rsSent(o); if (!s) return "";
-  const nm = o.nom ? o.nom + (o.lieu ? " · " + o.lieu : "") : (o.lieu || o.tel || "Client");
+  const nm = nomCli(o) + (o.lieu ? " · " + o.lieu : "");
   return `<div class="rs-c"><button class="rs-n" data-open="${o.row}"><b>${esc(nm)}</b><span>${esc(o.produit)}${s.lab ? " · " + esc(s.lab) : ""}</span></button>
     <span class="rs-b">✓ Envoyé ${s.d === stampLabel() ? "" : "le " + esc(s.d) + " "}à ${esc(s.h)}</span>
     <div class="rs-q">Qu'est-ce qu'il a répondu ?</div>
@@ -3403,18 +3403,30 @@ function dayMoney() {
 }
 const nN = n => nF(n).replace(/\s*F$/, "");
 const caisseSlot = () => { const h = new Date().getHours(); return [20, 18, 15, 12].find(x => h >= x) || 0; };
+// 22/12 : avant d'appeler, tout savoir : où, quel jour, déjà contacté combien de fois
+const nomCli = o => { const d = String(o.tel || "").replace(/\D/g, ""); return o.nom || (d ? "Client ···" + d.slice(-4) : "le client"); };
+const nbContacts = o => Math.max(o.toks.filter(t => /^(J\+\d+|Jour \d|Veille|Promesse \d|R\d\d\/|F\+\d+)$/i.test(t)).length, o.toks.filter(t => /^Rép /.test(t)).length);
+function infoCli(o) {
+  const ou = [o.lieu, o.zone && !/^ouaga/i.test(o.zone) && o.zone !== o.lieu ? o.zone : ""].filter(Boolean).join(", ");
+  const jf = jourFutur(o), n = nbContacts(o), h = o.date ? Math.round((Date.now() - o.date) / 3600000) : null;
+  return [`📍 ${ou ? esc(ou) : "Quartier pas donné : demande-le"}`,
+    `📅 ${o.jour ? "Il veut être livré : <b>" + esc(o.jour.toLowerCase()) + "</b>" + (jf ? " (pas avant)" : "") : "Jour pas donné"}`,
+    `📞 ${n ? "Déjà contacté " + n + " fois" + (rsLast(o) ? " · dernier : " + esc(rsLastTxt(o)) : "") : "Jamais contacté : c'est le 1er appel"}`,
+    `🛒 ${esc(o.produit)} · ${nF(o.prix)}${h !== null ? " · commandé il y a " + (h < 1 ? "moins d'1 h" : h < 48 ? h + " h" : Math.round(h / 24) + " jours") : ""}`].join("<br>");
+}
 function todayTasks() {
-  const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(o.nom || o.lieu || o.zone || "le client");
+  const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));
+  b.env.forEach(({ o }) => T.push({ k: "e" + o.row, t: `Qu'a dit ${nm(o)} ?`, i: infoCli(o), main: rsCard(o) }));
   const tel = o => { const w = waNumber(o.tel); return w ? "tel:+" + w : "tel:" + esc(o.tel); };
-  b.call.forEach(({ o }) => T.push({ k: "c" + o.row, t: `Appelle ${nm(o)} pour confirmer sa commande ${esc(o.produit)}.`, i: [o.source, nF(o.prix), o.lieu || o.zone].filter(Boolean).map(esc).join(" · "),
-    main: `<a class="v2-big" href="${tel(o)}">📞 Appeler ${nm(o)}</a><button class="v2-sec" data-tconf="${o.row}">✓ C'est confirmé</button>` }));
+  b.call.forEach(({ o }) => T.push({ k: "c" + o.row, t: `Appelle ${nm(o)} pour confirmer sa commande.`, i: infoCli(o),
+    main: `<a class="v2-big" href="${tel(o)}" data-rsw="${o.row}">📞 Appeler</a><button class="v2-sec" data-tconf="${o.row}">✓ C'est confirmé</button>` }));
   const wa = svData ? svAlerts().length : 0;
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
   const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
   const sl = caisseSlot();
   if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
-  const rel = b.relance.length + (b.promesse || []).length, env = b.env.length;
+  const rel = b.relance.length + (b.promesse || []).length, env = 0; // 22/12 : les envoyées ont chacune leur carte « Qu'a dit … ? »
   if (rel || env) T.push({ k: "rel" + env, t: rel ? `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.` : `${nb(env, "relance")} envoyée${env > 1 ? "s" : ""} : dis ce que le client a répondu.`, i: rel && env ? `Et ${env} envoyée${env > 1 ? "s" : ""} attend${env > 1 ? "ent" : ""} sa réponse` : "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
   const y0 = new Date(t0.getTime() - DAY);
   if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tn="pub">📣 Noter la pub</button>` });
@@ -3971,7 +3983,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 175; // même numéro que willshop-vN dans sw.js
+const APP_V = 176; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
