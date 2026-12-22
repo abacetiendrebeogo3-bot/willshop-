@@ -1763,11 +1763,14 @@ function meSelect() {
   const names = livreurs();
   return `<div class="me"><label for="meSel">Je suis</label><select class="sel" id="meSel"><option value="">Tous les livreurs</option>${names.map(n => `<option ${n === me ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>`;
 }
+// 22/12 : livraison « du jour » = prévue aujourd'hui, ou prévue avant mais touchée aujourd'hui (confirmée, attribuée, reportée aujourd'hui)
+const duJour = o => { const dd = deliveryDate(o), t0 = today(); if (!dd) return true; if (sameDay(dd, t0)) return true; return dd < t0 && o.modifLe && sameDay(o.modifLe, t0); };
+const vieillesLiv = () => orders.filter(o => isToDeliver(o) && !isPromise(o) && !duJour(o) && (deliveryDate(o) || 0) < today());
 function renderRuns() {
   const t0 = today(), t1 = t0.getTime() + DAY;
   const mine = driverOrders().filter(isToDeliver);
-  const now = mine.filter(o => (deliveryDate(o) || 0) < t1).sort((a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
-  const later = mine.filter(o => (deliveryDate(o) || 0) >= t1).sort((a, b) => (deliveryDate(a) || 0) - (deliveryDate(b) || 0));
+  const now = mine.filter(duJour).sort((a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
+  const later = []; // 22/12 : le livreur voit seulement les livraisons du jour (demande de Wilfried)
   const doneToday = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0));
   const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));
   const cashAll = driverOrders().filter(o => o.payeLe && /esp/i.test(o.paiement) && o.payePar === (me || o.payePar) && !o.remisLe && !is(o, /^annul/i));
@@ -3450,6 +3453,8 @@ function todayTasks() {
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
   const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
+  const vl = vieillesLiv();
+  if (vl.length) T.push({ k: "vl" + vl.length, t: `${nb(vl.length, "livraison")} d'avant pas validée${vl.length > 1 ? "s" : ""}.`, i: "Le livreur ne les voit plus sur son écran (seulement celles du jour). Dis si c'est livré, annulé ou à reporter à aujourd'hui.<br>" + vl.slice(0, 4).map(o => "• " + esc(nomCli(o)) + (o.lieu ? " · " + esc(o.lieu) : "") + " · " + esc(o.statut) + (o.livreur ? " · " + esc(o.livreur) : "")).join("<br>"), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes à livrer</button>` });
   const sl = caisseSlot();
   if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
   const y0 = new Date(t0.getTime() - DAY);
@@ -4027,7 +4032,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 178; // même numéro que willshop-vN dans sw.js
+const APP_V = 179; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
