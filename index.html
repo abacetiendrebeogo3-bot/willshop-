@@ -496,6 +496,10 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-pill{display:inline-block;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;background:#2f7d3a1a;color:#2f7d3a}
 .v2-task .v2-pill{background:rgba(255,255,255,.18);color:#fff}
 .v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
+.tc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.tc-c{background:#ffffff1f;border-radius:14px;padding:9px 11px;display:flex;gap:8px;align-items:center;font-size:15px}.tc-c b{overflow-wrap:anywhere}
+.tc-h{margin-top:10px;font-size:14px;font-weight:700;color:#fff;background:#00000026;border-radius:12px;padding:8px 11px}
+.tc-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.tc-b .v2-big{margin:0;font-size:16px;padding:14px 6px}
+.v2-task .tc-q{background:#fff;color:#1f3d1a;margin-top:8px}
 .v2-task .i{color:#e6f0e0;font-size:15px;font-weight:600;margin-top:10px;line-height:1.6}.v2-task .i b{color:#fff}.v2-task .rs-c{color:#111;margin-top:12px}
 .v2-big{display:flex;width:100%;min-height:56px;border-radius:99px;background:#111;color:#fff;font:800 18px var(--sans);justify-content:center;align-items:center;gap:8px;margin-top:14px;border:0;text-decoration:none;cursor:pointer}
 .v2-sec{display:flex;width:100%;min-height:50px;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font:800 16px var(--sans);justify-content:center;align-items:center;margin-top:8px;border:0;cursor:pointer}
@@ -894,7 +898,8 @@ function doneTask(o, t) { return rsSend(o, t); }
 /* 19/12 : une relance envoyée reste visible (« Envoyé à 09h28 ») jusqu'à ce qu'on note la réponse du client.
    Colonne K : jeton « Envoyé dd/mm HHhMM étape », puis remplacé par « Rép dd/mm code ». Une seule relance par client et par jour. */
 const RS_RE = /^Envoy[ée] (\d\d\/\d\d) (\d\dh\d\d)(?: (.+))?$/i;
-const rsSent = o => { for (const t of o.toks) { const m = RS_RE.exec(t); if (m) return { d: m[1], h: m[2], lab: m[3] || "" }; } return null; };
+const rsSent = o => { if (is(o, /^annul/i)) return null; for (const t of o.toks) { const m = RS_RE.exec(t); if (m) { if (is(o, /^livr/i) && !/^Fid/i.test(m[3] || "")) return null; return { d: m[1], h: m[2], lab: m[3] || "" }; } } return null; }; // 22/12 : un « Envoyé » d'avant la livraison ne compte plus
+const nbRien = o => o.toks.filter(t => /^Rép .* rien$/.test(t)).length;
 const rsToday = o => o.toks.some(t => t.startsWith("Rép " + stampLabel()));
 const RS_LAST_RE = /^Rép (\d\d\/\d\d)(?: (\d\dh\d\d))? (\w+)$/;
 const rsLast = o => { for (let i = o.toks.length - 1; i >= 0; i--) { const m = RS_LAST_RE.exec(o.toks[i]); if (m) return { d: m[1], h: m[2] || "", k: m[3] }; } return null; };
@@ -934,6 +939,16 @@ function rsDay(o) {
   cvOpen(`<h2>📅 ${cmd ? "Il veut être livré quel jour ?" : "On le rappelle quand ?"}</h2><p>${esc(o.nom || o.lieu || o.tel || "Client")} · ${esc(o.produit)}</p>
     <div class="cv-ch">${[1, 2, 3, 5, 7, 14].map(n => { const d = new Date(t0.getTime() + n * DAY); return `<button data-rsday="${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}">${n === 1 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate()}</button>`; }).join("")}</div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
+}
+const RS_CMD = [["conf", "✅ Confirmé", "puis qui livre", "ok"], ["plus", "📅 Reprogrammé", "choisir le jour", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Annulé", "on ne le relance plus", "no"]];
+const RS_REL = [["conf", "🛒 Il commande", "passe dans « À livrer »", "ok"], ["plus", "📅 Rappeler un jour", "choisir le jour", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
+const RS_FID2 = [["rach", "🛒 Il recommande", "on note sa commande", "ok"], ["rep", "😊 Il est content", "pas de commande", ""], ["rien", "😶 Pas répondu", "on reprend plus tard", ""], ["stop", "🛑 Ne plus lui écrire", "plus de messages", "no"]];
+const rsType = (o, t) => is(o, /^livr/i) ? "fid" : (t && ["call", "jour", "veille"].includes(t.k)) || (!t && is(o, /^(nouv|confirm|en livr|reprog|injoig)/i) && !isPromise(o)) ? "cmd" : "rel";
+function rsAsk(o, t) { // la page « Qu'est-ce qu'il a dit ? »
+  const ty = rsType(o, t), L = ty === "fid" ? RS_FID2 : ty === "cmd" ? RS_CMD : RS_REL;
+  cvOpen(`<h2>Qu'est-ce qu'il a dit ?</h2><p>${esc(nomCli(o))}${o.lieu ? " · " + esc(o.lieu) : ""} · ${esc(o.produit)}</p>
+    <div class="rs-g" style="grid-template-columns:1fr">${L.map(([k, l, d, c]) => `<button class="${c}" style="grid-column:auto;text-align:left;padding:14px 16px;font-size:16px" data-rsr="${o.row}" data-k="${k}">${l}<small>${d}</small></button>`).join("")}</div>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
 }
 function rsCard(o) {
   const s = rsSent(o); if (!s) return "";
@@ -1162,7 +1177,8 @@ function taskFor(o, now = new Date()) {
   const t0 = today(), dd = deliveryDate(o), step = dueStep(o, now), dTok = "Jour " + stampLabel(), rTok = "R" + stampLabel();
   if (isToDeliver(o) && !is(o, /^en livr/i) && dd && dd <= t0 && !hasTok(o, dTok)) return { k: "jour", tok: dTok, msg: fill(T_DAY.jour, o), label: dd < t0 ? "En retard, prévue le " + dd.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "Livraison aujourd'hui" };
   if (is(o, /^nouv/i) && !step && !(jourFutur(o) && o.date && daysBetween(o.date, now) > 0)) return { k: "call", msg: fill(T_CONFIRM, o), label: "Message de confirmation" };
-  const jf = jourFutur(o);
+  const jf = jourFutur(o), lr = rsLast(o), nr = nbRien(o);
+  if (canRelance(o) && lr && lr.k === "rien" && nr < 3 && !hasTok(o, "Rel " + stampLabel()) && !jf) return { k: "relance", step: 0, tok: "Rel " + stampLabel(), msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[1], o), label: (nr + 1) + "e essai (pas répondu " + nr + " fois)" }; // 22/12 : pas répondu → revient le lendemain
   if (jf) return daysBetween(t0, jf) === 1 && !hasTok(o, "Veille") ? { k: "veille", tok: "Veille", msg: fill(T_DAY.veille, o), label: "Veille de sa livraison (pas encore confirmée)" } : null;
   if (is(o, /^(nouv|injoig)/i) && deliveryDate(o) && startOfDay(deliveryDate(o)) - t0 === 0 && o.jour && !/aujourd/i.test(o.jour) && !hasTok(o, dTok)) return { k: "jour", tok: dTok, msg: fill(T_DAY.jour, o), label: "C'est le jour qu'il a choisi" };
   if (step) return { k: "relance", step, tok: "J+" + step, msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[step], o), label: "Relance J+" + step };
@@ -1188,7 +1204,7 @@ const SALES_STEPS = [
 function salesBuckets() {
   const now = new Date(), b = Object.fromEntries(SALES_STEPS.map(s => [s.k, []]));
   b.env = [];
-  for (const o of orders) { if (rsSent(o)) { b.env.push({ o }); continue; } const t = taskFor(o, now); if (t && b[t.k] && !(t.k !== "assign" && rsToday(o))) b[t.k].push({ o, t }); }
+  for (const o of orders) { if (rsSent(o)) { b.env.push({ o }); continue; } const t = taskFor(o, now); if (t && b[t.k] && !(t.k !== "assign" && rsToday(o)) && !(nbRien(o) >= 3 && !["assign", "jour", "veille", "fid"].includes(t.k))) b[t.k].push({ o, t }); }
   b.call.sort((x, y) => (x.o.date || 0) - (y.o.date || 0));
   if (b.promesse) b.promesse.sort((x, y) => (x.o.dateRelance || 0) - (y.o.dateRelance || 0));
   b.relance.sort((x, y) => x.t.step - y.t.step);
@@ -3191,6 +3207,7 @@ function bind() {
   view.querySelectorAll("[data-contact]").forEach(b => b.onclick = () => taskDone("contact", b.dataset.contact, "", "Contact noté ✓"));
   view.querySelectorAll("[data-libre]").forEach(b => b.onclick = () => taskDone("libre", b.dataset.libre, "", "Tâche faite ✓"));
   view.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => { const h = b.dataset.cr; window.open("https://wa.me/?text=" + encodeURIComponent(crText(h)), "_blank"); setTimeout(() => taskDone("cr", h, "", "Compte-rendu de " + h + " h noté ✓"), 600); });
+  view.querySelectorAll("[data-rsask]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.rsask); if (o) rsAsk(o, taskFor(o)); });
   view.querySelectorAll("[data-rsr]").forEach(b => b.onclick = e => { e.stopPropagation(); const o = orders.find(x => x.row === +b.dataset.rsr); if (o) rsRes(o, b.dataset.k); });
   view.querySelectorAll("[data-rsw]").forEach(a => a.addEventListener("click", () => { const o = orders.find(x => x.row === +a.dataset.rsw); if (o) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); window.scrollTo(0, 0); }, 400); } }));
   view.querySelectorAll("details[data-osec]").forEach(d => d.ontoggle = () => { d.open ? oOpen.add(d.dataset.osec) : oOpen.delete(d.dataset.osec); store("ws_osec", [...oOpen].join(",")); });
@@ -3405,7 +3422,7 @@ const nN = n => nF(n).replace(/\s*F$/, "");
 const caisseSlot = () => { const h = new Date().getHours(); return [20, 18, 15, 12].find(x => h >= x) || 0; };
 // 22/12 : avant d'appeler, tout savoir : où, quel jour, déjà contacté combien de fois
 const nomCli = o => { const d = String(o.tel || "").replace(/\D/g, ""); return o.nom || (d ? "Client ···" + d.slice(-4) : "le client"); };
-const nbContacts = o => Math.max(o.toks.filter(t => /^(J\+\d+|Jour \d|Veille|Promesse \d|R\d\d\/|F\+\d+)$/i.test(t)).length, o.toks.filter(t => /^Rép /.test(t)).length);
+const nbContacts = o => Math.max(o.toks.filter(t => /^(J\+\d+|Jour \d|Veille|Promesse \d|R\d\d\/|F\+\d+|Rel \d)$/i.test(t)).length, o.toks.filter(t => /^Rép /.test(t)).length + (rsSent(o) ? 1 : 0));
 function infoCli(o) {
   const ou = [o.lieu, o.zone && !/^ouaga/i.test(o.zone) && o.zone !== o.lieu ? o.zone : ""].filter(Boolean).join(", ");
   const jf = jourFutur(o), n = nbContacts(o), h = o.date ? Math.round((Date.now() - o.date) / 3600000) : null;
@@ -3414,24 +3431,31 @@ function infoCli(o) {
     `📞 ${n ? "Déjà contacté " + n + " fois" + (rsLast(o) ? " · dernier : " + esc(rsLastTxt(o)) : "") : "Jamais contacté : c'est le 1er appel"}`,
     `🛒 ${esc(o.produit)} · ${nF(o.prix)}${h !== null ? " · commandé il y a " + (h < 1 ? "moins d'1 h" : h < 48 ? h + " h" : Math.round(h / 24) + " jours") : ""}`].join("<br>");
 }
+// 22/12 (dessin de Wilfried) : une carte par client : type + produit, infos en cases, Appeler / WhatsApp, « Qu'est-ce qu'il a dit ? »
+function cliCard(o, t) {
+  const ty = rsType(o, t), TY = { cmd: t && ["jour", "veille"].includes(t.k) ? "Livraison" : "Commande", rel: "Relance", fid: "Fidélisation" }[ty];
+  const jf = jourFutur(o), n = nbContacts(o), rs = rsSent(o), w = waNumber(o.tel), msg = isPromise(o) ? msgForPromesse(o) : t && t.msg ? msgFor(o, t) : "";
+  const ou = [o.lieu, o.zone && !/^ouaga/i.test(o.zone) && o.zone !== o.lieu ? o.zone : ""].filter(Boolean).join(", ");
+  const cell = (ic, v) => `<div class="tc-c"><span>${ic}</span><b>${v}</b></div>`;
+  return { k: "o" + o.row, t: `${TY} de ${esc(o.produit)}`, l: `${TY} · ${esc(nomCli(o))}${o.lieu ? " · " + esc(o.lieu) : ""}`, i: esc(nomCli(o)), main: `<div class="tc-g">${cell("📱", esc(o.tel || "?"))}${cell("📍", ou ? esc(ou) : "Quartier ?")}${cell("📅", o.jour ? esc(o.jour.toLowerCase()) + (jf ? " (pas avant)" : "") : "Jour ?")}${cell("💰", nF(o.prix))}</div>
+    <div class="tc-h">${rs ? "✓ " + (n > 1 ? "Contacté " + n + " fois · " : "") + "envoyé à " + esc(rs.h) + " : dis sa réponse" : n ? "📞 Déjà contacté " + n + " fois" + (rsLast(o) ? " · dernier : " + esc(rsLastTxt(o)) : "") : "🆕 Jamais contacté : 1er contact"}${t && t.label && !rs ? " · " + esc(t.label) : ""}</div>
+    <div class="tc-b"><a class="v2-big" href="${w ? "tel:+" + w : "tel:" + esc(o.tel)}" data-rsw="${o.row}">📞 Appeler</a><a class="v2-big" style="background:#1faa53" href="${esc(waLink(o.tel, msg))}" target="_blank" rel="noopener" data-rsw="${o.row}">💬 WhatsApp</a></div>
+    <button class="v2-big tc-q" data-rsask="${o.row}">Qu'est-ce qu'il a dit ?</button>` };
+}
 function todayTasks() {
   const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));
-  b.env.forEach(({ o }) => T.push({ k: "e" + o.row, t: `Qu'a dit ${nm(o)} ?`, i: infoCli(o), main: rsCard(o) }));
-  const tel = o => { const w = waNumber(o.tel); return w ? "tel:+" + w : "tel:" + esc(o.tel); };
-  b.call.forEach(({ o }) => T.push({ k: "c" + o.row, t: `Appelle ${nm(o)} pour confirmer sa commande.`, i: infoCli(o),
-    main: `<a class="v2-big" href="${tel(o)}" data-rsw="${o.row}">📞 Appeler</a><button class="v2-sec" data-tconf="${o.row}">✓ C'est confirmé</button>` }));
+  b.env.forEach(({ o }) => T.push(cliCard(o, taskFor(o))));
+  ["call", "jour", "promesse", "relance", "hot", "problem", "veille"].forEach(k => (b[k] || []).forEach(({ o, t }) => T.push(cliCard(o, t))));
   const wa = svData ? svAlerts().length : 0;
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
   const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
   const sl = caisseSlot();
   if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
-  const rel = b.relance.length + (b.promesse || []).length, env = 0; // 22/12 : les envoyées ont chacune leur carte « Qu'a dit … ? »
-  if (rel || env) T.push({ k: "rel" + env, t: rel ? `Relance ${nb(rel, "client")} qui n'${rel > 1 ? "ont" : "a"} pas encore acheté.` : `${nb(env, "relance")} envoyée${env > 1 ? "s" : ""} : dis ce que le client a répondu.`, i: rel && env ? `Et ${env} envoyée${env > 1 ? "s" : ""} attend${env > 1 ? "ent" : ""} sa réponse` : "Les messages sont déjà prêts", main: `<button class="v2-big" data-todo="relance">💬 Voir les relances</button>` });
   const y0 = new Date(t0.getTime() - DAY);
   if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tn="pub">📣 Noter la pub</button>` });
   stockStats().filter(x => x.dispo <= 0).forEach(x => T.push({ k: "st" + x.produit, t: `Le stock de ${esc(x.produit)} est fini.`, i: "Pense à racheter avant de relancer la pub", main: `<button class="v2-big" data-tabgo="stock">📦 Voir le stock</button>` }));
-  if (b.fid.length) T.push({ k: "fid", t: `${nb(b.fid.length, "ancien client")} à recontacter.`, i: "Un client content rachète plus facilement", main: `<button class="v2-big" data-todo="fid">⭐ Voir les clients</button>` });
+  b.fid.forEach(({ o, t }) => T.push(cliCard(o, t)));
   return T.filter(x => !tDone.has(x.k));
 }
 function renderToday() {
@@ -3443,8 +3467,8 @@ function renderToday() {
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
-  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<div style="display:flex;justify-content:space-between;align-items:center;margin:14px 4px 0"><div class="v2-lab">💰 Tes 6 caisses</div><button class="linkbtn" data-tn="split">Répartir de l'argent</button></div>${cvGrid()}` : ""}
-  ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
+  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<button class="v2-card" style="width:100%;margin-top:12px;text-align:left;font-weight:800" data-tabgo="argent">💰 Tes 6 caisses → écran Argent</button>` : ""}
+  ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.l || y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
 // 21/12 : argent des ventes encaissées par un livreur et pas encore remis (prix − ses frais), depuis le début des caisses
@@ -3608,6 +3632,7 @@ async function cvClick(e) {
   if (b.dataset.cvtrv) { cvCtx.vers = b.dataset.cvtrv; return cvTr(); }
   if (b.dataset.tn) return tnClick(b);
   if (b.dataset.ev || b.dataset.evreg || b.dataset.tnm2 || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
+  if (b.dataset.rsr) { const o = orders.find(x => x.row === +b.dataset.rsr); cvClose(); if (o) { rsRes(o, b.dataset.k); window.scrollTo(0, 0); } return; }
   if (b.dataset.rsday) { const o = orders.find(x => x.row === cvCtx.rs); cvClose(); if (o) { const d = new Date(b.dataset.rsday + "T12:00:00");
     if (!isProspect(o) && !isPromise(o)) { const lab = JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.toLocaleDateString("fr-FR"); change(o, { jour: lab }, { jour: lab }, "📅 Livraison prévue " + lab + ". Je te le rappelle la veille"); return; } change(o, { type: "promesse", dateRelance: d, dateRelanceRaw: b.dataset.rsday }, { type: "promesse", dateRelance: b.dataset.rsday }, "📅 Rangé dans Promesses : rappel le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })); } return; }
   if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
@@ -4002,7 +4027,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 177; // même numéro que willshop-vN dans sw.js
+const APP_V = 178; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
