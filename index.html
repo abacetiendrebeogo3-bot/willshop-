@@ -3466,7 +3466,7 @@ function renderArgent() {
   <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0)) : "?"} <small>F</small></div>
     ${chezLiv().map(x => `<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div><button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">✅ ${esc(x.n)} m'a remis ${F(x.m)}</button>`).join("")}
     <div class="v2-mini">= le total de tes 6 caisses${chezLiv().length ? ", moins l'argent encore chez le livreur" : ""}. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
-    <form class="v2-form" id="v2Caisse"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Montant" aria-label="Montant en caisse"><button class="v2-big">Compter</button></form></section>
+    <form class="v2-form" id="v2Caisse" style="flex-wrap:wrap"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Espèces" aria-label="Espèces en main" style="flex:1 1 40%"><input id="v2CaisseOm" inputmode="numeric" autocomplete="off" placeholder="Orange Money" aria-label="Orange Money" style="flex:1 1 40%"><button class="v2-big" style="flex:1 1 100%">💵 Compter mon argent</button></form></section>
   <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Ventes payées aujourd'hui</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub du jour</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div>${m.pubT === null ? `<div class="v2-mini">pas notée : + → Dépense pub</div>` : ""}</div></div>
   <section class="v2-card"><div class="v2-lab">Bénéfice du jour</div><div class="v2-num" style="color:${m.reste < 0 ? "#d63a2f" : "#2f7d3a"}">${nF(m.reste)}</div><div class="v2-mini">ventes payées${m.liv ? " − livreurs / envois (" + nF(m.liv) + ")" : ""} − pub${m.pubT === null ? " (pas encore notée)" : ""}${m.cout ? " − coût des produits (" + nF(m.cout) + ")" : ""}</div></section>
   ${m.payees.length || m.pubT ? `<section class="v2-card" style="padding:4px 18px">${m.payees.map(o => `<div class="v2-line"><span>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)}</span><b class="v2-plus">+${nF(o.prix)}</b></div>`).join("")}${m.pubT ? `<div class="v2-line"><span>Pub</span><b class="v2-moins">−${nF(m.pub)}</b></div>` : ""}</section>` : ""}
@@ -3619,6 +3619,7 @@ async function cvClick(e) {
   if (b.dataset.tnl) { const o = orders.find(x => x.row === +b.dataset.tnl); cvClose(); if (!o) return; if (o.payeLe) deliverPaid(o); else { tab = "orders"; sh = { row: o.row, v: "pay", deliver: true }; render(); } return; }
   if (a === "okrep") { if (await cvSave("caisseRep", { row: cvCtx.o.row, items: cvCtx.items }, "✓ Rangé dans les 6 caisses")) { render(); cvRanger(); } return; }
   if (a === "okret") { if (await cvSave("caisseRetour", { id: cvId(cvCtx.o) }, "↩ Parts retirées des caisses")) { render(); cvRanger(); } return; }
+  if (a === "okcompte") return compteFix();
   if (a === "oktr") { // 21/12 : déplacer = sortie d'une caisse + entrée dans l'autre
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), de = cvCtx.de, ve = cvCtx.vers;
     if (!de || !ve) return toast("Choisis les 2 caisses"); if (!v) return toast("Écris le montant");
@@ -3884,13 +3885,31 @@ function bindV2() {
   view.querySelectorAll("[data-tconf]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.tconf); if (o) setStatut(o, "Confirmée"); });
   const f = document.getElementById("v2Caisse");
   if (f) f.onsubmit = async e => {
-    e.preventDefault(); const v = parseInt(String(document.getElementById("v2CaisseIn").value).replace(/\D/g, ""), 10);
-    if (!v && v !== 0) { toast("Écris le montant"); return; }
+    e.preventDefault(); const es = String(document.getElementById("v2CaisseIn").value).replace(/\D/g, ""), om = String((document.getElementById("v2CaisseOm") || {}).value || "").replace(/\D/g, "");
+    if (es === "" && om === "") { toast("Écris ton argent"); return; } const v = (+es || 0) + (+om || 0);
+    if (caisses) { api("cedric", { text: "J'ai " + v + " F en caisse", id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, 1).catch(() => {}); tDoneAdd("caisse" + caisseSlot()); return compteOpen(v); }
     const bt = f.querySelector("button"); bt.disabled = true; bt.textContent = "…";
     try { await api("cedric", { text: "J'ai " + v + " F en caisse", id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, 1); tDoneAdd("caisse" + caisseSlot()); toast("💰 Caisse notée : " + F(v) + " F"); cedFil = null; await loadSv(true); }
     catch (err) { toast("⚠️ " + (err.message || "Pas de connexion. Réessaie.")); }
     render();
   };
+}
+/* ---------- 22/12 : Compter mon argent → écart + « Je ne sais pas » = repartir sur le vrai montant ---------- */
+function compteAttendu() { return Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0); }
+function compteOpen(v) {
+  const att = compteAttendu(), d = v - att, m = dayMoney(); cvCtx = { compte: v, ecart: d };
+  const pistes = [m.pubT === null ? "📣 La pub d'aujourd'hui n'est pas notée (+ → Dépense pub)" : "", ...chezLiv().map(x => "🛵 " + F(x.m) + " encore chez " + x.n + " (déjà enlevés du calcul)"), "📦 Un envoi de colis ou un achat de stock pas noté", "🍽️ Une dépense perso pas notée (+ → Dépense perso)"].filter(Boolean);
+  cvOpen(`<h2>💵 Ton argent : ${F(v)}</h2><p class="v2-mini" style="font-size:14px">L'app attendait ${F(att)} en main.</p>
+    ${d === 0 ? `<div class="tn-ok">✅ Parfait, c'est juste.</div><button class="v2-big" data-cv="close">Fermer</button>` : `<div class="cv-bx" style="margin-top:8px"><p style="margin:0 0 6px"><b>${d < 0 ? "Il manque " + F(-d) : "Tu as " + F(d) + " de plus"}.</b> Regarde d'abord :</p>${pistes.map(x => `<div class="v2-line"><span>${esc(x)}</span></div>`).join("")}</div>
+    <button class="v2-big" data-cv="close" style="margin-top:10px">J'ai trouvé, je vais le noter</button><button class="cv-sort" style="background:#fff;border:2px solid #111" data-cv="okcompte">🤷 Je ne sais pas : repartir sur ${F(v)}</button>`}<button class="cv-x" data-cv="close">Annuler</button>`);
+}
+async function compteFix() {
+  const d = cvCtx.ecart, v = cvCtx.compte; cvClose(); render(); toast("⏳ J'enregistre…");
+  try {
+    if (d > 0) caisses = await api("caisseMove", { caisse: "Moi", type: "entree", montant: d, motif: "Écart en plus non trouvé (compté " + v + " F)" }, 1);
+    else { let r = -d; for (const k of ["Moi", "Dettes", "Croissance", "Charges", "Pub", "Stock"]) { const c = Math.min(r, Math.max(0, caisses.soldes[k] || 0)); if (c > 0) { caisses = await api("caisseMove", { caisse: k, type: "sortie", montant: c, motif: "Écart non trouvé (compté " + v + " F)" }, 1); r -= c; } if (!r) break; } }
+    toast("✅ L'app repart sur " + F(v)); render();
+  } catch (e) { banner("⚠️ Pas fini (" + esc(e.message || "pas de connexion") + "). Recompte avant de refaire."); load(true); }
 }
 /* ---------- Fil Cédric dans l'app (16/12) : Cédric ne parle plus au boss sur WhatsApp ---------- */
 let cedFil = null, cedBusy = false, cedSeen = +(localStorage.getItem("ws_cedseen") || 0);
@@ -3983,7 +4002,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 176; // même numéro que willshop-vN dans sw.js
+const APP_V = 177; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

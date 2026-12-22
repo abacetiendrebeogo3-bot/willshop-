@@ -3259,7 +3259,7 @@ function caisPaye_(l, reg, mode, paid, r) {
   var f = p.liv, base = p.prix * q, fixe = l.Stock + l.Pub + l.Charges + l.Croissance;
   var std = Math.max(0, base - f - fixe), mo = Math.round(std * p.moi / 100);
   l.Moi = mo; l.Dettes = std - mo;
-  var fr = caisFrais_(r || [], mode, p, caisCfg_()), net = paid - fr, extra = net - (base - f);
+  var fr = caisFrais_(r || [], mode, p, caisCfg_()), net = paid - fr, extra = net - (fixe + std); // 22/12 : jamais plus que ce que le client a payé (avant : base - f, faux si fixe > base - f)
   if (extra > 0) {
     if ((PropertiesService.getScriptProperties().getProperty("CAIS_LIVBOSS") || "Moi") === "Moi") l.Moi += extra;
     else { var em = Math.round(extra * p.moi / 100); l.Moi += em; l.Dettes += extra - em; }
