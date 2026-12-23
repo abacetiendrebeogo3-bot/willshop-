@@ -498,6 +498,17 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
 .oc-ban{display:flex;justify-content:space-around;text-align:center;background:#fff;border-left:5px solid #2f7d3a;border-radius:16px;padding:12px;margin:10px 0}.oc-ban button{flex:1;background:none;border:0;border-radius:12px;font:inherit;color:inherit;cursor:pointer;padding:4px}.oc-ban button.on{background:#2f7d3a14;outline:2px solid #2f7d3a}.oc-ban b{display:block;font-size:26px;color:#2f7d3a}.oc-ban span{font-size:13px;color:#56655b}
 .oc-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card.neuf{border:3px solid #d63a2f}.nv{background:#d63a2f;color:#fff;font-weight:800;text-align:center;border-radius:12px;padding:10px;margin-bottom:10px;font-size:17px;animation:cli 1s ease-in-out infinite}@keyframes cli{50%{opacity:.35}}
+.go{width:100%;border:0;border-radius:16px;background:#111;color:#fff;font:inherit;font-weight:800;font-size:21px;padding:18px;margin-top:12px;cursor:pointer;animation:bat 1.4s ease-in-out infinite}@keyframes bat{50%{transform:scale(1.035)}}.go.v{background:#2f7d3a}
+.pet{display:flex;gap:6px;margin-top:10px}.pet button{flex:1;min-width:0;font:inherit;font-size:13px;font-weight:600;padding:10px 2px;border-radius:12px;border:1px solid #0003;background:#fff;color:#333;cursor:pointer}
+.course{display:flex;justify-content:space-between;background:#fff3cf;color:#5a4300;border-radius:10px;padding:10px 12px;margin-top:8px;font-weight:700}
+.tarifs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.tarifs button{font:inherit;border:2px solid #111;border-radius:16px;background:#fff;color:#111;padding:18px 4px;cursor:pointer}.tarifs b{display:block;font-size:24px}.tarifs small{display:block;font-size:13px;color:#1d4d2a;font-weight:700;margin-top:4px}.tarifs button.conv{background:#2f7d3a;border-color:#2f7d3a;color:#fff}.tarifs button.conv small{color:#fff}
+.lv-page{position:fixed;inset:0;z-index:60;background:#f4f5f1;color:#111;overflow:auto;padding:16px;animation:mon .25s ease-out}@keyframes mon{from{transform:translateY(40%);opacity:0}}.lv-page>div{max-width:520px;margin:0 auto}.lv-page h2{margin:14px 0 4px;font-size:24px;text-align:center}
+.recu{background:#fff;border-radius:14px;padding:10px 12px;margin-top:10px}.recu label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}.recu input{width:110px;font:inherit;font-weight:800;text-align:right;border:1px solid #0003;border-radius:8px;padding:8px}
+.mode{display:flex;gap:6px;margin-top:8px}.mode button{flex:1;min-width:0;font:inherit;font-size:13px;font-weight:700;padding:8px 2px;border-radius:10px;border:2px solid #0002;background:#fff;color:#555}.mode button[aria-pressed=true]{border-color:#2f7d3a;background:#e9f5ec;color:#1d4d2a}
+.ferme{display:block;margin:6px auto 0;background:none;border:0;font:inherit;text-decoration:underline;color:#555;padding:10px}.jours button{width:100%;font:inherit;font-weight:800;font-size:19px;padding:18px;border-radius:14px;border:2px solid #111;background:#fff;color:#111;margin-top:10px}
+.fete{position:fixed;inset:0;z-index:80;background:#1d4d2af2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}.fete b{font-size:54px;color:#ffd666;animation:pop .6s cubic-bezier(.2,1.8,.4,1)}.fete p{font-size:18px;margin:8px 0}.fete i{position:absolute;z-index:-1;opacity:.8;top:-40px;font-style:normal;font-size:28px;animation:tombe 1.6s linear forwards}@keyframes pop{from{transform:scale(.2)}}@keyframes tombe{to{transform:translateY(110vh) rotate(360deg)}}
+.alerte{border:3px solid #d63a2f;background:#fdecea;border-radius:16px;padding:12px;margin:10px 0;color:#7a1b14}.alerte button,.alerte a{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;font:inherit;font-weight:800;padding:12px;border-radius:12px;border:0;background:#111;color:#fff;margin-top:8px}
 .lm{background:#1d4d2a;color:#fff;border-radius:18px;padding:16px;margin:10px 0}.lm-t{font-size:14px;opacity:.85}.lm-m{font-size:40px;font-weight:800;line-height:1.2;color:#ffd666}.lm-s{margin:4px 0 8px}.lm-j{height:10px;background:#ffffff30;border-radius:8px;overflow:hidden}.lm-j i{display:block;height:100%;background:#ffd666}.lm-x{font-size:13px;opacity:.85;margin:4px 0 6px}.lm-l{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #ffffff25;padding:7px 0 0;margin-top:7px;font-size:14px}.lm-l b{white-space:nowrap}.lm-g{background:#fff3cf;color:#5a4300;border-radius:10px;padding:8px 12px;margin:8px 0;text-align:center}.vl-bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#111;color:#fff;border-radius:14px;padding:10px 12px}.vl-bar small{display:block;opacity:.75}.vl-bar button{flex:none;border:0;border-radius:10px;padding:10px 12px;font:inherit;font-weight:700;background:#ffd666;color:#111}.vl-tabs{display:flex;gap:8px;margin:8px 0}.vl-tabs button{flex:1;border:2px solid #111;background:#fff;color:#111;border-radius:10px;padding:8px;font:inherit;font-weight:700}.vl-tabs button[aria-pressed=true]{background:#111;color:#fff}.dt{background:#fff;border-left:5px solid #d99a00;border-radius:16px;padding:14px;margin-top:10px;color:#111}.dt-t{font-weight:800}.dt-m{font-size:34px;font-weight:800;color:#2f7d3a;line-height:1.2}.dt-s,.dt-e{margin:2px 0 8px;font-size:14px;color:#56655b}.dt-e{margin:10px 0 0;text-align:center}.dt-l{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #0000000f}.dt-l b{white-space:nowrap}.dt-l.r{color:#2f7d3a;font-weight:700}.dt .dt-b{display:block;height:auto;line-height:1.3;padding:12px;text-align:center;text-decoration:none;margin-top:8px;background:#1faa53;color:#fff}.dt-b small{display:block;font-size:13px;font-weight:500;opacity:.9}
 .oc-t{background:#fff;color:inherit;font:inherit;text-align:left;border:2px solid transparent;border-top:5px solid var(--c);border-radius:14px;padding:10px 12px;cursor:pointer;min-height:86px}
 .oc-t{white-space:normal;min-width:0;overflow-wrap:anywhere}.oc-t.w>span:first-child{flex:1;min-width:0}.oc-m{flex:none;white-space:nowrap}
@@ -725,7 +736,7 @@ function rowFrom(v, i) {
     statut: v[8] || "Nouvelle", note: v[9] || "",
     toks: tokList(v[10]), relances: relOf(tokList(v[10])),
     derniere: v[11] || "", sid: v[12] || "", etape: v[13] || "",
-    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]), frais: String(v[26] || "").trim() === "" ? null : Number(String(v[26]).replace(/\s/g, "")) || 0,
+    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]), frais: String(v[26] || "").trim() === "" ? null : Number(String(v[26]).replace(/\s/g, "")) || 0, conv: String(v[27] || "").trim() === "" ? null : Number(String(v[27]).replace(/\s/g, "")) || 0,
     // paiement : date, qui a encaissé, remise à la caisse (anciennes lignes : payées à la livraison)
     payeLe: parseDate(v[18]) || (/^livr/i.test(v[8] || "") && v[15] ? parseDate(v[16]) : null), payePar: v[19] || "", remisLe: parseDate(v[20]), modifLe: parseDate(String(v[17] || "").split("·").pop()),
     // Nouvelles colonnes : source, type, dateRelance, creePar, nom
@@ -830,7 +841,7 @@ function applyData(d) {
     const pending = orders.filter(o => o.row >= 100000 && (nowTime - (o.date ? o.date.getTime() : 0)) < 1800000);
     const stillPending = pending.filter(po => !fetched.some(fo => fo.tel === po.tel && fo.produit === po.produit && Math.abs((fo.date || 0) - (po.date || 0)) < 120000));
     orders = [...stillPending, ...fetched];
-    drivers = d.drivers || []; if (d.livCfg) livCfg = d.livCfg;
+    drivers = d.drivers || []; if (d.livCfg) livCfg = d.livCfg; convOk = !!d.convOk;
     if (d.visits) { visits = d.visits.map(v => ({ date: parseDate(v[0]), produit: v[1] || "", step: v[3] || "Arrivée" })); visitsLoaded = true; }
     if (d.team) { team = d.team; teamLoaded = true; }
     if (d.stock) stock = d.stock;
@@ -865,11 +876,31 @@ const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut :
 function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou un livreur) ; modifiable ensuite (bouton Livreur)
   cvCtx = { who: o.row };
   cvOpen(`<h2>🛵 Qui livre ?</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · ${F(o.prix)}</p>
-    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Il reçoit l'alerte et garde 1 000 F"}</small></div></button>`).join("")}
+    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Ensuite tu fixes le prix de sa course"}</small></div></button>`).join("")}
     <button data-who="Expédition"><span>📦</span><div>Expédition<small>Hors Ouaga, payé d'avance : réparti dès le paiement, frais d'envoi à part</small></div></button></div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
-const setLivreur = (o, nom) => change(o, { livreur: nom }, { livreur: nom }, nom ? "Attribuée à " + nom : "Livreur retiré");
+const setLivreur = (o, nom, conv) => { const x = { livreur: nom }; if (convOk && (realRole || role) === "ceo") x.conv = conv === undefined ? "" : conv; return change(o, Object.assign({}, x, "conv" in x ? { conv: x.conv === "" ? null : x.conv } : {}), x, nom ? "Attribuée à " + nom + (conv ? " · course " + F(conv) : "") : "Livreur retiré"); };
+/* 23/12 : course fixée par le boss à « Qui livre ? », retenue par quartier ; si le livreur prend plus → « à vérifier » */
+const TARIFS = [1000, 1500, 2000, 2500];
+function courseQuartier(o) { // le dernier prix donné pour ce quartier
+  const q = cvN(o.lieu); if (!q) return null;
+  const l = orders.filter(x => x.row !== o.row && x.conv && cvN(x.lieu) === q).sort((a, b) => (b.modifLe || b.date || 0) - (a.modifLe || a.date || 0));
+  return l.length ? l[0].conv : null;
+}
+const aVerifier = o => o.conv !== null && o.conv !== undefined && o.frais !== null && o.frais !== undefined && o.frais > o.conv && !is(o, /^annul/i) && !!(o.payeLe || is(o, /^livr/i));
+function choisirLivreur(o, nom) {
+  if (!convOk || !nom || nom === myName || !drivers.includes(nom)) return setLivreur(o, nom);
+  const connu = courseQuartier(o), defaut = connu || fraisBase(o), t = TARIFS.includes(defaut) ? TARIFS : [...TARIFS, defaut].sort((a, b) => a - b);
+  cvCtx = { course: o.row, liv: nom };
+  cvOpen(`<h2>Combien pour la livraison ?</h2><p>${esc(o.lieu || nomCli(o))} · ${esc(nom)}</p>
+    <div class="tarifs">${t.map(v => `<button class="${v === defaut ? "conv" : ""}" data-course="${v}"><b>${nF(v)}</b>${v === defaut ? `<small>${connu ? "✓ ton prix pour " + esc(o.lieu) : "prix habituel"}</small>` : ""}</button>`).join("")}</div>
+    <button class="cv-x" data-cv="close">Retour</button>`);
+}
+function blocVerif() { // chez le boss
+  if ((realRole || role) !== "ceo") return "";
+  return orders.filter(aVerifier).map(o => { const m = team.find(x => x.nom === (o.payePar || o.livreur)); return `<div class="alerte"><b>⚠️ À vérifier · ${esc(o.lieu || nomCli(o))}</b><br>${esc(o.payePar || o.livreur)} a pris <b>${F(o.frais)}</b> au lieu de <b>${F(o.conv)}</b>.<button data-cok="${o.row}">C'est bon, j'accepte</button>${m && m.tel ? `<a href="${esc(telLink(m.tel))}">📞 Appeler ${esc(m.nom)}</a>` : ""}</div>`; }).join("");
+}
 const startRun = o => change(o, { statut: "En livraison" }, { statut: "En livraison" }, "Bonne route 🛵");
 const markPaid = (o, mode, x = {}) => change(o, Object.assign({ paiement: mode, payeLe: new Date(), payePar: myName }, x), Object.assign({ paye: mode }, x), "Payé · " + F(x.prix || o.prix) + " en " + mode);
 const deliverPaid = o => change(o, { statut: "Livrée", livreeLe: new Date() }, { statut: "Livrée", livreeLe: "now" }, "Livrée (déjà payée)");
@@ -894,8 +925,13 @@ function encBox(o) {
     ${parLiv ? `<p class="ghint" style="margin:6px 0 0">Il doit te remettre <b>${F((o.prix || 0) - fr)}</b>.</p>` : ""}
     <div style="display:grid;grid-template-columns:${aVoir ? "1fr 1fr" : "1fr"};gap:8px;margin-top:8px">${aVoir ? `<button class="btn ok" data-encok="${o.row}">✅ C'est bon</button>` : ""}<button class="btn" data-encsave="${o.row}">✏️ Corriger</button></div></div>`;
 }
-function fraisDef(o) { // 19/12 : ce que le livreur garde. Tapé par lui, sinon selon le quartier (Réglages)
+let convOk = false; // le serveur connaît la colonne « Course convenue »
+function fraisDef(o) { // 19/12 : ce que le livreur garde. Tapé par lui, sinon la course convenue, sinon selon le quartier (Réglages)
   if (o.frais !== null && o.frais !== undefined) return o.frais;
+  if (o.conv !== null && o.conv !== undefined && !/exp[ée]d/i.test(o.livreur || "")) return o.conv;
+  return fraisBase(o);
+}
+function fraisBase(o) {
   if (/autre ville/i.test(o.zone || "") || /exp[ée]d/i.test(o.livreur || "")) return livCfg.exp;
   return (livCfg.ql || []).some(q => cvN(q) && cvN(o.lieu).includes(cvN(q))) ? (livCfg.qlF || 1500) : 1000;
 }
@@ -1017,7 +1053,7 @@ function renderLogin(msg) {
     catch (err) { cred = null; renderLogin(err.net ? "Pas de connexion internet. Vérifie ta connexion et réessaie." : /PIN/i.test(err.message) ? "Nom ou PIN incorrect." : /essais/i.test(err.message) ? err.message : "Pas de connexion. Réessaie."); }
   };
 }
-function logout(msg) { vueLiv = null; store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
+function logout(msg) { vueLiv = null; lvClose(); store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
 function startTab(r) {
   const tabs = ROLES[r].map(x => x[0]), saved = String(store("ws_tab") || "").split("|");
   return tabs[0]; // 18/12 : chacun ouvre sur son premier écran (Direction : Aujourd'hui)
@@ -1475,7 +1511,7 @@ function bindSheet() {
   view.querySelectorAll("[data-sstat]").forEach(b => b.onclick = () => { const st = b.dataset.sstat; if (/^livr/i.test(st) && !o.payeLe) { sh = { row: o.row, v: "pay", deliver: true }; render(); return; } sh = null; setStatut(o, st); });
   view.querySelectorAll("[data-samt]").forEach(b => b.onclick = () => { const i = document.getElementById("shAmt"); if (i) i.value = b.dataset.samt; shAmt = +b.dataset.samt; });
   view.querySelectorAll("[data-sprod]").forEach(b => b.onclick = () => { shProd = b.dataset.sprod; const x = existingProducts().find(y => y.nom === shProd); if (x && x.prix && !shAmt) shAmt = x.prix * (o.qte || 1); const i = document.getElementById("shAmt"); if (i && i.value) shAmt = +i.value; render(); });
-  view.querySelectorAll("[data-sdrv]").forEach(b => b.onclick = () => { sh = null; setLivreur(o, b.dataset.sdrv); });
+  view.querySelectorAll("[data-sdrv]").forEach(b => b.onclick = () => { sh = null; choisirLivreur(o, b.dataset.sdrv); });
   view.querySelectorAll("[data-spay]").forEach(b => b.onclick = () => {
     const mode = b.dataset.spay, deliver = !!sh.deliver, ai = document.getElementById("shAmt");
     const extra = {};
@@ -1511,7 +1547,7 @@ function orderCard(o, opts = {}) {
   const nom = o.nom || (d8 ? "Client ···" + d8.slice(-4) : "Client");
   const quand = isProm && o.dateRelance ? "rappel " + o.dateRelance.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "2-digit" }) : (o.jour ? o.jour.toLowerCase() : fmtDate(o.date));
   const nd = ouvert(o) ? doublons(o).length : 0;
-  const w = nd ? "⚠️ " + (nd + 1) + " commandes de ce numéro" : rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) && !(isToDeliver(o) && !isPromise(o)) ? rsLastTxt(o)
+  const w = (realRole || role) === "ceo" && aVerifier(o) ? "⚠️ À vérifier : course " + F(o.frais) + " au lieu de " + F(o.conv) : nd ? "⚠️ " + (nd + 1) + " commandes de ce numéro" : rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) && !(isToDeliver(o) && !isPromise(o)) ? rsLastTxt(o)
     : !o.prix && !isProspect(o) && !is(o, /^annul/i) ? "⚠️ Prix à noter"
     : isToDeliver(o) && !isPromise(o) ? (o.livreur === "Expédition" ? "📦 Expédition" : is(o, /^en livr/i) ? "🛵 " + (o.livreur ? (o.livreur === myName ? "Tu es" : o.livreur + " est") : "Livreur") + " en route" : is(o, /^reprog/i) ? "📅 Reprogrammée" + (o.livreur ? " · " + o.livreur : "") : o.livreur ? "⏳ Pas encore parti · " + (o.livreur === myName ? "toi" : o.livreur) : "⚠️ Livreur pas choisi") + (o.payeLe ? " · payé" : "")
     : o.livreur ? (o.livreur === "Expédition" ? "📦 Expédition" : "🛵 " + o.livreur) + (o.payeLe ? " · payé" : "")
@@ -1660,7 +1696,7 @@ function renderCases() {
   else if (q) { const r = srt(orders.filter(o => [o.tel, o.lieu, o.produit, o.zone, o.livreur, o.nom].join(" ").toLowerCase().includes(q))); liste = `<div class="oc-lt">Résultats (${r.length})</div><div class="list grid">${r.length ? r.slice(0, 80).map(card).join("") : empty("Aucun client trouvé.")}</div>`; }
   else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
   const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
-  return `<h1>Commandes</h1>${iaHtml()}
+  return `<h1>Commandes</h1>${blocVerif()}${iaHtml()}
     <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" && !q ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" && !q ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
     <div class="oc-g">${O_CASES.map(tile).join("")}</div>
     ${q ? "" : dortCard()}
@@ -1873,36 +1909,65 @@ async function taskAdd(qui, texte) {
 /* ---------- Livreur ---------- */
 function driverOrders() { return orders.filter(o => (!me || o.livreur === me)); }
 function driverCard(o) {
-  const p = panel && panel.row === o.row ? panel.kind : null;
   const dd = deliveryDate(o), t0 = today();
-  const late = dd && dd < t0;
-  const next = [1, 2, 3].map(i => new Date(t0.getTime() + i * DAY));
-  return `<article class="card drive" data-row="${o.row}">
+  const late = dd && dd < t0, route = is(o, /^en livr/i);
+  return `<article class="card drive${route ? "" : " neuf"}" data-row="${o.row}">${route ? "" : '<div class="nv">🔔 NOUVELLE COMMANDE</div>'}
     <div class="c-top">
       <div><div class="place">${esc(o.lieu) || "Quartier à demander"}</div>
         <div class="meta">${esc(o.zone)} · ${esc(o.produit)}${o.qte > 1 ? " × " + o.qte : ""}</div>
         <div class="who" style="margin-top:4px">${esc(o.tel)}</div>
         ${late ? `<div class="meta" style="color:var(--bad)">Prévue ${esc(String(o.jour).toLowerCase())}, en retard</div>` : o.jour ? `<div class="meta">Livraison ${esc(String(o.jour).toLowerCase())}</div>` : ""}
         ${!me && o.livreur ? `<div class="meta">🛵 ${esc(o.livreur)}</div>` : ""}</div>
-      <span class="pill ${statusClass(o.statut)}">${esc(o.statut)}</span>
+      ${route ? '<span class="pill s-new">En route 🛵</span>' : ""}
     </div>
     ${o.payeLe ? `<div class="collect" style="background:var(--ok-soft)"><span style="color:var(--ok)">Déjà payé (${esc(o.paiement)})</span><b style="font-size:15px">Rien à encaisser</b></div>` : `<div class="collect"><span>À encaisser</span><b>${F(o.prix)}</b></div>`}
-    ${isToDeliver(o) ? `<div class="lm-g">💵 Tu gagnes <b>${nF(fraisDef(o))}</b></div>` : ""}
+    <div class="course"><span>💵 Ta course</span><b>${nF(fraisDef(o))}</b></div>
     <div class="contact">
       <a class="btn small" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a>
       <a class="btn small" href="${esc(waLink(o.tel, "Bonjour 👋 c'est le livreur WillShop pour ton " + (o.produit || "colis") + ". Je suis en route, tu es où exactement ?"))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
       <a class="btn small" href="${esc(mapLink(o))}" target="_blank" rel="noopener">${I_MAP} Itinéraire</a>
     </div>
-    ${p === "pay" ? `<div class="panel"><span class="eyebrow">1. Combien le client t'a donné ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant donné par le client" style="margin:6px 0 10px"><span class="eyebrow">2. Combien tu gardes pour toi (ta livraison) ?</span><input class="field" id="drvFr${o.row}" type="number" inputmode="numeric" min="0" value="${fraisDef(o)}" aria-label="Ce que tu gardes" style="margin:6px 0 10px"><div class="cv-al" id="drvRem${o.row}" data-drvrem="${o.row}" style="margin:0 0 12px;font-size:17px;background:#e9f5ec;color:#1d4d2a">Tu remets à Wilfried : <b>${F((o.prix || 0) - fraisDef(o))}</b></div><span class="eyebrow">3. Comment le client a payé ? (ça valide)</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
-    : p === "fail" ? `<div class="panel"><span class="eyebrow">Pourquoi ça n'a pas marché ?</span><div class="opts">${MOTIFS.map(m => `<button class="btn small" data-fail="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
-    : p === "later" ? `<div class="panel"><span class="eyebrow">Nouveau jour de livraison</span><div class="opts">${next.map((d, i) => `<button class="btn small" data-later="${d.getTime()}">${i === 0 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
-    : `<div class="big-actions">
-        ${is(o, /^en livr/i) ? `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">${o.payeLe ? "Livré ✓" : "Livré et encaissé"}</button>` : `<button class="btn pri" data-act="go">Je pars</button>`}
-        ${is(o, /^en livr/i) ? `<button class="btn" data-act="fail">Échec</button>` : `<button class="btn ok" data-act="${o.payeLe ? "deliverpaid" : "pay"}">${o.payeLe ? "Livré ✓" : "Livré et encaissé"}</button>`}
-        <button class="btn ghost" data-act="later">Reprogrammer</button>
-        ${is(o, /^en livr/i) ? "" : `<button class="btn ghost" data-act="fail">Échec</button>`}
-      </div>`}
+    ${route ? `<button class="go v" data-lv="pay">${o.payeLe ? "✅ Livré" : "✅ Livré et encaissé"}</button><div class="pet"><button data-lv="inj">📵 Injoignable</button><button data-lv="later">📅 Reprogrammer</button><button data-lv="fail">✖️ Échec</button></div>` : `<button class="go" data-act="go">🛵 Je pars</button>`}
   </article>`;
+}
+/* 23/12 : pages du livreur (essai validé par Wilfried) : un toucher termine */
+let lvP = null; // { row, k, mode }
+function lvClose() { lvP = null; const v = document.getElementById("lvPage"); if (v) v.remove(); }
+function lvOpen(o, k) {
+  lvClose(); lvP = { row: o.row, k, mode: PAIEMENTS[0] };
+  const d = document.createElement("div"); d.className = "lv-page"; d.id = "lvPage";
+  const retour = '<button class="ferme" data-lx="1">Retour</button>', ou = `<p class="sub" style="text-align:center;margin:0">${esc(o.lieu || "")} · ${esc(o.produit)}</p>`;
+  if (k === "pay") {
+    const def = fraisDef(o), t = TARIFS.includes(def) ? TARIFS : [...TARIFS, def].sort((a, b) => a - b);
+    d.innerHTML = `<div>${ou}<h2>Tu as pris combien pour cette livraison ?</h2>${o.conv != null ? `<p class="sub" style="text-align:center;margin:0">Prix convenu : <b>${F(o.conv)}</b></p>` : ""}
+      <div class="tarifs">${t.map(v => `<button class="${v === def ? "conv" : ""}" data-lf="${v}"><b>${nF(v)}</b><small data-rem="${v}"></small></button>`).join("")}</div>
+      ${o.payeLe ? "" : `<div class="recu"><label>Le client t'a donné<input id="lvRecu" type="number" inputmode="numeric" min="0" value="${o.prix || ""}"></label><div class="mode">${PAIEMENTS.map(m => `<button data-lm="${esc(m)}" aria-pressed="${m === lvP.mode}">${m}</button>`).join("")}</div></div>`}${retour}</div>`;
+  } else if (k === "later") {
+    d.innerHTML = `<div>${ou}<h2>On livre quel jour ?</h2><div class="jours">${[1, 2, 3].map(i => { const j = new Date(today().getTime() + i * DAY); return `<button data-lj="${j.getTime()}">${i === 1 ? "Demain" : JOURS[j.getDay()].replace(/^./, c => c.toUpperCase())} ${j.getDate()}</button>`; }).join("")}</div>${retour}</div>`;
+  } else d.innerHTML = `<div>${ou}<h2>Pourquoi ça n'a pas marché ?</h2><div class="jours">${MOTIFS.filter(m => !/injoignable/i.test(m)).map(m => `<button data-le="${esc(m)}">${m}</button>`).join("")}</div>${retour}</div>`;
+  const rem = () => d.querySelectorAll("[data-rem]").forEach(e => { const n = o.payeLe ? 0 : Math.round(+d.querySelector("#lvRecu").value || 0); e.textContent = o.payeLe ? "" : /esp/i.test(lvP.mode) ? "tu remets " + F(n - e.dataset.rem) : "payé par " + lvP.mode; });
+  d.addEventListener("input", rem);
+  d.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const x = orders.find(y => y.row === lvP.row);
+    if (b.dataset.lx || !x) return lvClose();
+    if (b.dataset.lm) { lvP.mode = b.dataset.lm; d.querySelectorAll("[data-lm]").forEach(m => m.setAttribute("aria-pressed", m === b)); return rem(); }
+    if (b.dataset.lj) { lvClose(); return reschedule(x, new Date(+b.dataset.lj)); }
+    if (b.dataset.le) { lvClose(); return failed(x, b.dataset.le); }
+    if (b.dataset.lf === undefined) return;
+    const frais = +b.dataset.lf, mode = lvP.mode, plus = x.conv != null && frais > x.conv;
+    if (x.payeLe) { lvClose(); change(x, { statut: "Livrée", livreeLe: new Date(), frais }, { statut: "Livrée", livreeLe: "now", frais }, "Livrée"); return lvFete(frais, "", plus); }
+    const n = Math.round(+d.querySelector("#lvRecu").value || 0); if (!(n > 0)) { toast("Écris combien le client t'a donné"); return; }
+    lvClose(); delivered(x, mode, Object.assign({ frais }, n !== x.prix ? { prix: n } : {}));
+    lvFete(frais, /esp/i.test(mode) ? "Tu remets à Wilfried : <strong>" + F(n - frais) + "</strong>" : "Payé par " + esc(mode), plus);
+  });
+  document.body.appendChild(d); rem(); // le clavier ne s'ouvre pas tout seul : un seul toucher suffit
+}
+function lvFete(gain, txt, plus) {
+  document.getElementById("toast").hidden = true;
+  const f = document.createElement("div"); f.className = "fete";
+  f.innerHTML = Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 7 + 3) % 96}%;animation-delay:${(i % 5) / 10}s">💰</i>`).join("") + `<p>Bravo ! Tu as gagné</p><b>+${F(gain)}</b><p>${txt}</p>${plus ? "<p>⚠️ Plus que le prix convenu : Wilfried va vérifier.</p>" : ""}`;
+  f.onclick = () => f.remove(); document.body.appendChild(f); setTimeout(() => f.remove(), 2800);
 }
 function meSelect() {
   if (realRole !== "ceo") return "";
@@ -1917,7 +1982,7 @@ function livMotiv(now, faits, cash) {
   const part = l => l.reduce((n, o) => n + fraisDef(o), 0), t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY);
   const gagne = part(faits), reste = part(now), tot = faits.length + now.length;
   const sem = part(driverOrders().filter(o => is(o, /^livr/i) && o.livreeLe && o.livreeLe >= lun));
-  const mot = now.length ? `Encore <b>${nF(reste)}</b> à gagner : ${now.length} livraison${now.length > 1 ? "s" : ""} 💪` : faits.length ? "Bravo, tout est livré 🎉" : "Pas encore de livraison pour aujourd'hui.";
+  const mot = now.length ? `Encore <b>${nF(reste)}</b> à gagner : ${now.length} livraison${now.length > 1 ? "s" : ""} 💪` : faits.length ? (driverOrders().some(o => is(o, /^(injoig|échec|echec)/i) && o.modifLe && sameDay(o.modifLe, t0)) ? "Tournée finie 👍" : "Bravo, tout est livré 🎉") : "Pas encore de livraison pour aujourd'hui.";
   return `<section class="lm" aria-label="Ce que tu gagnes"><div class="lm-t">Aujourd'hui tu as gagné</div><div class="lm-m">${nF(gagne)}</div>
     <p class="lm-s">${mot}</p>${tot ? `<div class="lm-j"><i style="width:${Math.round(faits.length / tot * 100)}%"></i></div><div class="lm-x">${faits.length} livrée${faits.length > 1 ? "s" : ""} sur ${tot}</div>` : ""}
     <div class="lm-l"><span>Cette semaine</span><b>${nF(sem)}</b></div>
@@ -3355,7 +3420,7 @@ function bind() {
   view.querySelectorAll("[data-cancel-prom]").forEach(b => b.onclick = e => { e.stopPropagation(); openCancelModal(+b.dataset.cancelProm); });
   view.querySelectorAll("[data-tg]").forEach(b => b.onclick = () => { todoGroup = b.dataset.tg; store("ws_tgroup", todoGroup); render(); if (innerWidth < 960) { const el = view.querySelector(".flow section"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } });
   view.querySelectorAll('[data-act="status"]').forEach(s => s.onchange = () => { const o = findO(s); if (o) setStatut(o, s.value); });
-  view.querySelectorAll('[data-act="driver"]').forEach(s => s.onchange = () => { const o = findO(s); if (o) setLivreur(o, s.value); });
+  view.querySelectorAll('[data-act="driver"]').forEach(s => s.onchange = () => { const o = findO(s); if (o) choisirLivreur(o, s.value); });
   view.querySelectorAll("[data-done]").forEach(a => a.addEventListener("click", () => { const o = findO(a); if (!o) return; const t = taskFor(o); setTimeout(() => doneTask(o, t), 500); }));
   view.querySelectorAll('[data-act="skip"]').forEach(b => b.onclick = () => { const o = findO(b); if (o) doneTask(o, taskFor(o)); });
   view.querySelectorAll('[data-act="paid"]').forEach(b => b.onclick = () => { panel = { row: +b.closest("[data-row]").dataset.row, kind: "paid" }; render(); });
@@ -3369,6 +3434,8 @@ function bind() {
   view.querySelectorAll('[data-act="go"]').forEach(b => b.onclick = () => { const o = findO(b); if (o) startRun(o); });
   ["pay", "fail", "later"].forEach(k => view.querySelectorAll(`[data-act="${k}"]`).forEach(b => b.onclick = () => { panel = { row: +b.closest("[data-row]").dataset.row, kind: k }; render(); }));
   view.querySelectorAll('[data-act="close"]').forEach(b => b.onclick = () => { panel = null; render(); });
+  view.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => { const o = findO(b); if (!o) return; if (b.dataset.lv !== "inj") return lvOpen(o, b.dataset.lv);
+    const note = (o.note ? o.note + " | " : "") + "Injoignable " + new Date().toLocaleDateString("fr-FR"); change(o, { statut: "Injoignable", note }, { statut: "Injoignable", note }, "Noté : client injoignable"); });
   view.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { const o = findO(b); if (!o) return; const i = document.getElementById("drvAmt" + o.row), n = i ? Math.round(+i.value || 0) : 0; if (i && !(n > 0)) { toast("Écris combien tu as encaissé"); i.focus(); return; } const fi = document.getElementById("drvFr" + o.row), x = n && n !== o.prix ? { prix: n } : {}; if (fi && fi.value !== "") { x.frais = Math.max(0, Math.round(+fi.value || 0)); o.frais = x.frais; } delivered(o, b.dataset.pay, x); });
   view.querySelectorAll("[data-fail]").forEach(b => b.onclick = () => { const o = findO(b); if (o) failed(o, b.dataset.fail); });
   view.querySelectorAll("[data-later]").forEach(b => b.onclick = () => { const o = findO(b); if (o) reschedule(o, new Date(+b.dataset.later)); });
@@ -3667,7 +3734,7 @@ function renderToday() {
   const T = todayTasks(), x = T[0], m = dayMoney(), d = new Date();
   const liv = m.livrees.length, chez = orders.filter(o => is(o, /^(en livr|reprog)/i)).length;
   return `${tnFab()}<p class="v2-hi">${hello()} ${firstName()} 👋</p><p class="v2-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))} · ${T.length ? nb(T.length, "tâche") + " restante" + (T.length > 1 ? "s" : "") : "rien en attente"}</p>
-  ${pushBanner()}
+  ${pushBanner()}${blocVerif()}
   ${x ? `<section class="v2-card v2-task" aria-live="polite">${x.badge || `<span class="v2-pill">À faire maintenant</span>`}<p>${x.t}</p>${x.i ? `<div class="i">${x.i}</div>` : ""}${x.main}<button class="v2-fait" data-tdone="${esc(x.k)}">C'est fait → tâche suivante</button></section>`
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
@@ -3877,7 +3944,8 @@ async function cvClick(e) {
   if (b.dataset.rsr) { const o = orders.find(x => x.row === +b.dataset.rsr); cvClose(); if (o) { rsRes(o, b.dataset.k); window.scrollTo(0, 0); } return; }
   if (b.dataset.rsday) { const o = orders.find(x => x.row === cvCtx.rs); cvClose(); if (o) { const d = new Date(b.dataset.rsday + "T12:00:00");
     if (!isProspect(o) && !isPromise(o)) { const lab = JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.toLocaleDateString("fr-FR"); change(o, { jour: lab }, { jour: lab }, "📅 Livraison prévue " + lab + ". Je te le rappelle la veille"); return; } change(o, { type: "promesse", dateRelance: d, dateRelanceRaw: b.dataset.rsday }, { type: "promesse", dateRelance: b.dataset.rsday }, "📅 Rangé dans Promesses : rappel le " + d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })); } return; }
-  if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) setLivreur(o, b.dataset.who); return; }
+  if (b.dataset.who !== undefined) { const o = orders.find(x => x.row === cvCtx.who); cvClose(); if (o) choisirLivreur(o, b.dataset.who); return; }
+  if (b.dataset.course !== undefined) { const o = orders.find(x => x.row === cvCtx.course), nom = cvCtx.liv; cvClose(); if (o) setLivreur(o, nom, +b.dataset.course); return; }
   if (b.dataset.tnj) return tnPub(+b.dataset.tnj);
   if (b.dataset.tnm) { const i = document.getElementById("tnT"), p = tnParse(i.value); i.value = (p.m ? nN(p.m) + " F " : "") + b.dataset.tnm; i.oninput(); i.focus(); return; }
   if (b.dataset.tnk) return tnPersoSave(cvCtx.perso, b.dataset.tnk);
@@ -4155,6 +4223,7 @@ function renderPlus() {
 }
 function bindV2() {
   bindCv();
+  view.querySelectorAll("[data-cok]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.cok); if (o) change(o, { conv: o.frais }, { conv: o.frais }, "Accepté ✓"); });
   view.querySelectorAll("[data-voirliv]").forEach(b => b.onclick = () => { vueLiv = b.dataset.voirliv; vueTab = "runs"; sh = null; window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-tdone]").forEach(b => b.onclick = () => { tDoneAdd(b.dataset.tdone); window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-tconf]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.tconf); if (o) setStatut(o, "Confirmée"); });
@@ -4277,7 +4346,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 192; // même numéro que willshop-vN dans sw.js
+const APP_V = 193; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

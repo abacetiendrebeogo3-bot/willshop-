@@ -111,7 +111,7 @@ function remises_() {
 }
 
 var FIELDS = {
-  ceo:    { frais: 27, paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
+  ceo:    { conv: 28, frais: 27, paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   sales:  { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8, prix: 4, frais: 27 } // frais : ce que le livreur garde (19/12) // prix : « Combien as-tu encaissé ? » (Ajout C)
 };
@@ -3200,7 +3200,7 @@ function caisAuto_() {
   var deb = PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "", cs = ss_().getSheetByName("Commandes"), n = cs.getLastRow();
   if (n < 2) return [];
   var now = stamp_(), out = [], faits = [];
-  cs.getRange(2, 1, n - 1, Math.min(27, cs.getMaxColumns())).getDisplayValues().forEach(function (r, i) {
+  cs.getRange(2, 1, n - 1, Math.min(28, cs.getMaxColumns())).getDisplayValues().forEach(function (r, i) {
     var row = i + 2, id = caisId_(row, r[6]);
     // 18/12 (demande de Wilfried) : on répartit dès que la commande est PAYÉE, ou livrée. Annulée / échec / prospect = on retire.
     var expe = String(r[18]).trim() && !/^(annul|[ée]chec|prosp)/i.test(r[8]);
@@ -3255,6 +3255,7 @@ function caisFrais_(r, mode, p, cfg) {
   if (mode !== "B" && String(r[26] || "").trim() !== "" && !isNaN(Number(String(r[26]).replace(/\s/g, "")))) return Math.max(0, Number(String(r[26]).replace(/\s/g, ""))); // frais tapés par le livreur
   if (mode === "E") return cfg.exp;
   if (mode !== "L") return 0;
+  if (String(r[27] || "").trim() !== "" && !isNaN(Number(String(r[27]).replace(/\s/g, "")))) return Math.max(0, Number(String(r[27]).replace(/\s/g, ""))); // 23/12 : course convenue à « Qui livre ? »
   var nrm = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }, lieu = nrm(r[5]);
   return cfg.ql.some(function (q) { q = nrm(q); return q && lieu.indexOf(q) >= 0; }) ? cfg.qlF : p.liv;
 }
@@ -3390,11 +3391,11 @@ function api(action, cred, p) {
     for (var colIdx = 21; colIdx < 26; colIdx++) {
       if (!h[colIdx]) sh.getRange(1, colIdx + 1).setValue(headers[colIdx]);
     }
-    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, Math.min(27, sh.getMaxColumns())).getDisplayValues();
+    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, Math.min(28, sh.getMaxColumns())).getDisplayValues();
     var out = rows.map(function (r, i) { return { row: i + 2, v: r }; });
     if (role === "driver") out = out.filter(function (x) { return x.v[14] === me.nom; });
     var t = team_();
-    var res = { livCfg: caisCfg_(), rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
+    var res = { convOk: 1, livCfg: caisCfg_(), rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
     if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj, photo: x.photo }; });
     var rem = remises_();
     if (role === "driver") res.remises = rem.filter(function (x) { return x.livreur === me.nom; }).slice(-10);
@@ -3492,8 +3493,9 @@ function api(action, cred, p) {
     lock.waitLock(10000);
     try {
       var sh2 = ss_().getSheetByName("Commandes");
-      if (sh2.getMaxColumns() < 27) sh2.insertColumnsAfter(sh2.getMaxColumns(), 27 - sh2.getMaxColumns());
+      if (sh2.getMaxColumns() < 28) sh2.insertColumnsAfter(sh2.getMaxColumns(), 28 - sh2.getMaxColumns());
       if (sh2.getRange(1, 27).getValue() !== "Frais livreur") sh2.getRange(1, 27).setValue("Frais livreur");
+      if (sh2.getRange(1, 28).getValue() !== "Course convenue") sh2.getRange(1, 28).setValue("Course convenue");
       var row = Number(p && p.row);
       if (!(row >= 2 && row <= sh2.getLastRow())) throw new Error("Commande introuvable");
       if (role === "driver" && sh2.getRange(row, 15).getDisplayValue() !== me.nom) throw new Error("Cette livraison n'est pas à toi");
@@ -3511,7 +3513,7 @@ function api(action, cred, p) {
       if (patch.paiement && /^livr/i.test(patch.statut || "") && !before[18]) { sh2.getRange(row, 19, 1, 2).setValues([[stamp_(), me.nom]]); paidNow = true; }
       Object.keys(patch).forEach(function (k) {
         if (!(k in allowed)) throw new Error("Modification non autorisée");
-        var v = patch[k] === "now" ? stamp_() : k === "prix" || k === "frais" ? (k === "frais" && patch[k] === "" ? "" : Math.max(0, Math.round(Number(patch[k]) || 0))) : String(patch[k]).slice(0, 400);
+        var v = patch[k] === "now" ? stamp_() : k === "prix" || k === "frais" || k === "conv" ? (k !== "prix" && patch[k] === "" ? "" : Math.max(0, Math.round(Number(patch[k]) || 0))) : String(patch[k]).slice(0, 400);
         sh2.getRange(row, allowed[k]).setValue(v);
       });
       sh2.getRange(row, 18).setValue(me.nom + " · " + stamp_());
@@ -3520,7 +3522,7 @@ function api(action, cred, p) {
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
       if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
-        var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (patch.prix || before[3]) + " F à encaisser. Ouvre l'app.";
+        var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (patch.prix || before[3]) + " F à encaisser." + (patch.conv ? " Ta course : " + patch.conv + " F." : "") + " Ouvre l'app.";
         if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/?row=" + row)) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
       } catch (e) {}
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
@@ -3553,6 +3555,8 @@ function api(action, cred, p) {
         var faits = []; try { faits = caisAuto_(); } catch (e) {}
         if (role === "driver" && /^livr/i.test(patch.statut)) try {
           var mt0 = patch.prix || String(before[3]).replace(/\D/g, ""), rg = faits.some(function (x) { return x.row === row; });
+ var conv0 = String(sh2.getRange(row, 28).getDisplayValue()).replace(/\D/g, ""), pris0 = String(patch.frais === undefined ? "" : patch.frais);
+          if (conv0 && pris0 !== "" && Number(pris0) > Number(conv0)) pushBoss_("⚠️ Course à vérifier", me.nom + " a pris " + pris0 + " F au lieu de " + conv0 + " F (" + (before[5] || before[4] || "client") + "). Ouvre l'app.", "course" + row, "/?tab=orders");
           pushBoss_("🛵 Livré", (patch.produit || before[1]) + " livré chez " + (before[5] || before[4] || "le client") + ", " + mt0 + " F encaissés par " + me.nom + ". " + (rg ? "Argent rangé dans les caisses." : "Produit pas reconnu : range l'argent dans l'app.") + " L'argent est chez " + me.nom + " jusqu'à la remise du soir.", "livre" + row, "/?tab=argent");
         } catch (e) {}
         if (role === "ceo") return { ok: true, caisses: caisData_(), rang: faits.length };

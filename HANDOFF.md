@@ -484,3 +484,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ## 23/12 — Motivation du livreur + « Voir comme Leonel » (sw v192, Apps Script inchangé)
 - livMotiv() remplace le bloc « hero » de renderRuns : gagné aujourd’hui (fraisDef des livrées), reste à gagner, progression, semaine, encaissé, à remettre. Chaque livraison : « Tu gagnes X F ». Jamais caisses ni bénéfice.
 - Plus → « 👁 Voir comme X » : renderVueLiv, écran inerte, aucun bouton branché, non enregistré (recharger = retour chez le boss). Le livreur n’est pas changé (pas de bascule de rôle).
+
+## 23/12 soir — Course fixée par le boss + écran livreur en 1 ou 2 touchers (sw v193)
+- « Qui livre ? » → Leonel → « Combien pour la livraison ? » (choisirLivreur). Colonne AB « Course convenue » (FIELDS.ceo.conv = 28, res.convOk). Prix retenu par quartier (courseQuartier = dernière commande du même quartier), sinon règle Réglages (fraisBase).
+- fraisDef : frais réel (AA), sinon course convenue (AB), sinon quartier. caisFrais_ côté serveur pareil.
+- Livreur : bandeau « NOUVELLE COMMANDE » + « Je pars » ; en route « Livré et encaissé » (page lvOpen, un toucher) + Injoignable / Reprogrammer / Échec.
+- frais > conv → blocVerif chez le boss (Aujourd’hui + Commandes) + push « Course à vérifier » ; « C’est bon » met conv = frais.
