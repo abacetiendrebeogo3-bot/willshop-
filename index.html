@@ -905,12 +905,14 @@ function doneTask(o, t) { return rsSend(o, t); }
 const RS_RE = /^Envoy[ée] (\d\d\/\d\d) (\d\dh\d\d)(?: (.+))?$/i;
 const rsSent = o => { if (is(o, /^annul/i)) return null; for (const t of o.toks) { const m = RS_RE.exec(t); if (m) { if (is(o, /^livr/i) && !/^Fid/i.test(m[3] || "")) return null; return { d: m[1], h: m[2], lab: m[3] || "" }; } } return null; }; // 22/12 : un « Envoyé » d'avant la livraison ne compte plus
 const nbRien = o => o.toks.filter(t => /^Rép .* rien$/.test(t)).length;
-const rsToday = o => o.toks.some(t => t.startsWith("Rép " + stampLabel()));
+// 23/12 : « Pas en ligne pour le moment » (hors) : le client revient 2 h après, le même jour (avant 20 h), sinon demain. Ne compte pas dans les 3 essais.
+const horsRevient = t => { const m = /^Rép \d\d\/\d\d (\d\d)h(\d\d) hors$/.exec(t); if (!m) return false; const n = new Date(); return n.getHours() < 20 && n.getHours() * 60 + n.getMinutes() >= +m[1] * 60 + +m[2] + 120; };
+const rsToday = o => o.toks.some(t => t.startsWith("Rép " + stampLabel()) && !horsRevient(t));
 const RS_LAST_RE = /^Rép (\d\d\/\d\d)(?: (\d\dh\d\d))? (\w+)$/;
 const rsLast = o => { for (let i = o.toks.length - 1; i >= 0; i--) { const m = RS_LAST_RE.exec(o.toks[i]); if (m) return { d: m[1], h: m[2] || "", k: m[3] }; } return null; };
-const RS_TXT = { rach: "🛒 Il recommande", stop: "🛑 Ne plus lui écrire", conf: "✅ Il confirme", rep: "💬 Il a répondu, il réfléchit", rien: "😶 Pas de réponse", plus: "📅 Rappeler un jour", non: "❌ Pas intéressé" };
+const RS_TXT = { rach: "🛒 Il recommande", stop: "🛑 Ne plus lui écrire", conf: "✅ Il confirme", rep: "💬 Il a répondu, il réfléchit", rien: "😶 Pas de réponse", hors: "📵 Pas en ligne", plus: "📅 Rappeler un jour", non: "❌ Pas intéressé" };
 const rsLastTxt = o => { const r = rsLast(o); return r ? (RS_TXT[r.k] || r.k) + " · " + (r.d === stampLabel() ? "aujourd'hui" : "le " + r.d) + (r.h ? " à " + r.h : "") : ""; };
-const RS_RES = [["conf", "✅ Il confirme", "passe dans « À livrer »", "ok"], ["rep", "💬 Il a répondu", "il réfléchit encore", ""], ["rien", "😶 Pas de réponse", "on relance plus tard", ""], ["plus", "📅 Rappeler un jour", "il a dit « plus tard »", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
+const RS_RES = [["conf", "✅ Il confirme", "passe dans « À livrer »", "ok"], ["rep", "💬 Il a répondu", "il réfléchit encore", ""], ["hors", "📵 Pas en ligne", "revient dans 2 h", ""], ["rien", "😶 Pas de réponse", "on relance plus tard", ""], ["plus", "📅 Rappeler un jour", "il a dit « plus tard »", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
 // 21/12 : client déjà livré (fidélisation) : pas de « confirme », on parle de racheter
 const RS_FID = [["rach", "🛒 Il recommande", "on note sa nouvelle commande", "ok"], ["rep", "💬 Il a répondu", "content, pas de commande", ""], ["rien", "😶 Pas de réponse", "on reprend plus tard", ""], ["stop", "🛑 Ne plus lui écrire", "il ne veut plus de messages", "no"]];
 const rsQuiet = o => { if ((realRole || role) === "ceo") api("pushDone", { k: "tun" + o.row }).catch(() => {}); }; // 21/12 : client contacté = plus d'alerte « Appelle ce client » toutes les 5 min aujourd'hui
@@ -933,7 +935,7 @@ async function rsRes(o, k) {
   const livre = is(o, /^livr/i);
   if (k === "non" && !livre) { local.statut = patch.statut = "Annulée"; }
   if (k === "stop") { const nt = [...new Set([...tagsOf(o), "Ne pas relancer"])]; local.note = patch.note = ("[Tags: " + nt.join(", ") + "] " + noteText(o)).trim(); }
-  await change(o, local, patch, { conf: aConf ? "✅ Confirmée : elle passe dans « À livrer »" : "✅ Noté : il confirme", rep: "Noté : il réfléchit", rien: "Noté : pas de réponse", plus: "", non: "Noté : on ne le relance plus", rach: "🛒 Note sa nouvelle commande", stop: "Noté : on ne lui écrit plus" }[k]);
+  await change(o, local, patch, { conf: aConf ? "✅ Confirmée : elle passe dans « À livrer »" : "✅ Noté : il confirme", rep: "Noté : il réfléchit", rien: "Noté : pas de réponse", hors: "Noté : il revient dans 2 h", plus: "", non: "Noté : on ne le relance plus", rach: "🛒 Note sa nouvelle commande", stop: "Noté : on ne lui écrit plus" }[k]);
   if (k === "rach") setTimeout(() => prefillOrderForClient(waNumber(o.tel) || "x" + o.row), 300);
   if (aConf && (realRole || role) === "ceo" && /^confirm/i.test(o.statut) && !o.livreur) askWho(o);
   if (k === "plus" && !livre) rsDay(o);
@@ -945,9 +947,9 @@ function rsDay(o) {
     <div class="cv-ch">${[1, 2, 3, 5, 7, 14].map(n => { const d = new Date(t0.getTime() + n * DAY); return `<button data-rsday="${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}">${n === 1 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate()}</button>`; }).join("")}</div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
-const RS_CMD = [["conf", "✅ Confirmé", "puis qui livre", "ok"], ["plus", "📅 Reprogrammé", "choisir le jour", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Annulé", "on ne le relance plus", "no"]];
-const RS_REL = [["conf", "🛒 Il commande", "passe dans « À livrer »", "ok"], ["plus", "📅 Rappeler un jour", "choisir le jour", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
-const RS_FID2 = [["rach", "🛒 Il recommande", "on note sa commande", "ok"], ["rep", "😊 Il est content", "pas de commande", ""], ["rien", "😶 Pas répondu", "on reprend plus tard", ""], ["stop", "🛑 Ne plus lui écrire", "plus de messages", "no"]];
+const RS_CMD = [["conf", "✅ Confirmé", "puis qui livre", "ok"], ["plus", "📅 Reprogrammé", "choisir le jour", ""], ["hors", "📵 Pas en ligne pour le moment", "revient dans 2 h (sinon demain)", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Annulé", "on ne le relance plus", "no"]];
+const RS_REL = [["conf", "🛒 Il commande", "passe dans « À livrer »", "ok"], ["plus", "📅 Rappeler un jour", "choisir le jour", ""], ["hors", "📵 Pas en ligne pour le moment", "revient dans 2 h (sinon demain)", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Pas intéressé", "on ne le relance plus", "no"]];
+const RS_FID2 = [["rach", "🛒 Il recommande", "on note sa commande", "ok"], ["rep", "😊 Il est content", "pas de commande", ""], ["hors", "📵 Pas en ligne pour le moment", "revient dans 2 h (sinon demain)", ""], ["rien", "😶 Pas répondu", "on reprend plus tard", ""], ["stop", "🛑 Ne plus lui écrire", "plus de messages", "no"]];
 const rsType = (o, t) => is(o, /^livr/i) ? "fid" : (t && ["call", "jour", "veille"].includes(t.k)) || (!t && is(o, /^(nouv|confirm|en livr|reprog|injoig)/i) && !isPromise(o)) ? "cmd" : "rel";
 function rsAsk(o, t) { // la page « Qu'est-ce qu'il a dit ? »
   const ty = rsType(o, t), L = ty === "fid" ? RS_FID2 : ty === "cmd" ? RS_CMD : RS_REL;
@@ -1183,6 +1185,7 @@ function taskFor(o, now = new Date()) {
   if (isToDeliver(o) && !is(o, /^en livr/i) && dd && dd <= t0 && !hasTok(o, dTok)) return { k: "jour", tok: dTok, msg: fill(T_DAY.jour, o), label: dd < t0 ? "En retard, prévue le " + dd.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "Livraison aujourd'hui" };
   if (is(o, /^nouv/i) && !step && !(jourFutur(o) && o.date && daysBetween(o.date, now) > 0)) return { k: "call", msg: fill(T_CONFIRM, o), label: "Message de confirmation" };
   const jf = jourFutur(o), lr = rsLast(o), nr = nbRien(o);
+  if (lr && lr.k === "hors" && !is(o, /^(livr|annul)/i) && !hasTok(o, "Rel " + stampLabel()) && !jf) return { k: "relance", step: 0, tok: "Rel " + stampLabel(), msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[1], o), label: "Pas en ligne à " + lr.h + " : réessaie" };
   if (canRelance(o) && lr && lr.k === "rien" && nr < 3 && !hasTok(o, "Rel " + stampLabel()) && !jf) return { k: "relance", step: 0, tok: "Rel " + stampLabel(), msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[1], o), label: (nr + 1) + "e essai (pas répondu " + nr + " fois)" }; // 22/12 : pas répondu → revient le lendemain
   if (jf) return daysBetween(t0, jf) === 1 && !hasTok(o, "Veille") ? { k: "veille", tok: "Veille", msg: fill(T_DAY.veille, o), label: "Veille de sa livraison (pas encore confirmée)" } : null;
   if (is(o, /^(nouv|injoig)/i) && deliveryDate(o) && startOfDay(deliveryDate(o)) - t0 === 0 && o.jour && !/aujourd/i.test(o.jour) && !hasTok(o, dTok)) return { k: "jour", tok: dTok, msg: fill(T_DAY.jour, o), label: "C'est le jour qu'il a choisi" };
@@ -4059,7 +4062,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 180; // même numéro que willshop-vN dans sw.js
+const APP_V = 181; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
