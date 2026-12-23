@@ -1397,8 +1397,20 @@ function sheetHtml() {
       body = `${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
-          : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>`;
+          : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>${(realRole || role) === "ceo" ? `<button class="btn" data-sv="fix" style="width:100%;margin-top:10px">✏️ Corriger la commande (produit, quantité, montant)</button>` : ""}`;
     }
+  } else if (sh.v === "fix") {
+    const uN = (pr, q) => (+q || 1) * (+(/x\s*(\d+)\s*$/i.exec(pr || "") || [0, 1])[1]); // 23/12 : corriger une commande, même déjà livrée (stock et caisses refaits par le serveur)
+    const pr = [...new Set([...orders.filter(x => !/^\?/.test(x.produit || "")).map(x => x.produit), ...stock.map(x => x.produit)].filter(Boolean))];
+    const cnt = pr.map(n => [n, orders.filter(x => x.produit === n).length]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
+    const fx = sh.fix || (sh.fix = { produit: o.produit, qte: o.qte || 1, prix: o.prix || 0 });
+    const dl = is(o, /^livr/i), chg = fx.produit !== o.produit || +fx.qte !== +(o.qte || 1);
+    body = `${back}<div class="wsub"><p class="ghint" style="margin:0">Avant : <b>${esc(o.produit)}</b> · quantité ${esc(o.qte || 1)} · ${F(o.prix)}${dl ? " · déjà livrée" : ""}</p>
+      <span class="eyebrow">Produit</span><div class="choices">${cnt.map(n => `<button class="choice" data-fxp="${esc(n)}" aria-pressed="${fx.produit === n}">${esc(n)}</button>`).join("")}</div>
+      <input class="field" id="fxP" value="${esc(fx.produit)}" aria-label="Produit">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><label style="font-size:13px">Quantité<input class="field" id="fxQ" type="number" inputmode="numeric" min="1" value="${esc(fx.qte)}"></label><label style="font-size:13px">${o.payeLe || dl ? "Payé par le client" : "Prix"}<input class="field" id="fxM" type="number" inputmode="numeric" min="0" value="${esc(fx.prix)}"></label></div>
+      ${dl && chg ? `<p class="ghint">📦 Stock : ${esc(o.produit.replace(/\s*x\s*\d+\s*$/i, ""))} revient (+${uN(o.produit, o.qte)}), ${esc(fx.produit.replace(/\s*x\s*\d+\s*$/i, ""))} sort (−${uN(fx.produit, fx.qte)}).</p>` : ""}${(dl || o.payeLe) ? `<p class="ghint">💰 Les caisses seront refaites avec le nouveau montant. Livreur, date et frais restent les mêmes.</p>` : ""}
+      <button class="bigb ok" data-fxsave>✅ Enregistrer la correction</button></div>`;
   } else if (sh.v === "wa") {
     body = `${back}<div class="wsub"><div class="msg-box">${esc(text)}</div>${wa}<div class="actions"><button class="btn small" data-copy="${esc(text)}">Copier le message</button>${sample ? `<button class="btn small ghost" data-act="ai">${I_SPARK} Message IA</button>` : ""}</div></div>`;
   } else if (sh.v === "info") {
@@ -1441,6 +1453,14 @@ function bindSheet() {
   view.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => openSheet(o.row, b.dataset.sv));
   view.querySelectorAll("[data-sdone]").forEach(a => a.addEventListener("click", () => { const t = taskFor(o); sh.v = "main"; setTimeout(() => rsSend(o, t), 400); }));
   view.querySelectorAll("[data-sforce]").forEach(b => b.onclick = () => { sh.force = true; render(); });
+  const fxRead = () => { if (!sh.fix) return; const a = document.getElementById("fxP"), q = document.getElementById("fxQ"), m = document.getElementById("fxM"); if (a) sh.fix.produit = a.value.trim(); if (q) sh.fix.qte = Math.max(1, Math.round(+q.value || 1)); if (m) sh.fix.prix = Math.max(0, Math.round(+m.value || 0)); };
+  ["fxP", "fxQ", "fxM"].forEach(id => { const el = document.getElementById(id); if (el) el.onchange = () => { fxRead(); render(); }; });
+  view.querySelectorAll("[data-fxp]").forEach(b => b.onclick = () => { fxRead(); sh.fix.produit = b.dataset.fxp; render(); });
+  view.querySelectorAll("[data-fxsave]").forEach(b => b.onclick = async () => { fxRead(); const f = sh.fix, x = {};
+    if (!f.produit) return toast("Écris le produit"); if (f.produit !== o.produit) x.produit = f.produit; if (+f.qte !== +(o.qte || 1)) x.qte = String(f.qte); if (+f.prix !== +(o.prix || 0)) x.prix = f.prix;
+    if (!Object.keys(x).length) return toast("Rien n'a changé");
+    const loc = Object.assign({}, x); if (loc.qte) loc.qte = +loc.qte; sh.fix = null; sh.v = "main";
+    await change(o, loc, x, "✅ Commande corrigée" + (is(o, /^livr/i) && (x.produit || x.qte) ? " · stock et caisses refaits" : "")); });
   view.querySelectorAll("[data-encok]").forEach(b => b.onclick = () => { const v = encVu(); v[b.dataset.encok] = 1; localStorage.setItem("ws_encvu", JSON.stringify(v)); toast("✅ Montant vérifié"); render(); });
   view.querySelectorAll("[data-encsave]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.encsave); if (!o) return;
     const p = Math.round(+document.getElementById("encP" + o.row).value || 0), fi = document.getElementById("encF" + o.row), x = {};
@@ -4162,7 +4182,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 187; // même numéro que willshop-vN dans sw.js
+const APP_V = 188; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

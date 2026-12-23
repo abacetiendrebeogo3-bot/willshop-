@@ -3538,7 +3538,17 @@ function api(action, cred, p) {
           if (st) moveStock_(st.item, nowDelivered ? -st.units : st.units, nowDelivered ? "Sortie (livraison)" : "Retour (livraison annulée)", me.nom, "Commande ligne " + row + " · " + before[6]);
         }
       }
-      if ((patch.statut !== undefined && patch.statut !== before[8]) || paidNow || (patch.livreur !== undefined && patch.livreur !== before[14])) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses (livrée, payée, ou changement de livreur)
+      // 23/12 : produit ou quantité corrigés sur une commande déjà livrée (et qui le reste) → l'ancien produit revient au stock, le nouveau sort
+      var chgP = patch.produit !== undefined && String(patch.produit) !== before[1], chgQ = patch.qte !== undefined && String(patch.qte) !== String(before[2]);
+      var stillDel = wasDelivered && (patch.statut === undefined || /^livr/i.test(patch.statut));
+      if ((chgP || chgQ) && stillDel) {
+        var so = stockFor_(before[1], before[2]), sn = stockFor_(patch.produit !== undefined ? patch.produit : before[1], patch.qte !== undefined ? patch.qte : before[2]);
+        if (so) moveStock_(so.item, so.units, "Retour (commande corrigée)", me.nom, "Commande ligne " + row + " · " + before[1] + " → " + (patch.produit || before[1]));
+        if (sn) moveStock_(sn.item, -sn.units, "Sortie (commande corrigée)", me.nom, "Commande ligne " + row + " · " + before[6]);
+      }
+      if (chgP || chgQ) journal_(me.nom, "Commande corrigée : " + before[1] + " x" + before[2] + " → " + (patch.produit || before[1]) + " x" + (patch.qte || before[2]) + (stillDel ? " · stock refait" : ""), row, client, before[5]);
+      var chgM = patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "");
+      if ((patch.statut !== undefined && patch.statut !== before[8]) || paidNow || (patch.livreur !== undefined && patch.livreur !== before[14]) || ((chgP || chgQ || chgM) && (wasDelivered || before[18]))) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses (livrée, payée, ou changement de livreur)
         var faits = []; try { faits = caisAuto_(); } catch (e) {}
         if (role === "driver" && /^livr/i.test(patch.statut)) try {
           var mt0 = patch.prix || String(before[3]).replace(/\D/g, ""), rg = faits.some(function (x) { return x.row === row; });
