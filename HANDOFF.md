@@ -464,3 +464,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 
 ### 2 quinquies · v187 (23/12)
 - Commandes : le bandeau (livrées aujourd'hui / depuis lundi) est touchable : oCase = lj / ls ouvre la liste, même nombre que le chiffre.
+
+### 2 quinquies · v188 (23/12) · Code.gs à recoller
+- Fiche commande (Direction) : « ✏️ Corriger la commande » (sh.v = fix) : produit (choix des plus fréquents ou texte), quantité, montant payé, aperçu stock/caisses.
+- Code.gs update : si produit/qte changent sur une commande livrée (et qui le reste) → moveStock_ ancien +, nouveau − (« commande corrigée ») + journal. caisAuto_ lancé aussi quand produit/qte/prix changent sur une commande livrée ou payée (il refait les parts si < 3 jours).
