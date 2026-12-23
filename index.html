@@ -1171,7 +1171,8 @@ const jourFutur = o => { if (isProspect(o) || isToDeliver(o) || isPromise(o) || 
 // 23/12 : messages WhatsApp selon le cas (textes validés par Wilfried). Pas de trou si le nom, le quartier ou le prix manque.
 // Lien photo (aperçu dans WhatsApp) : jour J et relances seulement, et seulement pour un produit qui a sa page /p/.
 const PHOTO_P = [[/green|mask/i, "green-mask"], [/barbe/i, "kit-barbe"]];
-const photoLien = o => { const x = PHOTO_P.find(([re]) => re.test(o.produit || "")); return x ? "\n\n📸 Votre produit : https://willshop-app.vercel.app/p/" + x[1] + "/" : ""; };
+const photoLien = o => ""; // 23/12 : Wilfried enlève la photo des messages (page de description du produit à la place, en maquette)
+const photoLien0 = o => { const x = PHOTO_P.find(([re]) => re.test(o.produit || "")); return x ? "\n\n📸 Votre produit : https://willshop-app.vercel.app/p/" + x[1] + "/" : ""; };
 const jourDate = d => JOURS[d.getDay()] + " " + d.getDate();
 function msgCas(o, t) {
   if (!t || isPromise(o) || isProspect(o)) return null;
@@ -4096,7 +4097,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 182; // même numéro que willshop-vN dans sw.js
+const APP_V = 183; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
