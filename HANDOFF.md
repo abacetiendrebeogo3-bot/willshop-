@@ -496,3 +496,11 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Oui : patch `{deja, statut:"Livrée"}` → datée d'hier, paiement « Déjà compté », remise marquée faite, stock sorti, ligne à 0 F dans « Mouvements caisses » (ID de la vente) pour que caisAuto_ ne range jamais cette vente. Cédric ne demande pas « J'ajoute ? ».
 - Non : parcours normal (mode de paiement → Livrée, caisses remplies).
 - Badge « Nouvelle commande » seulement si jamais contacté (sinon « Commande déjà contactée »).
+
+## Tunnel Kit Minceur en chat (23/12/2026)
+- Page : `kit-minceur/index.html` → https://willshop-app.vercel.app/kit-minceur/ (images dans `media/kit-minceur/`). Copie de `kit-barbe`, même pixel et même Sheet, produit « Kit Minceur ».
+- Prix : 6 500 F + 1 000 F de livraison partout = 7 500 F. Commandes sur le 72 01 95 24.
+- Parcours : intro animée → « le kit t'aide à » → 4 semaines dans le corps (gros bouton) → ville → quartier → jour → numéro → 4 témoignages réels → colis → récap → WhatsApp.
+- Règles : pas de personnage qui maigrit semaine par semaine, pas de témoignage inventé ni chiffré en kilos ; garder la ligne santé sous le bouton Commander.
+- Barre du haut : compte à rebours réel jusqu'à 18 h (livraison du jour à Ouaga).
+- Essai sans pixel ni Sheet : ajouter `?test`.
