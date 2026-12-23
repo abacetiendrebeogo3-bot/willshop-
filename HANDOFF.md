@@ -472,3 +472,6 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ### 2 quinquies · v189 (23/12) · Code.gs recollé (Apps Script v120)
 - « 💵 Leonel m'a remis de l'argent » : fenêtre avec montant modifiable (attendu pré-rempli). Écart : « il me doit encore » / « gardé pour une livraison » (frais de la ligne choisie + écart, caisses refaites) / « je ne sais pas » (à vérifier) / « il rembourse » (en plus). Reste = propriété LIV_DETTE {livreur:{m,verif}} renvoyée dans caisData_().livDette, ajoutée à chezLiv() (donc retirée de « en main »). Le Journal garde attendu + motif.
 - Livreur au Livré : 1. donné par le client, 2. ce que tu gardes, « Tu remets à Wilfried : X F » en direct, 3. mode de paiement = validation.
+
+### 2 quinquies · v190 (23/12)
+- Aujourd'hui (`todayTasks`) : ordre voulu par Wilfried = carte déjà envoyée (en attente de réponse) → nouvelles commandes à confirmer (plus récente d'abord) → jour J / livraisons / veille → relances → autres tâches (WhatsApp, livreur, caisse, pub, stock) → fidélisation. Recalculé à chaque affichage.

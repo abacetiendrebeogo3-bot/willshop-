@@ -3588,9 +3588,12 @@ function cliCard(o, t) {
 function todayTasks() {
   const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));
   const vu = new Set(), add = (o, t) => { const k = tel8(o) || "r" + o.row; if (vu.has(k)) return; vu.add(k); T.push(cliCard(o, t)); };
-  orders.filter(jourJ).forEach(o => add(o, taskFor(o) || { k: "jour", label: "C'est le jour qu'il a choisi", msg: msgCas(o, { k: "jour" }) || fill(T_DAY.jour, o) }));
+  // 23/12 (ordre voulu par Wilfried) : 1) nouvelles commandes à confirmer (la plus récente d'abord), 2) jour J, 3) relances, 4) fidélisation.
+  // Recalculé à chaque affichage. Une carte déjà envoyée (« Qu'est-ce qu'il a dit ? ») reste en tête : elle ne bouge pas sous ses doigts.
   b.env.forEach(({ o }) => add(o, taskFor(o)));
-  ["call", "jour", "promesse", "relance", "hot", "problem", "veille"].forEach(k => (b[k] || []).forEach(({ o, t }) => add(o, t)));
+  (b.call || []).slice().sort((x, y) => (y.o.date || 0) - (x.o.date || 0)).forEach(({ o, t }) => add(o, t));
+  orders.filter(jourJ).forEach(o => add(o, taskFor(o) || { k: "jour", label: "C'est le jour qu'il a choisi", msg: msgCas(o, { k: "jour" }) || fill(T_DAY.jour, o) }));
+  ["jour", "veille", "promesse", "relance", "hot", "problem"].forEach(k => (b[k] || []).forEach(({ o, t }) => add(o, t)));
   const wa = svData ? svAlerts().length : 0;
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
   const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
@@ -4218,7 +4221,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 189; // même numéro que willshop-vN dans sw.js
+const APP_V = 190; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
