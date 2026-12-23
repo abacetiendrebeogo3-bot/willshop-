@@ -457,3 +457,6 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 
 ### 2 quinquies · v184 (23/12)
 - Pages `p/kit-barbe/` et `p/green-mask/` = page produit après commande (maquette JTR2xn7n7ak4GX3zMmMwWL validée) : photo, « réservé à votre nom », contenu, 3 semaines (illustrations), paiement à la livraison, bouton WhatsApp WillShop. SANS avis (pas confirmé que ce sont de vrais clients). Lien « 👉 Votre produit : … » en fin des messages Jour J et relances (`photoLien`).
+
+### 2 quinquies · v185 (23/12)
+- Commandes (Direction seulement, `renderCases`) : bandeau livrées aujourd'hui / depuis lundi, 5 cases `O_CASES` (liv, conf, rel, prom, pros), liste de la case touchée (`oCase`, ws_ocase), recherche dans tout, Problèmes/Livrées/Annulées/Autres repliées. `oCaseOf(o)` donne UNE case à chaque commande. Doublons de numéro = 1 carte (`tel8`). « Si tout est livré » = prix − frais livreur (sauf livré par Wilfried). Commerciale garde l'ancien écran. Liens data-filter conf/promesses/pro/nouv → case.
