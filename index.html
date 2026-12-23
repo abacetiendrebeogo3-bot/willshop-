@@ -1168,7 +1168,41 @@ const stampLabel = () => new Date().toLocaleDateString("fr-FR", { day: "2-digit"
 const hasTok = (o, t) => o.toks.some(x => x.toLowerCase() === t.toLowerCase());
 // 21/12 : commande pas encore confirmée avec un jour de livraison plus tard (« mercredi ») : pas de relance J+ avant ; message la veille, puis le jour J
 const jourFutur = o => { if (isProspect(o) || isToDeliver(o) || isPromise(o) || !o.jour || /aujourd/i.test(o.jour)) return null; const dd = deliveryDate(o); return dd && dd > today() ? dd : null; };
-function taskFor(o, now = new Date()) {
+// 23/12 : messages WhatsApp selon le cas (textes validés par Wilfried). Pas de trou si le nom, le quartier ou le prix manque.
+// Lien photo (aperçu dans WhatsApp) : jour J et relances seulement, et seulement pour un produit qui a sa page /p/.
+const PHOTO_P = [[/green|mask/i, "green-mask"], [/barbe/i, "kit-barbe"]];
+const photoLien = o => { const x = PHOTO_P.find(([re]) => re.test(o.produit || "")); return x ? "\n\n📸 Votre produit : https://willshop-app.vercel.app/p/" + x[1] + "/" : ""; };
+const jourDate = d => JOURS[d.getDay()] + " " + d.getDate();
+function msgCas(o, t) {
+  if (!t || isPromise(o) || isProspect(o)) return null;
+  const nom = (o.nom || "").trim(), pr = o.produit || "commande", q = (o.lieu || "").trim(), t0 = today(), dd = deliveryDate(o), now = new Date();
+  const N = s => nom ? nom + ", " + s : s.charAt(0).toUpperCase() + s.slice(1); // « [Nom], j'ai… » sans nom → « J'ai… »
+  const bj = "Bonjour" + (nom ? " " + nom : "") + " 👋";
+  const prix = o.prix ? F(o.prix) + ", vous payez à la livraison." : "Vous payez à la livraison.";
+  const choisi = o.jour && !/aujourd/i.test(o.jour) && dd && sameDay(dd, t0);
+  const deliv = (isToDeliver(o) || is(o, /^(nouv|injoig)/i)) && dd && dd <= t0;
+  if (["jour", "relance"].includes(t.k) && deliv && (choisi || t.k === "jour")) {
+    const r = rsLast(o), deja = (r && r.d === stampLabel()) || hasTok(o, "Jour " + stampLabel()) || dd < t0;
+    if (deja) return N(`j'ai compté sur votre parole${dd < t0 ? "" : " pour aujourd'hui"} 🙏 Votre ${pr} est mis de côté et le livreur sort pour les livraisons du jour 🛵\nDonnez-moi juste l'heure, je m'occupe du reste.`) + photoLien(o);
+    return `${bj} Vous nous avez dit de vous livrer aujourd'hui, ${jourDate(t0)}. On tient parole : votre ${pr} est prêt 📦\nOn passe${q ? " à " + q : ""} à quelle heure, ${now.getHours() >= 12 ? "cet après-midi" : "avant midi ou l'après-midi"} ?\n${prix}` + photoLien(o);
+  }
+  if (t.k === "call") {
+    const intro = `${bj} C'est WillShop. Félicitations pour votre commande 😊\nVotre ${pr}, ${prix.charAt(0).toLowerCase() + prix.slice(1)}`;
+    return dd && dd > t0 ? `${intro}\nVous me confirmez qu'on vous livre ${jourDate(dd)}${q ? " à " + q : ""} ?` : `${intro}\nOn passe vous livrer${q ? " à " + q : ""} à quelle heure ?`;
+  }
+  if (t.k === "veille") return `Bonsoir${nom ? " " + nom : ""} 👋 C'est WillShop. Comme convenu, on vous livre votre ${pr} demain${q ? " à " + q : ""}.\nVous serez disponible à quelle heure ?`;
+  if (t.k === "relance") {
+    const n = Math.min(3, 1 + o.toks.filter(x => /^(J\+\d+|Rel \d\d\/\d\d)$/i.test(x) && x !== t.tok).length); // 1re, 2e, 3e relance
+    if (n === 1) return N(`votre ${pr} vous attend toujours 😊 Il est très efficace, et vous payez seulement à la livraison.\nJe vous livre aujourd'hui ou demain ?`) + photoLien(o);
+    if (n === 2) return N(`dites-moi franchement, qu'est-ce qui vous retient ?\n1. Le prix\n2. Le jour\n3. J'ai peur d'être déçu(e)\nJe vous réponds moi-même.`) + photoLien(o);
+    return N(`c'est mon dernier message 🙏 Vous nous aviez fait confiance, je ne veux pas annuler sans votre accord.\n1 = livrez-moi, 2 = annulez.`) + photoLien(o);
+  }
+  if (t.k === "fid" && t.step === 3) return N(`merci d'avoir tenu parole 🙏 Votre avis compte pour moi : vous avez commencé votre ${pr} ? Vous en pensez quoi ?`);
+  if (t.k === "fid" && t.step === 25) return N(`vous avez bien commencé, ne vous arrêtez pas maintenant 💪 Votre ${pr} doit être bientôt fini. Je vous livre le prochain quel jour ?`);
+  return null;
+}
+function taskFor(o, now = new Date()) { const t = taskFor0(o, now); if (t && t.msg) { const m = msgCas(o, t); if (m) t.msg = m; } return t; }
+function taskFor0(o, now = new Date()) {
   if (isPromise(o)) {
     if (isPromiseDue(o, now) && !hasTok(o, "Promesse " + stampLabel())) {
       const isLate = startOfDay(o.dateRelance) < startOfDay(now);
@@ -3476,7 +3510,7 @@ function cliCard(o, t) {
 function todayTasks() {
   const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));
   const vu = new Set(), add = (o, t) => { const k = tel8(o) || "r" + o.row; if (vu.has(k)) return; vu.add(k); T.push(cliCard(o, t)); };
-  orders.filter(jourJ).forEach(o => add(o, taskFor(o) || { k: "jour", label: "C'est le jour qu'il a choisi", msg: fill(T_DAY.jour, o) }));
+  orders.filter(jourJ).forEach(o => add(o, taskFor(o) || { k: "jour", label: "C'est le jour qu'il a choisi", msg: msgCas(o, { k: "jour" }) || fill(T_DAY.jour, o) }));
   b.env.forEach(({ o }) => add(o, taskFor(o)));
   ["call", "jour", "promesse", "relance", "hot", "problem", "veille"].forEach(k => (b[k] || []).forEach(({ o, t }) => add(o, t)));
   const wa = svData ? svAlerts().length : 0;
@@ -4062,7 +4096,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 181; // même numéro que willshop-vN dans sw.js
+const APP_V = 182; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
