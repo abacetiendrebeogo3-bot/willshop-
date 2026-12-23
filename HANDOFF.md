@@ -447,3 +447,6 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Jour J (`jourJ(o)`) : le client a donné un jour précis (lundi…dimanche, demain, jj/mm) et c'est aujourd'hui → carte en tête toute la journée tant que la commande n'est pas Livrée/Annulée (ou réponse « non / plus tard / stop » du jour).
 - Doublons : `tel8` (8 derniers chiffres), `doublons(o)` ; une seule carte par numéro dans Aujourd'hui + encadré « ⚠️ N commandes de ce numéro ». Liste Commandes : « ⚠️ N commandes de ce numéro ».
 - `livProche(o)` : livraison faite aujourd'hui ou hier dans le même quartier à un autre numéro → avertissement sur la carte.
+
+### 2 quinquies · v181 (23/12)
+- Réponse « 📵 Pas en ligne pour le moment » (code `hors`, jeton `Rép dd/mm HHhMM hors`) dans toutes les listes de réponses. `horsRevient` : la carte revient 2 h après si avant 20 h, sinon le lendemain (tâche relance « Pas en ligne à HHhMM : réessaie »). Ne compte pas dans `nbRien`.
