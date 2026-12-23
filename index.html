@@ -496,6 +496,14 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-pill{display:inline-block;padding:5px 11px;border-radius:99px;font-size:13px;font-weight:700;background:#2f7d3a1a;color:#2f7d3a}
 .v2-task .v2-pill{background:rgba(255,255,255,.18);color:#fff}
 .v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
+.oc-ban{display:flex;justify-content:space-around;text-align:center;background:#fff;border-left:5px solid #2f7d3a;border-radius:16px;padding:12px;margin:10px 0}.oc-ban b{display:block;font-size:26px;color:#2f7d3a}.oc-ban span{font-size:13px;color:#56655b}
+.oc-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.oc-t{background:#fff;color:inherit;font:inherit;text-align:left;border:2px solid transparent;border-top:5px solid var(--c);border-radius:14px;padding:10px 12px;cursor:pointer;min-height:86px}
+.oc-t{white-space:normal;min-width:0;overflow-wrap:anywhere}.oc-t.w>span:first-child{flex:1;min-width:0}.oc-m{flex:none;white-space:nowrap}
+.oc-t.w{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;gap:8px}.oc-t.on{border-color:var(--c);box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.oc-t b{font-size:28px;line-height:1.1;display:block;color:var(--c)}.oc-t>span>span{font-size:14px;font-weight:700}.oc-t small{display:block;font-size:12px;color:#56655b;font-weight:400}
+.oc-m{text-align:right;font-size:12px;color:#56655b}.oc-m strong{display:block;font-size:18px;color:#1d2b1f}
+.oc-lt{font-weight:800;font-size:16px;margin:6px 2px 8px;scroll-margin-top:70px}
 .tc-p{display:inline-block;padding:7px 13px;border-radius:99px;font-size:14px;font-weight:800}
 .tc-ro{background:#d63a2f;color:#fff;animation:tcb 1s steps(2,start) infinite}.tc-jj{background:#fff;color:#d63a2f;animation:tcb 1s steps(2,start) infinite}
 .tc-ja{background:#ffd23f;color:#3a2c00}.tc-or{background:linear-gradient(135deg,#f6d365,#c9971c);color:#3a2700}.tc-ve{background:#fff;color:#2f7d3a}
@@ -1567,7 +1575,53 @@ function renderTodo() {
       <div class="list grid">${b[g.k].map(card).join("")}</div></section></div>` : empty("Toutes les commandes sont à jour. Les nouvelles apparaîtront ici automatiquement.")}
     ${totalProm > 0 ? `<div style="margin-top:16px;text-align:center"><button class="btn small" data-tabgo="orders" data-filter="promesses">🤝 Voir toutes les promesses enregistrées (${totalProm})</button></div>` : ""}`;
 }
+/* 23/12 : onglet Commandes de la Direction dessiné par Wilfried : bandeau des livrées + 5 cases à toucher, la liste s'ouvre dessous.
+   Chaque commande est dans UNE seule case (ou dans Livrées / Annulées / Problèmes / Autres, repliées en bas). */
+const O_CASES = [
+  ["liv", "🛵", "En livraison", "confirmées pour aujourd'hui", "#2f7d3a"],
+  ["conf", "🔴", "À confirmer", "jamais appelés", "#d63a2f"],
+  ["rel", "🟡", "À relancer", "contactés, pas de réponse claire", "#c99a00"],
+  ["prom", "📅", "Promesses", "ont choisi une date plus tard", "#2b6cb0"],
+  ["pros", "👤", "Prospects", "numéro laissé, pas de commande", "#6b7a6d"]
+];
+const O_FOLD = [["pb", "⚠️ Problèmes"], ["livr", "✅ Livrées"], ["annul", "✖️ Annulées"], ["autre", "Autres"]];
+function oCaseOf(o) {
+  if (is(o, /^annul/i)) return "annul";
+  if (is(o, /^livr/i)) return "livr";
+  if (isPromise(o)) return isPromiseDue(o) ? "conf" : "prom";
+  if (isProspect(o)) return "pros";
+  const dd = deliveryDate(o), t0 = today();
+  if (isToDeliver(o)) return is(o, /^en livr/i) || !dd || dd <= t0 ? "liv" : "prom";
+  if (isProblem(o)) return "pb";
+  if (is(o, /^nouv/i)) { if (jourFutur(o)) return "prom"; return rsLast(o) || rsSent(o) ? "rel" : "conf"; }
+  return "autre";
+}
+let oCase = store("ws_ocase") || "conf";
+function renderCases() {
+  if (filter === "conf" || filter === "nodriver") oCase = "liv"; else if (filter === "promesses") oCase = "prom"; else if (filter === "pro") oCase = "pros"; else if (filter === "nouv") oCase = "conf";
+  filter = "all";
+  const t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY), q = query.trim().toLowerCase();
+  const livJ = orders.filter(o => is(o, /^livr/i) && o.livreeLe && sameDay(o.livreeLe, t0)).length, livS = orders.filter(o => is(o, /^livr/i) && o.livreeLe && o.livreeLe >= lun).length;
+  const by = {}; orders.forEach(o => { const k = oCaseOf(o); (by[k] = by[k] || []).push(o); });
+  const uniq = l => { const vu = new Set(); return l.filter(o => { const k = tel8(o) || "r" + o.row; if (vu.has(k)) return false; vu.add(k); return true; }); }; // un numéro = une carte
+  const srt = l => l.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
+  const net = uniq(by.liv || []).reduce((n, o) => n + (Number(o.prix) || 0) - (o.livreur && !/wilfried|moi|boss/i.test(o.livreur) ? fraisDef(o) : 0), 0);
+  const card = o => orderCard(o, { task: taskFor(o) });
+  const tile = ([k, ic, t, d, c], i) => { const n = uniq(by[k] || []).length;
+    return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase && !q ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
+  const cur = O_CASES.find(x => x[0] === oCase) || O_CASES[1];
+  let liste;
+  if (q) { const r = srt(orders.filter(o => [o.tel, o.lieu, o.produit, o.zone, o.livreur, o.nom].join(" ").toLowerCase().includes(q))); liste = `<div class="oc-lt">Résultats (${r.length})</div><div class="list grid">${r.length ? r.slice(0, 80).map(card).join("") : empty("Aucun client trouvé.")}</div>`; }
+  else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
+  const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
+  return `<h1>Commandes</h1>${iaHtml()}
+    <div class="oc-ban"><div><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></div><div><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></div></div>
+    <div class="oc-g">${O_CASES.map(tile).join("")}</div>
+    <input class="search" id="q" type="search" placeholder="🔍 Numéro, quartier, produit…" value="${esc(query)}" aria-label="Chercher" style="margin:12px 0">
+    ${liste}${q ? "" : `<div style="margin-top:18px">${fold}</div>`}`;
+}
 function renderOrders() {
+  if ((realRole || role) === "ceo") return renderCases();
   if (ordersMode !== "all") return renderTodo();
   const q = query.trim().toLowerCase();
   const list = orders.filter(FILTERS[filter][1]).filter(o => !q || [o.tel, o.lieu, o.produit, o.zone, o.livreur].join(" ").toLowerCase().includes(q)).sort((a, b) => (b.date || 0) - (a.date || 0));
@@ -3248,6 +3302,7 @@ function bind() {
     setTimeout(() => { b.textContent = label; }, 1500);
   });
   view.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
+  view.querySelectorAll("[data-ocase]").forEach(b => b.onclick = () => { oCase = b.dataset.ocase; store("ws_ocase", oCase); query = ""; render(); const l = view.querySelector(".oc-lt"); if (l) l.scrollIntoView({ behavior: "smooth", block: "start" }); });
   bindV2();
   view.querySelectorAll("[data-step-go]").forEach(b => b.onclick = () => { salesStep = Math.min(+b.dataset.stepGo, SALES_STEPS.length); if (salesStep >= SALES_STEPS.length) store("ws_dayDone", dayKey()); window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-task]").forEach(b => b.onclick = () => taskDone(b.dataset.task, "matin", "", "Statuts notés ✓"));
@@ -4097,7 +4152,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 184; // même numéro que willshop-vN dans sw.js
+const APP_V = 185; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
