@@ -1431,7 +1431,7 @@ function sheetHtml() {
       else if (t && t.k === "assign") next = drvChoices();
       else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}<button class="linkb" data-sskip>Déjà fait autrement (appel, vocal…)</button>`;
       else if (isToDeliver(o) && !o.livreur) next = drvChoices();
-      body = `${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
+      body = `${peutDeja(o) ? `<button class="bigb" data-deja="${o.row}" style="margin-bottom:10px;background:#2f7d3a;color:#fff">✅ Il a déjà pris</button>` : ""}${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
           : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>${(realRole || role) === "ceo" ? `<button class="btn" data-sv="fix" style="width:100%;margin-top:10px">✏️ Corriger la commande (produit, quantité, montant)</button>` : ""}`;
@@ -3453,6 +3453,7 @@ function bind() {
   view.querySelectorAll("[data-libre]").forEach(b => b.onclick = () => taskDone("libre", b.dataset.libre, "", "Tâche faite ✓"));
   view.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => { const h = b.dataset.cr; window.open("https://wa.me/?text=" + encodeURIComponent(crText(h)), "_blank"); setTimeout(() => taskDone("cr", h, "", "Compte-rendu de " + h + " h noté ✓"), 600); });
   view.querySelectorAll("[data-dort]").forEach(a => a.addEventListener("click", () => { const o = orders.find(x => x.row === +a.dataset.dort); if (o) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); rsAsk(o, t); }, 400); } }));
+  view.querySelectorAll("[data-deja]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.deja); if (o) dejaAsk(o); });
   view.querySelectorAll("[data-rsask]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.rsask); if (o) rsAsk(o, taskFor(o)); });
   view.querySelectorAll("[data-rsr]").forEach(b => b.onclick = e => { e.stopPropagation(); const o = orders.find(x => x.row === +b.dataset.rsr); if (o) rsRes(o, b.dataset.k); });
   view.querySelectorAll("[data-rsw]").forEach(a => a.addEventListener("click", () => { const o = orders.find(x => x.row === +a.dataset.rsw); if (o) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); window.scrollTo(0, 0); }, 400); } }));
@@ -3695,17 +3696,35 @@ function alerteDbl(o) {
 }
 // jour J : il a donné un jour précis, c'est aujourd'hui → urgent toute la journée tant que rien n'est noté
 const jourJ = o => { if (!ouvert(o) || !o.jour || /aujourd/i.test(o.jour) || !/demain|\d{1,2}\/\d|^(lun|mar|mer|jeu|ven|sam|dim)/i.test(o.jour.trim())) return false; const dd = deliveryDate(o); if (!dd || !sameDay(dd, today())) return false; const r = rsLast(o); return !(r && r.d === stampLabel() && ["non", "plus", "stop"].includes(r.k)); };
+// 23/12 : « Il a déjà pris » (produit parti avant que ce soit noté). Argent déjà compté → rien ne bouge dans les caisses.
+const peutDeja = o => (realRole || role) === "ceo" && !is(o, /^(livr|annul)/i);
+function dejaAsk(o) {
+  cvCtx = {};
+  cvOpen(`<h2>L'argent est déjà compté ?</h2><p>${esc(nomCli(o))} · ${esc(o.produit)} · ${F(o.prix)}</p>
+    <button class="cv-sort" style="background:#2f7d3a;color:#fff" id="djOui">Oui, déjà compté<br><small>Livrée hier. Rien n'est ajouté ni retiré.</small></button>
+    <button class="cv-sort" style="margin-top:8px" id="djNon">Non, pas encore<br><small>L'argent sera rangé dans les caisses.</small></button>
+    <div id="djPay"></div><p class="ghint">📦 Dans les deux cas, le produit sort du stock.</p>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
+  const $ = id => document.getElementById(id), extra = isPromise(o) ? { type: "commande" } : {};
+  $("djOui").onclick = e => { e.stopPropagation(); cvClose(); rsQuiet(o); sh = null;
+    const h = new Date(Date.now() - DAY);
+    change(o, Object.assign({ statut: "Livrée", livreeLe: h, payeLe: o.payeLe || h, payePar: o.payePar || myName, paiement: o.paiement || "Déjà compté", remisLe: o.payeLe ? o.remisLe : h }, extra), Object.assign({ deja: "1", statut: "Livrée" }, extra), "✅ Livrée. L'argent n'a pas bougé."); };
+  $("djNon").onclick = e => { e.stopPropagation(); rsQuiet(o);
+    if (o.payeLe) { cvClose(); sh = null; return change(o, Object.assign({ statut: "Livrée", livreeLe: new Date() }, extra), Object.assign({ statut: "Livrée", livreeLe: "now" }, extra), "✅ Livrée (déjà payée)"); }
+    $("djPay").innerHTML = `<p class="ghint" style="margin:10px 0 4px">Il a payé comment ?</p><div class="cv-ch">${PAIEMENTS.map(m => `<button data-djm="${m}">${m}</button>`).join("")}</div>`;
+    $("djPay").querySelectorAll("[data-djm]").forEach(b => b.onclick = ev => { ev.stopPropagation(); cvClose(); sh = null; delivered(o, b.dataset.djm, extra); }); };
+}
 function cliCard(o, t) {
   const ty = rsType(o, t), TY = { cmd: t && ["jour", "veille"].includes(t.k) ? "Livraison" : "Commande", rel: "Relance", fid: "Fidélisation" }[ty];
   const jf = jourFutur(o), n = nbContacts(o), rs = rsSent(o), w = waNumber(o.tel), msg = isPromise(o) ? msgForPromesse(o) : t && t.msg ? msgFor(o, t) : "";
   const ou = [o.lieu, o.zone && !/^ouaga/i.test(o.zone) && o.zone !== o.lieu ? o.zone : ""].filter(Boolean).join(", ");
   const cell = (ic, v) => `<div class="tc-c"><span>${ic}</span><b>${v}</b></div>`;
   const jj = jourJ(o), nr = n;
-  const badge = jj ? `<span class="tc-p tc-jj">🚨 Jour J : il a choisi aujourd'hui</span>` : ty === "fid" ? `<span class="tc-p tc-or">⭐ Fidélisation</span>` : ty === "rel" ? `<span class="tc-p tc-ja">🔁 Relance${nr ? " · déjà " + nr + " fois" : ""}</span>` : TY === "Livraison" ? `<span class="tc-p tc-ve">🛵 Livraison</span>` : `<span class="tc-p tc-ro">🔴 Nouvelle commande</span>`;
+  const badge = jj ? `<span class="tc-p tc-jj">🚨 Jour J : il a choisi aujourd'hui</span>` : ty === "fid" ? `<span class="tc-p tc-or">⭐ Fidélisation</span>` : ty === "rel" ? `<span class="tc-p tc-ja">🔁 Relance${nr ? " · déjà " + nr + " fois" : ""}</span>` : TY === "Livraison" ? `<span class="tc-p tc-ve">🛵 Livraison</span>` : n || rs ? `<span class="tc-p tc-ja">🛒 Commande déjà contactée</span>` : `<span class="tc-p tc-ro">🔴 Nouvelle commande</span>`;
   return { k: "o" + o.row, badge, t: `${TY} de ${esc(o.produit)}`, l: `${TY} · ${esc(nomCli(o))}${o.lieu ? " · " + esc(o.lieu) : ""}`, i: esc(nomCli(o)), main: `<div class="tc-g">${cell("📱", esc(o.tel || "?"))}${cell("📍", ou ? esc(ou) : "Quartier ?")}${cell("📅", o.jour ? esc(o.jour.toLowerCase()) + (jf ? " (pas avant)" : "") : "Jour ?")}${cell("💰", nF(o.prix))}</div>
     ${alerteDbl(o)}<div class="tc-h">${rs ? "✓ " + (n > 1 ? "Contacté " + n + " fois · " : "") + "envoyé à " + esc(rs.h) + " : dis sa réponse" : n ? "📞 Déjà contacté " + n + " fois" + (rsLast(o) ? " · dernier : " + esc(rsLastTxt(o)) : "") : "🆕 Jamais contacté : 1er contact"}${t && t.label && !rs ? " · " + esc(t.label) : ""}</div>
     <div class="tc-b"><a class="v2-big" href="${w ? "tel:+" + w : "tel:" + esc(o.tel)}" data-rsw="${o.row}">📞 Appeler</a><a class="v2-big" style="background:#1faa53" href="${esc(waLink(o.tel, msg))}" target="_blank" rel="noopener" data-rsw="${o.row}">💬 WhatsApp</a></div>
-    <button class="v2-big tc-q" data-rsask="${o.row}">Qu'est-ce qu'il a dit ?</button>` };
+    <button class="v2-big tc-q" data-rsask="${o.row}">Qu'est-ce qu'il a dit ?</button>${peutDeja(o) ? `<button class="v2-fait" style="display:block;width:100%;border:2px solid rgba(255,255,255,.6);border-radius:99px;padding:11px;margin-top:8px;text-decoration:none;font-weight:800;color:#fff" data-deja="${o.row}">✅ Il a déjà pris</button>` : ""}` };
 }
 function todayTasks() {
   const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));

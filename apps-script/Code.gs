@@ -3502,6 +3502,8 @@ function api(action, cred, p) {
       var allowed = FIELDS[role], patch = (p && p.patch) || {};
       var before = sh2.getRange(row, 1, 1, 26).getDisplayValues()[0], wasDelivered = /^livr/i.test(before[8]);
       var client = before[6], notes = [], paidNow = false;
+      // 23/12 « Il a déjà pris » + argent déjà compté : Livrée (datée d'hier), le stock sort, rien dans les caisses. Direction seule.
+      var deja = patch.deja !== undefined; if (deja) { if (role !== "ceo") throw new Error("Réservé à la direction"); delete patch.deja; delete patch.livreeLe; delete patch.paye; delete patch.paiement; patch.statut = "Livrée"; }
       // « paye » : le client a payé (mode = Espèces / Orange Money / Moov Money)
       if (patch.paye !== undefined) {
         var mode = String(patch.paye).slice(0, 30);
@@ -3517,6 +3519,15 @@ function api(action, cred, p) {
         sh2.getRange(row, allowed[k]).setValue(v);
       });
       sh2.getRange(row, 18).setValue(me.nom + " · " + stamp_());
+      if (deja) {
+        var hier = Utilities.formatDate(new Date(Date.now() - 86400000), "GMT", "dd/MM/yyyy HH:mm:ss");
+        sh2.getRange(row, 17).setValue(hier);
+        if (!before[18]) { sh2.getRange(row, 16).setValue("Déjà compté"); sh2.getRange(row, 19, 1, 3).setValues([[hier, me.nom, hier]]); }
+        // ligne à 0 F : la répartition automatique (caisAuto_) voit cette vente comme déjà rangée et ne la touche plus
+        var idD = caisId_(row, client);
+        if (!caisMv_().some(function (x) { return x.id === idD; })) { var mshD = caisMvSheet_(); mshD.getRange(mshD.getLastRow() + 1, 1, 1, 8).setValues([[stamp_(), idD, before[1], "Moi", "Entrée", 0, "Déjà compté (a pris avant), rien ajouté", me.nom]]); }
+        notes.push("Il avait déjà pris · argent déjà compté");
+      }
       if (paidNow) try { agentDejaAdd_(row, before, patch.prix); } catch (e) {}
       if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + (patch.prix || before[3]) + " F en " + patch.paiement : ""));
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
