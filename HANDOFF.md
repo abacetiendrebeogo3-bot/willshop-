@@ -450,3 +450,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 
 ### 2 quinquies · v181 (23/12)
 - Réponse « 📵 Pas en ligne pour le moment » (code `hors`, jeton `Rép dd/mm HHhMM hors`) dans toutes les listes de réponses. `horsRevient` : la carte revient 2 h après si avant 20 h, sinon le lendemain (tâche relance « Pas en ligne à HHhMM : réessaie »). Ne compte pas dans `nbRien`.
+
+### 2 quinquies · v182 (23/12)
+- `msgCas(o,t)` : textes WhatsApp validés par Wilfried (jour J promesse / jour J déjà contacté, nouvelle commande aujourd'hui ou autre jour, veille, relances 1-2-3 selon les jetons J+n/Rel, fidélisation J+3 et J+25). `taskFor` = enveloppe de `taskFor0`. Prospects et promesses gardent leurs anciens textes.
+- Lien photo en fin de message (jour J + relances) : pages statiques `p/green-mask/` et `p/kit-barbe/` (og:image = media). Nouveau produit = ajouter une page + une ligne dans `PHOTO_P`.
