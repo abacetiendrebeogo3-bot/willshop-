@@ -3705,12 +3705,13 @@ function cvTr(first) {
     <button class="v2-big" data-cv="oktr">Déplacer</button><button class="cv-x" data-cv="close">Annuler</button>`);
 }
 function cvMove(k, type) {
-  cvCtx = { k, type };
+  cvCtx = { k, type, jr: 1 };
   cvOpen(`<h2>${type === "entree" ? "Entrée dans" : "Sortie de"} la caisse ${k}</h2><p class="v2-mini" style="font-size:14px">Solde : ${nF(caisses.soldes[k] || 0)}</p>
     ${type === "entree" ? `<div class="cv-ch">${CV.map(([c, i]) => `<button class="${c === k ? "on" : ""}" data-cvk="${c}">${i} ${c}</button>`).join("")}</div>` : ""}
     <label>Montant</label><input id="cvMt" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 3 000">
     <label>Motif</label><div class="cv-ch">${(type === "entree" ? ["Départ", "Apport perso"] : CVMOT[k]).map(m => `<button data-cvm="${esc(m)}">${esc(m)}</button>`).join("")}</div>
     <input id="cvMo" style="margin-top:8px" autocomplete="off" placeholder="ou écris le motif" maxlength="120">
+    ${k === "Pub" && type !== "entree" ? `<label style="margin-top:10px">C'est pour combien de jours de pub ?</label><div class="cv-ch">${[1, 2, 3, 4, 5, 7].map(n => `<button class="${n === 1 ? "on" : ""}" data-cvjr="${n}">${n} j</button>`).join("")}</div>` : ""}
     <button class="v2-big" data-cv="okmove">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
   setTimeout(() => { const i = document.getElementById("cvMt"); if (i) i.focus(); }, 50);
 }
@@ -3753,6 +3754,7 @@ async function cvClick(e) {
   if (b.dataset.cvq) { const it = cvCtx.items.map(x => ({ ...x })); it[0].q = Math.max(1, Math.min(50, it[0].q + +b.dataset.cvq)); return cvRep(cvCtx.o, it); }
   if (b.dataset.cvm) { document.getElementById("cvMo").value = b.dataset.cvm; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvk) return cvMove(b.dataset.cvk, "entree");
+  if (b.dataset.cvjr) { cvCtx.jr = +b.dataset.cvjr; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (b.dataset.cvtrd) { cvCtx.de = b.dataset.cvtrd; if (cvCtx.vers === cvCtx.de) cvCtx.vers = ""; return cvTr(); }
   if (b.dataset.cvtrv) { cvCtx.vers = b.dataset.cvtrv; return cvTr(); }
   if (b.dataset.tn) return tnClick(b);
@@ -3783,7 +3785,7 @@ async function cvClick(e) {
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), mo = document.getElementById("cvMo").value.trim(), k = cvCtx.k;
     if (!v) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris le motif");
     if (cvCtx.type !== "entree" && v > (caisses.soldes[k] || 0)) return toast("❌ Refusé : la caisse " + k + " n'a que " + F(caisses.soldes[k] || 0));
-    cvFast("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée");
+    cvFast("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo + (k === "Pub" && cvCtx.type !== "entree" ? " · " + cvCtx.jr + (cvCtx.jr > 1 ? " jours" : " jour") : "") }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée");
     return;
   }
   if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); cvFast("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30"); return; }
@@ -3794,15 +3796,15 @@ async function cvClick(e) {
 function cvDefi() {
   const d = caisses && caisses.defi; if (!d) return "";
   const c1 = d.serie >= 30, c2 = d.fonds >= 50000, c3 = d.moy >= 5, j = Math.min(30, d.serie), choisie = d.idees.some(x => x.s === "choisie");
-  return `<section class="v2-card cv-df"><div class="v2-lab">🎯 Défi 30 jours</div><div class="v2-mid">Jour ${j}<small> / 30</small></div><div class="v2-jauge"><i style="width:${j / 30 * 100}%"></i></div>
+  return `<section class="v2-card cv-df"><div class="v2-lab">🎯 Défi 30 jours</div><div class="v2-mid">🔥 Jour ${j}<small> sur 30</small></div><div class="v2-jauge"><i style="width:${j / 30 * 100}%"></i></div>
     <div style="margin-top:6px"><div class="v2-line"><span>${c1 ? "✅" : "⏳"} Pub sans coupure</span><b class="${c1 ? "v2-plus" : "v2-moins"}">${d.serie} j d'affilée</b></div>
     <div class="v2-line"><span>${c2 ? "✅" : "⏳"} Fonds (stock + pub)</span><b class="${c2 ? "v2-plus" : "v2-moins"}">${nN(d.fonds)} / 50 000</b></div>
     <div class="v2-line"><span>${c3 ? "✅" : "⏳"} Ventes / jour (7 j)</span><b class="${c3 ? "v2-plus" : "v2-moins"}">${String(d.moy).replace(".", ",")} / 5 kits</b></div>
     <div class="v2-line"><span>${d.noteAuj ? "✅" : "📝"} Jours où tout a été noté</span><b class="${(d.note || 0) >= 30 ? "v2-plus" : "v2-moins"}">${d.note || 0} / 30</b></div></div>
     ${d.noteAuj ? "" : `<button class="cv-sort" style="background:#111;color:#fff" data-tn="fin">✅ Tout est noté aujourd'hui</button>`}
     ${d.vert ? `<div class="v2-pill" style="display:block;text-align:center;padding:10px;margin-top:10px">🔓 Étape suivante débloquée : tu peux ajouter UN nouveau produit</div>` : ""}
-    <div class="v2-lab" style="margin-top:14px">Ce soir : la pub a tourné aujourd'hui ?</div>
-    <div class="cv-on"><button class="${d.pubAuj === 1 ? "on" : ""}" data-cvpub="1">✓ Oui</button><button class="${d.pubAuj === 0 ? "on" : ""}" data-cvpub="0">✕ Non</button></div></section>
+    ${(d.sansJours || []).map(x => `<div class="cv-bx" style="margin-top:12px"><p style="margin:0 0 6px">📣 Ta pub de <b>${F(x.m)}</b> du ${esc(x.d.slice(0, 5))} : c'est pour combien de jours ?</p><div class="cv-ch">${[1, 2, 3, 4, 5, 7].map(n => `<button data-cvpj="${x.r}|${n}">${n} j</button>`).join("")}</div></div>`).join("")}
+    <p class="v2-mini" style="margin-top:10px">Le compteur avance tout seul : note chaque paiement Facebook dans la caisse Pub (Sortir), avec le nombre de jours.</p></section>
   <section class="v2-card"><div style="display:flex;justify-content:space-between;gap:8px"><div class="v2-lab">💡 Boîte à idées</div><span class="v2-mini" style="margin:0">${d.vert ? "🔓 ouverte" : "🔒 jusqu'au jour 30"}</span></div>
     ${d.idees.map(x => `<div class="v2-line"><span style="flex:1">${esc(x.t)}<br><span class="v2-mini" style="margin:0">${esc(x.d)}${x.s === "choisie" ? " · ✅ choisie" : x.s === "gardée" ? " · gardée" : ""}</span></span>${d.vert && !choisie ? `<button class="cv-sort" style="width:auto;padding:8px 14px;margin:0;background:#111;color:#fff" data-cvidee="${x.i}">Choisir</button>` : x.s === "verrouillée" ? "🔒" : ""}</div>`).join("")}
     <button class="v2-big" data-cv="idee">J'ai une idée</button></section>`;
@@ -3811,6 +3813,12 @@ function bindCvDefi() {
   view.querySelectorAll("[data-cvpub]").forEach(b => b.onclick = async () => {
     const oui = b.dataset.cvpub === "1"; b.disabled = true;
     try { caisses = await api("defiPub", { oui }, 1); toast(oui ? "✅ Jour " + caisses.defi.serie + " validé" : "Série remise à 0. On repart demain 💪"); }
+    catch (e) { toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); }
+    render();
+  });
+  view.querySelectorAll("[data-cvpj]").forEach(b => b.onclick = async () => {
+    const [r, n] = b.dataset.cvpj.split("|").map(Number); b.disabled = true;
+    try { caisses = await api("pubJours", { r, jours: n }, 1); toast("✅ Pub notée pour " + n + " jour" + (n > 1 ? "s" : "") + " · Jour " + Math.min(30, caisses.defi.serie) + " sur 30"); }
     catch (e) { toast("⚠️ " + (e.message || "Pas de connexion. Réessaie.")); }
     render();
   });
@@ -4152,7 +4160,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 185; // même numéro que willshop-vN dans sw.js
+const APP_V = 186; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

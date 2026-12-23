@@ -3101,8 +3101,10 @@ function defiData_(reg, mv, soldes) {
     if (String(r[1]).trim()) pub[dj] = /^oui/i.test(r[1]) ? 1 : 0;
     if (/^oui/i.test(r[3]) && (!deb || ymd >= deb)) { note++; if (dj === today) noteAuj = true; }
   });
+  // 23/12 : la série vient des dépenses pub notées dans la caisse Pub (« · N jours »), plus de question le soir
+  var pj = pubJours_(mv, deb); Object.keys(pj.jours).forEach(function (j) { pub[j] = 1; });
   var serie = 0, d = new Date(now.getTime());
-  if (pub[today] === undefined) d.setUTCDate(d.getUTCDate() - 1); // pas encore répondu aujourd'hui : la série d'hier compte
+  if (pub[today] !== 1) d.setUTCDate(d.getUTCDate() - 1); // aujourd'hui pas encore couvert : la série d'hier compte
   for (var i = 0; i < 400; i++) {
     var j = jourStr_(d); if (deb && Utilities.formatDate(d, "GMT", "yyyy-MM-dd") < deb) break;
     if (pub[j] !== 1) break; serie++; d.setUTCDate(d.getUTCDate() - 1);
@@ -3113,7 +3115,20 @@ function defiData_(reg, mv, soldes) {
   var ish = defiSheet_("Idees", ["Date", "Idée", "Statut"]), inb = ish.getLastRow();
   var idees = inb < 2 ? [] : ish.getRange(2, 1, inb - 1, 3).getDisplayValues().map(function (r, x) { return { i: x + 2, d: String(r[0]).replace(/^'/, ""), t: r[1], s: r[2] }; });
   return { serie: serie, pubAuj: pub[today] === undefined ? null : pub[today], fonds: fonds, moy: moy, kitsAuj: Math.round((kj[today] || 0) * 10) / 10,
-    vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees, note: note, noteAuj: noteAuj };
+    vert: serie >= 30 && fonds >= 50000 && moy >= 5, idees: idees, note: note, noteAuj: noteAuj, sansJours: pj.sans, couvertJusqua: pj.fin };
+}
+// Dépenses pub (sorties de la caisse Pub notées par le boss) : « · N jour(s) » dans le motif = la pub tourne N jours à partir de la date.
+// Un jour futur ne compte qu'une fois arrivé (la série s'arrête à aujourd'hui). Sans « jours » : listées pour que l'app le demande une fois.
+function pubJours_(mv, deb) {
+  var jours = {}, sans = [], fin = "", today = Utilities.formatDate(new Date(), "GMT", "yyyy-MM-dd");
+  mv.forEach(function (x, i) {
+    if (x.k !== "Pub" || x.m >= 0 || x.id || x.par === "App" || x.par === "Claude" || /^(Déplacé|Écart|Nouvelle base|Correction|Refait|Retour)/.test(x.mo)) return;
+    var dj = String(x.d).slice(0, 10), ymd = dj.slice(6, 10) + "-" + dj.slice(3, 5) + "-" + dj.slice(0, 2); if (deb && ymd < deb) return;
+    var m = /·\s*(\d+)\s*jours?/i.exec(x.mo); if (!m) { sans.push({ r: i + 2, d: dj, m: -x.m, mo: x.mo }); return; }
+    var d0 = new Date(ymd + "T12:00:00Z");
+    for (var k = 0; k < Math.min(60, Number(m[1])); k++) { var dd = new Date(d0.getTime() + k * 86400000), y = Utilities.formatDate(dd, "GMT", "yyyy-MM-dd"); if (y > fin) fin = y; if (y <= today) jours[jourStr_(dd)] = 1; }
+  });
+  return { jours: jours, sans: sans.slice(-5), fin: fin };
 }
 // ---------- Bilan automatique de 21 h (18/12, lot 3) ----------
 // Une fois par jour, entre 21 h et 22 h (déclencheur agentTunnel, toutes les 5 min) : notification + message dans le fil Cédric de l'app.
@@ -3136,7 +3151,7 @@ function bilan21Texte_() {
     "\n📣 Pub dépensée : " + (pub ? f(pub) : "pas notée") + (pub && livrees ? " · " + f(Math.round(pub / livrees)) + " par vente livrée" : pub ? " · aucune vente livrée" : "") +
     "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🏠 Charges " + f(s.Charges) + " · 🌱 Croissance " + f(s.Croissance) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
   if (d) t += "\n\n🎯 Défi : jour " + Math.min(30, d.serie) + "/30 · fonds " + f(d.fonds) + " / 50 000 F · " + String(d.moy).replace(".", ",") + " kits/jour" +
-    (d.pubAuj === null ? "\n👉 Dis dans l'app si la pub a tourné aujourd'hui (écran Argent), sinon la série repart à 0." : "");
+    "";
   try {
     var dp = depPersoJour_(today);
     t += "\n\n🧾 Dépenses perso : " + (dp.tot ? f(dp.tot) + " (" + dp.n + ")" : "aucune notée") + (dp.hors.length ? "\n🔴 Sorties d'une autre caisse que Moi : " + dp.hors.join(", ") : "");
@@ -3687,10 +3702,17 @@ function api(action, cred, p) {
   }
 
   if (action === "caisses") { if (role !== "ceo") throw new Error("Réservé à la direction"); return caisData_(); }
-  if (action === "defiPub" || action === "ideeAdd" || action === "ideeChoix") {
+  if (action === "defiPub" || action === "pubJours" || action === "ideeAdd" || action === "ideeChoix") {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var lkd = LockService.getScriptLock(); lkd.waitLock(10000);
     try {
+      if (action === "pubJours") { // 23/12 : « c'est pour combien de jours ? » sur une dépense pub déjà notée
+        var pjs = caisMvSheet_(), pr = Math.round(Number(p.r) || 0), nj = Math.round(Number(p.jours) || 0);
+        if (pr < 2 || pr > pjs.getLastRow() || !(nj >= 1 && nj <= 60)) throw new Error("Réponse invalide");
+        var rv = pjs.getRange(pr, 1, 1, 8).getDisplayValues()[0]; if (rv[3] !== "Pub" || !/sortie/i.test(rv[4])) throw new Error("Ce n'est pas une dépense pub");
+        if (!/·\s*\d+\s*jours?/i.test(rv[6])) pjs.getRange(pr, 7).setValue(rv[6] + " · " + nj + (nj > 1 ? " jours" : " jour"));
+        return caisData_();
+      }
       if (action === "defiPub") { // « la pub a tourné aujourd'hui ? » (une ligne par jour, modifiable le jour même)
         var dsh = defiSheet_("Defi30", ["Date", "Pub a tourné", "Kits livrés du jour"]), today = jourStr_(new Date()), dn = dsh.getLastRow(), at = -1;
         if (dn > 1) dsh.getRange(2, 1, dn - 1, 1).getDisplayValues().forEach(function (r, x) { if (String(r[0]).replace(/^'/, "") === today) at = x + 2; });
