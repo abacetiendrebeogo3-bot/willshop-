@@ -468,3 +468,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ### 2 quinquies · v188 (23/12) · Code.gs à recoller
 - Fiche commande (Direction) : « ✏️ Corriger la commande » (sh.v = fix) : produit (choix des plus fréquents ou texte), quantité, montant payé, aperçu stock/caisses.
 - Code.gs update : si produit/qte changent sur une commande livrée (et qui le reste) → moveStock_ ancien +, nouveau − (« commande corrigée ») + journal. caisAuto_ lancé aussi quand produit/qte/prix changent sur une commande livrée ou payée (il refait les parts si < 3 jours).
+
+### 2 quinquies · v189 (23/12) · Code.gs recollé (Apps Script v120)
+- « 💵 Leonel m'a remis de l'argent » : fenêtre avec montant modifiable (attendu pré-rempli). Écart : « il me doit encore » / « gardé pour une livraison » (frais de la ligne choisie + écart, caisses refaites) / « je ne sais pas » (à vérifier) / « il rembourse » (en plus). Reste = propriété LIV_DETTE {livreur:{m,verif}} renvoyée dans caisData_().livDette, ajoutée à chezLiv() (donc retirée de « en main »). Le Journal garde attendu + motif.
+- Livreur au Livré : 1. donné par le client, 2. ce que tu gardes, « Tu remets à Wilfried : X F » en direct, 3. mode de paiement = validation.

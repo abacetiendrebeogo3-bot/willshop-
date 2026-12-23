@@ -3024,7 +3024,8 @@ function caisData_() {
   var reg = caisReg_(), mv = caisMv_(), so = caisSoldes_(mv), defi = null, env = null;
   try { env = envData_(); } catch (e) {}
   try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
-  return { reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, avance: caisAvance_(mv), defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  var livDette = {}; try { livDette = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_DETTE") || "{}"); } catch (e) {}
+  return { livDette: livDette, reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, avance: caisAvance_(mv), defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -3617,7 +3618,12 @@ function api(action, cred, p) {
     if (role !== "ceo") throw new Error("Réservé à la direction");
     var cmr = ss_().getSheetByName("Commandes"), nowR = stamp_(), nR = 0;
     (p.rows || []).forEach(function (l) { l = Number(l); if (l >= 2 && l <= cmr.getLastRow() && !String(cmr.getRange(l, 21).getDisplayValue()).trim()) { cmr.getRange(l, 21).setValue(nowR); nR++; } });
-    journal_(me.nom, "Argent reçu de " + String(p.livreur || "livreur") + " : " + Math.round(Number(p.montant) || 0) + " F (" + nR + " livraisons)", "", "", "");
+    // 23/12 : remise différente de l'attendu → reste gardé chez le livreur (LIV_DETTE), rien n'est effacé (tout est au Journal)
+    var prD = PropertiesService.getScriptProperties(), ld = {}; try { ld = JSON.parse(prD.getProperty("LIV_DETTE") || "{}"); } catch (e) {}
+    var lv = String(p.livreur || "livreur"), dn = Math.round(Number(p.dette) || 0);
+    if (dn) ld[lv] = { m: dn, verif: !!p.verif, at: nowR }; else delete ld[lv];
+    prD.setProperty("LIV_DETTE", JSON.stringify(ld));
+    journal_(me.nom, "Argent reçu de " + lv + " : " + Math.round(Number(p.montant) || 0) + " F (" + nR + " livraisons" + (p.attendu !== undefined && Number(p.attendu) !== Number(p.montant) ? ", attendu " + Math.round(Number(p.attendu)) + " F · " + String(p.motif || "").slice(0, 80) : "") + ")", "", "", "");
     return { ok: true, n: nR };
   }
   if (action === "stockMove") {

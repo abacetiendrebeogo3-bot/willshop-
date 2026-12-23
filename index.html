@@ -1867,7 +1867,7 @@ function driverCard(o) {
       <a class="btn small" href="${esc(waLink(o.tel, "Bonjour 👋 c'est le livreur WillShop pour ton " + (o.produit || "colis") + ". Je suis en route, tu es où exactement ?"))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
       <a class="btn small" href="${esc(mapLink(o))}" target="_blank" rel="noopener">${I_MAP} Itinéraire</a>
     </div>
-    ${p === "pay" ? `<div class="panel"><span class="eyebrow">Combien as-tu encaissé ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant encaissé" style="margin:6px 0 10px"><span class="eyebrow">Tes frais pour cette livraison ?</span><input class="field" id="drvFr${o.row}" type="number" inputmode="numeric" min="0" value="${fraisDef(o)}" aria-label="Tes frais" style="margin:6px 0 10px"><span class="eyebrow">Comment le client a payé ?</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
+    ${p === "pay" ? `<div class="panel"><span class="eyebrow">1. Combien le client t'a donné ?</span><input class="field" id="drvAmt${o.row}" type="number" inputmode="numeric" min="0" value="${o.prix || ""}" aria-label="Montant donné par le client" style="margin:6px 0 10px"><span class="eyebrow">2. Combien tu gardes pour toi (ta livraison) ?</span><input class="field" id="drvFr${o.row}" type="number" inputmode="numeric" min="0" value="${fraisDef(o)}" aria-label="Ce que tu gardes" style="margin:6px 0 10px"><div class="cv-al" id="drvRem${o.row}" data-drvrem="${o.row}" style="margin:0 0 12px;font-size:17px;background:#e9f5ec;color:#1d4d2a">Tu remets à Wilfried : <b>${F((o.prix || 0) - fraisDef(o))}</b></div><span class="eyebrow">3. Comment le client a payé ? (ça valide)</span><div class="opts">${PAIEMENTS.map(m => `<button class="btn ok wide" data-pay="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "fail" ? `<div class="panel"><span class="eyebrow">Pourquoi ça n'a pas marché ?</span><div class="opts">${MOTIFS.map(m => `<button class="btn small" data-fail="${esc(m)}">${m}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : p === "later" ? `<div class="panel"><span class="eyebrow">Nouveau jour de livraison</span><div class="opts">${next.map((d, i) => `<button class="btn small" data-later="${d.getTime()}">${i === 0 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase())} ${d.getDate()}</button>`).join("")}</div><button class="btn small ghost" data-act="close">Annuler</button></div>`
     : `<div class="big-actions">
@@ -3622,20 +3622,55 @@ function renderToday() {
 function chezLiv() {
   const deb = caisses && caisses.debut ? new Date(caisses.debut + "T00:00:00") : null, g = {};
   orders.filter(o => o.payeLe && !o.remisLe && drivers.includes(o.payePar) && !is(o, /^annul/i) && (!deb || o.payeLe >= deb))
-    .forEach(o => { const k = o.payePar; g[k] = g[k] || { n: k, m: 0, rows: [] }; g[k].m += (o.prix || 0) - fraisDef(o); g[k].rows.push(o.row); });
-  return Object.values(g).filter(x => x.m > 0);
+    .forEach(o => { const k = o.payePar; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += (o.prix || 0) - fraisDef(o); g[k].rows.push(o.row); });
+  // 23/12 : reste d'une remise incomplète (« il me doit encore » / « je ne sais pas »), gardé par le serveur (LIV_DETTE)
+  const dt = (caisses && caisses.livDette) || {};
+  Object.keys(dt).forEach(k => { const v = dt[k] || {}; if (!v.m) return; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += v.m; g[k].dette = v.m; g[k].verif = !!v.verif; });
+  return Object.values(g).filter(x => x.m !== 0);
 }
-async function remisBoss(n) {
+// 23/12 : « Leonel m'a remis » : montant modifiable. Écart → pourquoi : il doit encore / gardé pour une livraison / je ne sais pas.
+function remisBoss(n) {
   const x = chezLiv().find(y => y.n === n); if (!x) return;
-  try { await api("remisBoss", { livreur: n, rows: x.rows, montant: x.m }); orders.forEach(o => { if (x.rows.includes(o.row)) o.remisLe = new Date(); }); toast("✅ " + F(x.m) + " reçus de " + n); render(); }
-  catch (e) { banner("Pas enregistré : " + esc(e.message)); }
+  const ords = x.rows.map(r => orders.find(o => o.row === r)).filter(Boolean);
+  cvOpen(`<h2>💵 ${esc(n)} t'a remis combien ?</h2><p>L'app attend <b>${F(x.m)}</b> (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}${x.dette ? ", dont " + F(x.dette) + " qu'il devait déjà" : ""}).</p>
+    <input class="field" id="rmM" type="number" inputmode="numeric" min="0" value="${x.m}" style="font-size:22px;font-weight:800;text-align:center">
+    <div id="rmE"></div><button class="cv-sort" style="background:#2f7d3a;color:#fff;margin-top:10px" id="rmGo">✅ Valider</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  const $ = id => document.getElementById(id), inp = $("rmM"), box = $("rmE");
+  let why = "", rowK = "";
+  const draw = () => { const m = Math.round(+inp.value || 0), d = x.m - m;
+    if (!d) { box.innerHTML = `<p class="ghint">C'est le bon montant 👍</p>`; why = ""; return; }
+    const opts = d > 0 ? [["doit", `🕐 Il me doit encore ${F(d)}`], ...(ords.length ? [["frais", `🛵 Il les a gardés pour une livraison`]] : []), ["sais", "🤷 Je ne sais pas (à vérifier)"]] : [["plus", `💰 Il rembourse ce qu'il devait`], ["sais", "🤷 Je ne sais pas (à vérifier)"]];
+    if (!opts.some(o => o[0] === why)) why = "";
+    box.innerHTML = `<div class="cv-al" style="margin-top:10px">${d > 0 ? "⚠️ Il manque <b>" + F(d) + "</b>" : "➕ Il a remis <b>" + F(-d) + "</b> de plus"}. Pourquoi ?</div>
+      <div class="cv-ch" style="display:grid;gap:6px;margin-top:6px">${opts.map(([k, l]) => `<button data-rmw="${k}" style="${why === k ? "outline:3px solid #2f7d3a" : ""}">${l}</button>`).join("")}</div>
+      ${why === "frais" ? `<p class="ghint" style="margin:8px 0 4px">Pour quelle livraison ? Ses frais montent de ${F(d)}.</p><div class="cv-ch" style="display:grid;gap:6px">${ords.map(o => `<button data-rmr="${o.row}" style="${rowK == o.row ? "outline:3px solid #2f7d3a" : ""}">${esc(nomCli(o))} · ${esc(o.lieu || o.produit)} · frais ${F(fraisDef(o))}</button>`).join("")}</div>` : ""}`;
+    box.querySelectorAll("[data-rmw]").forEach(b => b.onclick = e => { e.stopPropagation(); why = b.dataset.rmw; draw(); });
+    box.querySelectorAll("[data-rmr]").forEach(b => b.onclick = e => { e.stopPropagation(); rowK = b.dataset.rmr; draw(); }); };
+  inp.oninput = draw; draw();
+  $("rmGo").onclick = async e => { e.stopPropagation(); const m = Math.round(+inp.value || 0), d = x.m - m;
+    if (d && !why) return toast("Dis pourquoi il y a un écart");
+    if (why === "frais" && !rowK) return toast("Choisis la livraison");
+    let dette = 0, verif = false, motif = "";
+    if (d > 0 && why === "doit") { dette = d; motif = "il doit encore " + F(d); }
+    else if (why === "sais") { dette = d; verif = true; motif = "écart de " + F(Math.abs(d)) + " à vérifier"; }
+    else if (d < 0 && why === "plus") { dette = d; motif = "remis " + F(-d) + " de plus"; }
+    else if (why === "frais") motif = "frais de la ligne " + rowK + " +" + F(d);
+    cvClose();
+    try {
+      if (why === "frais") { const o = orders.find(y => y.row === +rowK), nf = fraisDef(o) + d; await change(o, { frais: nf }, { frais: nf }, ""); }
+      await api("remisBoss", { livreur: n, rows: x.rows, montant: m, attendu: x.m, dette, verif, motif });
+      orders.forEach(o => { if (x.rows.includes(o.row)) o.remisLe = new Date(); });
+      caisses.livDette = caisses.livDette || {}; caisses.livDette[n] = { m: dette, verif };
+      toast("✅ " + F(m) + " reçus de " + n + (dette > 0 ? " · il doit encore " + F(dette) : "")); render(); load(true);
+    } catch (er) { banner("Pas enregistré : " + esc(er.message)); }
+  };
 }
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
   return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
   <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0)) : "?"} <small>F</small></div>
-    ${chezLiv().map(x => `<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div><button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">✅ ${esc(x.n)} m'a remis ${F(x.m)}</button>`).join("")}
+    ${chezLiv().map(x => `<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div>${x.dette ? `<div class="v2-mini" style="color:#8a5a00">dont ${F(x.dette)} ${x.dette > 0 ? "qu'il te doit d'une remise d'avant" : "remis en trop"}${x.verif ? " · ⚠️ à vérifier" : ""}</div>` : ""}<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">💵 ${esc(x.n)} m'a remis de l'argent</button>`).join("")}
     <div class="v2-mini">= le total de tes 6 caisses${chezLiv().length ? ", moins l'argent encore chez le livreur" : ""}. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
     <form class="v2-form" id="v2Caisse" style="flex-wrap:wrap"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Espèces" aria-label="Espèces en main" style="flex:1 1 40%"><input id="v2CaisseOm" inputmode="numeric" autocomplete="off" placeholder="Orange Money" aria-label="Orange Money" style="flex:1 1 40%"><button class="v2-big" style="flex:1 1 100%">💵 Compter mon argent</button></form></section>
   <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Ventes payées aujourd'hui</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub du jour</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div>${m.pubT === null ? `<div class="v2-mini">pas notée : + → Dépense pub</div>` : ""}</div></div>
@@ -4050,6 +4085,7 @@ async function tnClick(b) {
 function bindCv() {
   bindCvDefi();
   view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
+  view.querySelectorAll("[data-drvrem]").forEach(el => { const r = el.dataset.drvrem, a = document.getElementById("drvAmt" + r), f = document.getElementById("drvFr" + r); const up = () => { const v = Math.round(+a.value || 0) - Math.round(+f.value || 0); el.innerHTML = "Tu remets à Wilfried : <b>" + F(v) + "</b>"; }; if (a) a.oninput = up; if (f) f.oninput = up; });
   view.querySelectorAll("[data-remisb]").forEach(b => b.onclick = () => remisBoss(b.dataset.remisb));
   view.querySelectorAll("[data-cvtr]").forEach(b => b.onclick = () => cvTr(1));
   view.querySelectorAll("[data-cvs]").forEach(b => b.onclick = () => b.dataset.cvs === "Moi" ? envOpen() : cvMove(b.dataset.cvs, "sortie"));
@@ -4182,7 +4218,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 188; // même numéro que willshop-vN dans sw.js
+const APP_V = 189; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
