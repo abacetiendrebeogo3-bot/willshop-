@@ -480,3 +480,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Sous les 5 cases (dortData / dortCard). Compte : À confirmer, À relancer, Promesses, Prospects ; un numéro = une fois ; numéros avec une commande confirmée / en route exclus. Argent = prix − frais livreur (fraisDef).
 - Scénarios 1 sur 5 et 2 sur 5 ; 3e ligne « Ton rythme » seulement à partir de 30 clients contactés (confirmés ou livrés / contactés).
 - « Appeler le premier » (nouvelles, puis relances, puis prospects, pas déjà contactés aujourd’\hui) : note « Envoyé » puis ouvre « Qu’st-ce qu’\il a dit ? ».
+
+## 23/12 — Motivation du livreur + « Voir comme Leonel » (sw v192, Apps Script inchangé)
+- livMotiv() remplace le bloc « hero » de renderRuns : gagné aujourd’hui (fraisDef des livrées), reste à gagner, progression, semaine, encaissé, à remettre. Chaque livraison : « Tu gagnes X F ». Jamais caisses ni bénéfice.
+- Plus → « 👁 Voir comme X » : renderVueLiv, écran inerte, aucun bouton branché, non enregistré (recharger = retour chez le boss). Le livreur n’est pas changé (pas de bascule de rôle).
