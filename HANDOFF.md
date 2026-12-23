@@ -504,3 +504,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Règles : pas de personnage qui maigrit semaine par semaine, pas de témoignage inventé ni chiffré en kilos ; garder la ligne santé sous le bouton Commander.
 - Barre du haut : compte à rebours réel jusqu'à 18 h (livraison du jour à Ouaga).
 - Essai sans pixel ni Sheet : ajouter `?test`.
+
+## 23/12 soir — Expédition confiée au livreur (sw v195, Code.gs à recoller)
+- Zone « Autre ville » + livreur choisi → `askExpe` : « Comment il reçoit les 2 000 F ? » (frais expédition des Réglages = 1 000 course + 1 000 envoi). Si pas encore payé, demande le mode de paiement d'abord.
+- Écrit conv = frais = 2 000 et colonne AC « Frais expédition » = envoi | retenu. Caisses : 4 500 − 2 000, une seule fois.
+- « retenu » : chezLiv et l'écran livreur retirent 2 000 F de l'argent à remettre, soldé par « m'a remis » (remisLe). « Expédition » (sans livreur) marche comme avant.
+- Livreur : « Déjà payé, rien à encaisser », sa course = 1 000 F, « Livré » en un toucher.

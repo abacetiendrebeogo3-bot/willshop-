@@ -736,7 +736,7 @@ function rowFrom(v, i) {
     statut: v[8] || "Nouvelle", note: v[9] || "",
     toks: tokList(v[10]), relances: relOf(tokList(v[10])),
     derniere: v[11] || "", sid: v[12] || "", etape: v[13] || "",
-    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]), frais: String(v[26] || "").trim() === "" ? null : Number(String(v[26]).replace(/\s/g, "")) || 0, conv: String(v[27] || "").trim() === "" ? null : Number(String(v[27]).replace(/\s/g, "")) || 0,
+    livreur: v[14] || "", paiement: v[15] || "", livreeLe: parseDate(v[16]), frais: String(v[26] || "").trim() === "" ? null : Number(String(v[26]).replace(/\s/g, "")) || 0, expe: v[28] || "", conv: String(v[27] || "").trim() === "" ? null : Number(String(v[27]).replace(/\s/g, "")) || 0,
     // paiement : date, qui a encaissé, remise à la caisse (anciennes lignes : payées à la livraison)
     payeLe: parseDate(v[18]) || (/^livr/i.test(v[8] || "") && v[15] ? parseDate(v[16]) : null), payePar: v[19] || "", remisLe: parseDate(v[20]), modifLe: parseDate(String(v[17] || "").split("·").pop()),
     // Nouvelles colonnes : source, type, dateRelance, creePar, nom
@@ -869,6 +869,7 @@ async function change(o, local, patch, okText) {
       if (r.rang) setTimeout(() => toast("💰 Argent rangé dans les 6 caisses"), 1800);
       else if (/^livr/i.test(patch.statut || "") && cvPending().rep.includes(o)) setTimeout(() => cvRep(o), 600);
     }
+    if (patch.paye && !patch.expe && !o.expe && (realRole || role) === "ceo" && isExpe(o) && drivers.includes(o.livreur) && !drivers.includes(o.payePar) && !is(o, /^(livr|annul)/i)) askExpe(o, o.livreur);
   }
   catch (e) { Object.assign(o, prev); render(); banner("Pas enregistré : " + esc(e.message)); }
 }
@@ -880,7 +881,7 @@ function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou
     <button data-who="Expédition"><span>📦</span><div>Expédition<small>Hors Ouaga, payé d'avance : réparti dès le paiement, frais d'envoi à part</small></div></button></div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
-const setLivreur = (o, nom, conv) => { const x = { livreur: nom }; if (convOk && (realRole || role) === "ceo") x.conv = conv === undefined ? "" : conv; return change(o, Object.assign({}, x, "conv" in x ? { conv: x.conv === "" ? null : x.conv } : {}), x, nom ? "Attribuée à " + nom + (conv ? " · course " + F(conv) : "") : "Livreur retiré"); };
+const setLivreur = (o, nom, conv) => { const x = { livreur: nom }; if (convOk && (realRole || role) === "ceo") x.conv = conv === undefined ? "" : conv; if (o.expe) { x.expe = ""; x.frais = ""; } return change(o, Object.assign({}, x, "conv" in x ? { conv: x.conv === "" ? null : x.conv } : {}, o.expe ? { frais: null } : {}), x, nom ? "Attribuée à " + nom + (conv ? " · course " + F(conv) : "") : "Livreur retiré"); };
 /* 23/12 : course fixée par le boss à « Qui livre ? », retenue par quartier ; si le livreur prend plus → « à vérifier » */
 const TARIFS = [1000, 1500, 2000, 2500];
 function courseQuartier(o) { // le dernier prix donné pour ce quartier
@@ -889,7 +890,29 @@ function courseQuartier(o) { // le dernier prix donné pour ce quartier
   return l.length ? l[0].conv : null;
 }
 const aVerifier = o => o.conv !== null && o.conv !== undefined && o.frais !== null && o.frais !== undefined && o.frais > o.conv && !is(o, /^annul/i) && !!(o.payeLe || is(o, /^livr/i));
+/* 23/12 : expédition confiée au livreur, client qui a payé d'avance au boss. Frais (Réglages, 2 000 F) = sa course + 1 000 F d'envoi.
+   « envoi » : le boss les lui envoie. « retenu » : il les prend sur l'argent du boss qu'il a déjà (la remise attendue baisse). */
+const ENVOI_CIE = 1000;
+const isExpe = o => /autre ville/i.test(o.zone || "");
+const gainLiv = o => o.expe ? Math.max(0, fraisDef(o) - ENVOI_CIE) : fraisDef(o);
+function askExpe(o, nom) {
+  const f = livCfg.exp;
+  cvCtx = {};
+  cvOpen(`<h2>📦 Comment ${esc(nom)} reçoit les ${F(f)} ?</h2><p>${esc(o.lieu || nomCli(o))} · ${esc(o.produit)} · ${F(o.prix)}<br><small>${F(f - ENVOI_CIE)} pour sa course + ${F(ENVOI_CIE)} pour l'envoi</small></p>
+    <div id="xpPay">${o.payeLe ? "" : `<p class="ghint">Le client doit d'abord payer. Il a payé comment ?</p><div class="cv-ch">${PAIEMENTS.map((m, i) => `<button data-xpm="${m}" class="${i ? "" : "on"}">${m}</button>`).join("")}</div>`}</div>
+    <button class="cv-sort" style="background:#2f7d3a;color:#fff" data-xp="envoi">📲 Je les lui envoie</button>
+    <button class="cv-sort" data-xp="retenu">✂️ Il les retire de mon argent qu'il a déjà</button>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
+  let mode = PAIEMENTS[0];
+  const v = document.getElementById("cvVoile");
+  v.querySelectorAll("[data-xpm]").forEach(b => b.onclick = e => { e.stopPropagation(); mode = b.dataset.xpm; v.querySelectorAll("[data-xpm]").forEach(x => x.classList.toggle("on", x === b)); });
+  v.querySelectorAll("[data-xp]").forEach(b => b.onclick = e => { e.stopPropagation(); cvClose();
+    const x = { livreur: nom, conv: f, frais: f, expe: b.dataset.xp }, loc = Object.assign({}, x);
+    if (!o.payeLe) { x.paye = mode; Object.assign(loc, { paiement: mode, payeLe: new Date(), payePar: myName }); }
+    change(o, loc, x, b.dataset.xp === "retenu" ? "✅ " + F(f) + " retirés de l'argent chez " + nom : "✅ Noté. Envoie " + F(f) + " à " + nom); });
+}
 function choisirLivreur(o, nom) {
+  if (convOk && (realRole || role) === "ceo" && isExpe(o) && drivers.includes(nom) && nom !== myName && !(o.payeLe && drivers.includes(o.payePar))) return askExpe(o, nom);
   if (!convOk || !nom || nom === myName || !drivers.includes(nom)) return setLivreur(o, nom);
   const connu = courseQuartier(o), defaut = connu || fraisBase(o), t = TARIFS.includes(defaut) ? TARIFS : [...TARIFS, defaut].sort((a, b) => a - b);
   cvCtx = { course: o.row, liv: nom };
@@ -1920,8 +1943,9 @@ function driverCard(o) {
         ${!me && o.livreur ? `<div class="meta">🛵 ${esc(o.livreur)}</div>` : ""}</div>
       ${route ? '<span class="pill s-new">En route 🛵</span>' : ""}
     </div>
-    ${o.payeLe ? `<div class="collect" style="background:var(--ok-soft)"><span style="color:var(--ok)">Déjà payé (${esc(o.paiement)})</span><b style="font-size:15px">Rien à encaisser</b></div>` : `<div class="collect"><span>À encaisser</span><b>${F(o.prix)}</b></div>`}
-    <div class="course"><span>💵 Ta course</span><b>${nF(fraisDef(o))}</b></div>
+    ${o.payeLe ? `<div class="collect" style="background:var(--ok-soft)"><span style="color:var(--ok)">Déjà payé${o.expe ? "" : " (" + esc(o.paiement) + ")"}</span><b style="font-size:15px">Rien à encaisser</b></div>` : `<div class="collect"><span>À encaisser</span><b>${F(o.prix)}</b></div>`}
+    <div class="course"><span>💵 Ta course</span><b>${nF(gainLiv(o))}</b></div>
+    ${o.expe ? `<p class="meta" style="margin:4px 0 0">📦 + ${nF(fraisDef(o) - gainLiv(o))} pour l'envoi : ${o.expe === "retenu" ? "prends les " + nF(fraisDef(o)) + " sur l'argent de Wilfried que tu as." : "Wilfried t'envoie les " + nF(fraisDef(o)) + "."}</p>` : ""}
     <div class="contact">
       <a class="btn small" href="${esc(telLink(o.tel))}">${I_PHONE} Appeler</a>
       <a class="btn small" href="${esc(waLink(o.tel, "Bonjour 👋 c'est le livreur WillShop pour ton " + (o.produit || "colis") + ". Je suis en route, tu es où exactement ?"))}" target="_blank" rel="noopener">${I_WA} WhatsApp</a>
@@ -1934,6 +1958,7 @@ function driverCard(o) {
 let lvP = null; // { row, k, mode }
 function lvClose() { lvP = null; const v = document.getElementById("lvPage"); if (v) v.remove(); }
 function lvOpen(o, k) {
+  if (k === "pay" && o.expe && o.payeLe) { lvClose(); change(o, { statut: "Livrée", livreeLe: new Date() }, { statut: "Livrée", livreeLe: "now" }, "Livrée"); return lvFete(gainLiv(o), "", false); }
   lvClose(); lvP = { row: o.row, k, mode: PAIEMENTS[0] };
   const d = document.createElement("div"); d.className = "lv-page"; d.id = "lvPage";
   const retour = '<button class="ferme" data-lx="1">Retour</button>', ou = `<p class="sub" style="text-align:center;margin:0">${esc(o.lieu || "")} · ${esc(o.produit)}</p>`;
@@ -1979,15 +2004,15 @@ const duJour = o => { const dd = deliveryDate(o), t0 = today(); if (!dd) return 
 const vieillesLiv = () => orders.filter(o => isToDeliver(o) && !isPromise(o) && !duJour(o) && (deliveryDate(o) || 0) < today());
 /* 23/12 : motivation du livreur : seulement SA part (frais de livraison), jamais les caisses ni le bénéfice. */
 function livMotiv(now, faits, cash) {
-  const part = l => l.reduce((n, o) => n + fraisDef(o), 0), t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY);
+  const part = l => l.reduce((n, o) => n + gainLiv(o), 0), t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY);
   const gagne = part(faits), reste = part(now), tot = faits.length + now.length;
   const sem = part(driverOrders().filter(o => is(o, /^livr/i) && o.livreeLe && o.livreeLe >= lun));
   const mot = now.length ? `Encore <b>${nF(reste)}</b> à gagner : ${now.length} livraison${now.length > 1 ? "s" : ""} 💪` : faits.length ? (driverOrders().some(o => is(o, /^(injoig|échec|echec)/i) && o.modifLe && sameDay(o.modifLe, t0)) ? "Tournée finie 👍" : "Bravo, tout est livré 🎉") : "Pas encore de livraison pour aujourd'hui.";
   return `<section class="lm" aria-label="Ce que tu gagnes"><div class="lm-t">Aujourd'hui tu as gagné</div><div class="lm-m">${nF(gagne)}</div>
     <p class="lm-s">${mot}</p>${tot ? `<div class="lm-j"><i style="width:${Math.round(faits.length / tot * 100)}%"></i></div><div class="lm-x">${faits.length} livrée${faits.length > 1 ? "s" : ""} sur ${tot}</div>` : ""}
     <div class="lm-l"><span>Cette semaine</span><b>${nF(sem)}</b></div>
-    <div class="lm-l"><span>Encaissé aujourd'hui</span><b>${nF(faits.reduce((n, o) => n + o.prix, 0))}</b></div>
-    <div class="lm-l"><span>À remettre à Wilfried</span><b>${nF(cash)}</b></div></section>`;
+    <div class="lm-l"><span>Encaissé aujourd'hui</span><b>${nF(faits.reduce((n, o) => n + (o.expe ? 0 : o.prix), 0))}</b></div>
+    <div class="lm-l"><span>${cash < 0 ? "À retirer sur son argent" : "À remettre à Wilfried"}</span><b>${nF(Math.abs(cash))}</b></div></section>`;
 }
 /* 23/12 : « Voir comme Leonel » (Direction). Lecture seule : écran inerte, aucun bouton branché. Pas enregistré : recharger l'app ramène chez le boss. */
 let vueLiv = null, vueTab = "runs";
@@ -2013,7 +2038,8 @@ function renderRuns() {
   const doneToday = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0));
   const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));
   const cashAll = driverOrders().filter(o => o.payeLe && /esp/i.test(o.paiement) && o.payePar === (me || o.payePar) && !o.remisLe && !is(o, /^annul/i));
-  const cash = cashAll.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix - fraisDef(o), 0);
+  const retenu = driverOrders().filter(o => o.expe === "retenu" && !o.remisLe && !pendingLines.has(o.row) && !is(o, /^annul/i)).reduce((s, o) => s + fraisDef(o), 0);
+  const cash = cashAll.filter(o => !pendingLines.has(o.row)).reduce((s, o) => s + o.prix - fraisDef(o), 0) - retenu;
   const fraisJ = doneToday.reduce((s, o) => s + fraisDef(o), 0);
   const declared = cashAll.filter(o => pendingLines.has(o.row)).reduce((s, o) => s + o.prix, 0);
   return `<h1>Mes livraisons</h1>${vueLiv ? "" : pushBanner()}${meSelect()}
@@ -3767,6 +3793,8 @@ function chezLiv() {
   const deb = caisses && caisses.debut ? new Date(caisses.debut + "T00:00:00") : null, g = {};
   orders.filter(o => o.payeLe && !o.remisLe && drivers.includes(o.payePar) && !is(o, /^annul/i) && (!deb || o.payeLe >= deb))
     .forEach(o => { const k = o.payePar; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += (o.prix || 0) - fraisDef(o); g[k].rows.push(o.row); });
+  orders.filter(o => o.expe === "retenu" && !o.remisLe && o.livreur && !is(o, /^annul/i))
+    .forEach(o => { const k = o.livreur; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m -= fraisDef(o); g[k].rows.push(o.row); g[k].exp = (g[k].exp || 0) + fraisDef(o); });
   // 23/12 : reste d'une remise incomplète (« il me doit encore » / « je ne sais pas »), gardé par le serveur (LIV_DETTE)
   const dt = (caisses && caisses.livDette) || {};
   Object.keys(dt).forEach(k => { const v = dt[k] || {}; if (!v.m) return; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += v.m; g[k].dette = v.m; g[k].verif = !!v.verif; });
@@ -3814,7 +3842,7 @@ function renderArgent() {
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
   return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
   <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0)) : "?"} <small>F</small></div>
-    ${chezLiv().map(x => `<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div>${x.dette ? `<div class="v2-mini" style="color:#8a5a00">dont ${F(x.dette)} ${x.dette > 0 ? "qu'il te doit d'une remise d'avant" : "remis en trop"}${x.verif ? " · ⚠️ à vérifier" : ""}</div>` : ""}<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">💵 ${esc(x.n)} m'a remis de l'argent</button>`).join("")}
+    ${chezLiv().map(x => x.m < 0 ? `<div class="cv-al" style="color:#8a5a00;margin-top:6px">${esc(x.n)} doit retirer <b>${F(-x.m)}</b> (expédition) sur ton prochain argent.</div>` : `${x.exp ? `<div class="v2-mini" style="color:#8a5a00">${esc(x.n)} a retiré ${F(x.exp)} pour une expédition.</div>` : ""}<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div>${x.dette ? `<div class="v2-mini" style="color:#8a5a00">dont ${F(x.dette)} ${x.dette > 0 ? "qu'il te doit d'une remise d'avant" : "remis en trop"}${x.verif ? " · ⚠️ à vérifier" : ""}</div>` : ""}<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">💵 ${esc(x.n)} m'a remis de l'argent</button>`).join("")}
     <div class="v2-mini">= le total de tes 6 caisses${chezLiv().length ? ", moins l'argent encore chez le livreur" : ""}. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
     <form class="v2-form" id="v2Caisse" style="flex-wrap:wrap"><input id="v2CaisseIn" inputmode="numeric" autocomplete="off" placeholder="Espèces" aria-label="Espèces en main" style="flex:1 1 40%"><input id="v2CaisseOm" inputmode="numeric" autocomplete="off" placeholder="Orange Money" aria-label="Orange Money" style="flex:1 1 40%"><button class="v2-big" style="flex:1 1 100%">💵 Compter mon argent</button></form></section>
   <div class="v2-row"><div class="v2-card" style="cursor:default"><div class="v2-lab">Ventes payées aujourd'hui</div><div class="v2-mid v2-plus">+${nN(m.enc)}</div></div><div class="v2-card" style="cursor:default"><div class="v2-lab">Pub du jour</div><div class="v2-mid v2-moins">${m.pubT === null ? "?" : "−" + nN(m.pub)}</div>${m.pubT === null ? `<div class="v2-mini">pas notée : + → Dépense pub</div>` : ""}</div></div>

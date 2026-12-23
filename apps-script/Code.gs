@@ -111,7 +111,7 @@ function remises_() {
 }
 
 var FIELDS = {
-  ceo:    { conv: 28, frais: 27, paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
+  ceo:    { expe: 29, conv: 28, frais: 27, paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, paiement: 16, livreeLe: 17, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   sales:  { paye: 0, produit: 2, qte: 3, prix: 4, zone: 5, statut: 9, note: 10, relances: 11, derniere: 12, livreur: 15, jour: 8, lieu: 6, source: 22, type: 23, dateRelance: 24, creePar: 25, nom: 26 },
   driver: { paye: 0, statut: 9, note: 10, paiement: 16, livreeLe: 17, jour: 8, prix: 4, frais: 27 } // frais : ce que le livreur garde (19/12) // prix : « Combien as-tu encaissé ? » (Ajout C)
 };
@@ -3391,7 +3391,7 @@ function api(action, cred, p) {
     for (var colIdx = 21; colIdx < 26; colIdx++) {
       if (!h[colIdx]) sh.getRange(1, colIdx + 1).setValue(headers[colIdx]);
     }
-    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, Math.min(28, sh.getMaxColumns())).getDisplayValues();
+    var rows = n < 2 ? [] : sh.getRange(2, 1, n - 1, Math.min(29, sh.getMaxColumns())).getDisplayValues();
     var out = rows.map(function (r, i) { return { row: i + 2, v: r }; });
     if (role === "driver") out = out.filter(function (x) { return x.v[14] === me.nom; });
     var t = team_();
@@ -3493,7 +3493,8 @@ function api(action, cred, p) {
     lock.waitLock(10000);
     try {
       var sh2 = ss_().getSheetByName("Commandes");
-      if (sh2.getMaxColumns() < 28) sh2.insertColumnsAfter(sh2.getMaxColumns(), 28 - sh2.getMaxColumns());
+      if (sh2.getMaxColumns() < 29) sh2.insertColumnsAfter(sh2.getMaxColumns(), 29 - sh2.getMaxColumns());
+      if (sh2.getRange(1, 29).getValue() !== "Frais expédition") sh2.getRange(1, 29).setValue("Frais expédition"); // « envoi » (boss les envoie) ou « retenu » (pris sur son argent chez le livreur)
       if (sh2.getRange(1, 27).getValue() !== "Frais livreur") sh2.getRange(1, 27).setValue("Frais livreur");
       if (sh2.getRange(1, 28).getValue() !== "Course convenue") sh2.getRange(1, 28).setValue("Course convenue");
       var row = Number(p && p.row);
@@ -3533,7 +3534,7 @@ function api(action, cred, p) {
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
       if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
-        var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (patch.prix || before[3]) + " F à encaisser." + (patch.conv ? " Ta course : " + patch.conv + " F." : "") + " Ouvre l'app.";
+        var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (before[18] ? "déjà payé, rien à encaisser." : (patch.prix || before[3]) + " F à encaisser.") + (patch.expe ? " Expédition : " + patch.frais + " F (ta course + l'envoi), " + (patch.expe === "retenu" ? "à prendre sur l'argent de Wilfried que tu as." : "Wilfried te les envoie.") : patch.conv ? " Ta course : " + patch.conv + " F." : "") + " Ouvre l'app.";
         if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/?row=" + row)) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
       } catch (e) {}
       if (patch.relances !== undefined) { var last = String(patch.relances).split(/,\s*/).pop(); notes.push(/^J\+/.test(last) ? "Relance " + last + " envoyée" : /^jour/i.test(last) ? "Client prévenu de la livraison du jour" : /^veille/i.test(last) ? "Rappel de la veille envoyé" : "Client recontacté"); }
@@ -3562,7 +3563,7 @@ function api(action, cred, p) {
       }
       if (chgP || chgQ) journal_(me.nom, "Commande corrigée : " + before[1] + " x" + before[2] + " → " + (patch.produit || before[1]) + " x" + (patch.qte || before[2]) + (stillDel ? " · stock refait" : ""), row, client, before[5]);
       var chgM = patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "");
-      if ((patch.statut !== undefined && patch.statut !== before[8]) || paidNow || (patch.livreur !== undefined && patch.livreur !== before[14]) || ((chgP || chgQ || chgM) && (wasDelivered || before[18]))) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses (livrée, payée, ou changement de livreur)
+      if ((patch.statut !== undefined && patch.statut !== before[8]) || paidNow || (patch.livreur !== undefined && patch.livreur !== before[14]) || patch.expe !== undefined || ((chgP || chgQ || chgM) && (wasDelivered || before[18]))) { // Ajout C : l'argent est rangé tout seul dans les 4 caisses (livrée, payée, ou changement de livreur)
         var faits = []; try { faits = caisAuto_(); } catch (e) {}
         if (role === "driver" && /^livr/i.test(patch.statut)) try {
           var mt0 = patch.prix || String(before[3]).replace(/\D/g, ""), rg = faits.some(function (x) { return x.row === row; });
@@ -3602,12 +3603,14 @@ function api(action, cred, p) {
     var lk2 = LockService.getScriptLock(); lk2.waitLock(10000);
     try {
       var cs = ss_().getSheetByName("Commandes"), cn = cs.getLastRow();
-      var all = cn < 2 ? [] : cs.getRange(2, 1, cn - 1, 21).getDisplayValues();
+      var all = cn < 2 ? [] : cs.getRange(2, 1, cn - 1, Math.min(29, cs.getMaxColumns())).getDisplayValues();
       var pending = {};
       remises_().filter(function (x) { return x.livreur === me.nom && /attente/i.test(x.statut); }).forEach(function (x) { x.lignes.split(/[,\s]+/).forEach(function (l) { if (l) pending[l] = 1; }); });
       var lignes = [], total = 0;
       all.forEach(function (r, i) { var ln = String(i + 2); if (/esp/i.test(r[15]) && r[19] === me.nom && r[18] && !r[20] && !pending[ln]) { lignes.push(ln); total += Number(String(r[3]).replace(/\D/g, "")) || 0; } });
       if (!lignes.length) throw new Error("Rien à remettre : pas d'espèces encaissées en attente");
+      // frais d'expédition qu'il a pris sur cet argent : retirés de la remise, et la ligne est soldée avec elle
+      all.forEach(function (r, i) { var ln = String(i + 2); if (r[28] === "retenu" && r[14] === me.nom && !r[20] && !pending[ln] && !/^annul/i.test(r[8])) { lignes.push(ln); total -= Number(String(r[26]).replace(/\D/g, "")) || 0; } });
       ss_().getSheetByName("Caisse").appendRow([stamp_(), me.nom, total, lignes.join(", "), "En attente", "", "", ""]);
       journal_(me.nom, "Remise de caisse déclarée : " + total + " F", "", "", lignes.length + " commande(s)");
       return { montant: total, lignes: lignes.length };
