@@ -475,3 +475,8 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 
 ### 2 quinquies · v190 (23/12)
 - Aujourd'hui (`todayTasks`) : ordre voulu par Wilfried = carte déjà envoyée (en attente de réponse) → nouvelles commandes à confirmer (plus récente d'abord) → jour J / livraisons / veille → relances → autres tâches (WhatsApp, livreur, caisse, pub, stock) → fidélisation. Recalculé à chaque affichage.
+
+## 23/12 — Carte « 💰 Argent qui dort » (Commandes, Direction, sw v191, Apps Script inchangé)
+- Sous les 5 cases (dortData / dortCard). Compte : À confirmer, À relancer, Promesses, Prospects ; un numéro = une fois ; numéros avec une commande confirmée / en route exclus. Argent = prix − frais livreur (fraisDef).
+- Scénarios 1 sur 5 et 2 sur 5 ; 3e ligne « Ton rythme » seulement à partir de 30 clients contactés (confirmés ou livrés / contactés).
+- « Appeler le premier » (nouvelles, puis relances, puis prospects, pas déjà contactés aujourd’\hui) : note « Envoyé » puis ouvre « Qu’st-ce qu’\il a dit ? ».
