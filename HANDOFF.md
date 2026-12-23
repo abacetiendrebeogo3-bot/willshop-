@@ -491,7 +491,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Livreur : bandeau « NOUVELLE COMMANDE » + « Je pars » ; en route « Livré et encaissé » (page lvOpen, un toucher) + Injoignable / Reprogrammer / Échec.
 - frais > conv → blocVerif chez le boss (Aujourd’hui + Commandes) + push « Course à vérifier » ; « C’est bon » met conv = frais.
 
-## 23/12 soir — « ✅ Il a déjà pris » (sw v194, Code.gs à recoller)
+## 23/12 soir — « ✅ Il a déjà pris » (sw v194, Apps Script v122 recollé)
 - Bouton sur la carte Aujourd'hui et la fiche commande (Direction, pas livrée/annulée) → « L'argent est déjà compté ? » (`dejaAsk`).
 - Oui : patch `{deja, statut:"Livrée"}` → datée d'hier, paiement « Déjà compté », remise marquée faite, stock sorti, ligne à 0 F dans « Mouvements caisses » (ID de la vente) pour que caisAuto_ ne range jamais cette vente. Cédric ne demande pas « J'ajoute ? ».
 - Non : parcours normal (mode de paiement → Livrée, caisses remplies).
