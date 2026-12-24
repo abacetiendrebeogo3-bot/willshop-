@@ -514,3 +514,8 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ## 24/12 — Ordre de l'écran Aujourd'hui (sw v196, Apps Script inchangé)
 - Plainte : relances affichées avant les nouvelles commandes et les jour J. Causes : (1) toutes les cartes « Envoyé » sans réponse, même d'hier, passaient devant tout ; (2) une « Nouvelle » jamais contactée de la veille devenait « Relance J+1 » (et disparaissait si jour futur).
 - Ordre : carte envoyée depuis moins de 10 min, nouvelles jamais contactées (récente d'abord), jour J, envoyées sans réponse, relances, fidélisation. `todayTasks` + condition « call » de `taskFor0`.
+
+## 24/12 — Recherche dans Commandes + jour choisi respecté (sw v197, Code.gs modifié)
+- Commandes (Direction) : recherche collée en haut (numéro avec ou sans espaces/+226, nom, quartier sans accents ; `chercher`, `rqFill`, `rqBind`), bouton « ✅ Il a confirmé » sous les résultats pas encore confirmés. Le clavier reste ouvert quand l'app s'actualise.
+- Confirmée avec un jour plus tard : « 📅 Confirmée pour … », pas dans « à donner au livreur » ni « en livraison ». Promesse confirmée : garde sa date (plus « Aujourd'hui »).
+- Code.gs : `cmdJourTs_` lit « demain matin / dimanche après-midi » comme le bon jour ; pas d'alerte « Nouvelle livraison » au livreur avant le jour (elle part dans la liste du matin).

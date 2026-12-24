@@ -921,7 +921,13 @@ function cmdJourTs_(r) { // minuit (UTC = Ouaga) du jour de livraison prévu ; 0
   var iso = m[1] ? m[1] + "-" + m[2] + "-" + m[3] : m[6] + "-" + m[5] + "-" + m[4];
   var dm = j.match(/\b([0-3]?\d)\s*\/\s*([01]?\d)\b/); // « mardi 22/12 » : la date écrite d'abord
   if (dm) { var y = +iso.slice(0, 4), t = Date.UTC(y, +dm[2] - 1, +dm[1]), c0 = Date.UTC(y, +iso.slice(5, 7) - 1, +iso.slice(8, 10)); if (t < c0 - 86400000) t = Date.UTC(y + 1, +dm[2] - 1, +dm[1]); return t; }
-  if (/aujourd|ce soir|apres.?midi|matin|maintenant/i.test(noAcc_(j))) return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  // 24/12 : le jour (« demain matin », « dimanche après-midi ») passe avant « matin / après-midi »
+  var t2 = noAcc_(j).toLowerCase(), c = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+  if (/apres.?demain/.test(t2)) return c + 2 * 86400000;
+  if (/\bdemain\b/.test(t2)) return c + 86400000;
+  var js = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  for (var i = 0; i < 7; i++) if (new RegExp("\\b" + js[i] + "\\b").test(t2)) return c + ((i - new Date(c).getUTCDay() + 7) % 7) * 86400000; // comme dans l'app
+  if (/aujourd|ce soir|apres.?midi|matin|maintenant/.test(t2)) return c;
   return agentRdvDate_(j, iso);
 }
 function jourJ_() {
@@ -3533,7 +3539,10 @@ function api(action, cred, p) {
       if (patch.statut !== undefined && patch.statut !== before[8]) notes.push(patch.statut + (patch.paiement ? " · " + (patch.prix || before[3]) + " F en " + patch.paiement : ""));
       if (patch.prix !== undefined && String(patch.prix) !== String(before[3]).replace(/\D/g, "")) notes.push("Prix : " + before[3] + " → " + patch.prix + " F");
       if (patch.livreur !== undefined) notes.push(patch.livreur ? "Attribuée à " + patch.livreur : "Livreur retiré");
-      if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
+      // 24/12 : jour choisi plus tard : pas d'alerte maintenant, la commande partira dans la liste de ce matin-là
+      var apres = before.slice(); if (patch.jour !== undefined) apres[7] = patch.jour; if (patch.statut !== undefined) apres[8] = patch.statut; apres[14] = patch.livreur; apres.row = row;
+      var plusTard = !livJourOk_(apres) && livAFaire_(apres, patch.livreur);
+      if (patch.livreur && patch.livreur !== before[14] && patch.livreur !== me.nom && !plusTard) try { // 18/12 : le livreur choisi reçoit l'alerte (elle insiste jusqu'à ce qu'il ouvre l'app)
         var tl = "Nouvelle livraison : " + (patch.produit || before[1]) + " · " + (before[5] || before[4] || "") + " · " + (before[18] ? "déjà payé, rien à encaisser." : (patch.prix || before[3]) + " F à encaisser.") + (patch.expe ? " Expédition : " + patch.frais + " F (ta course + l'envoi), " + (patch.expe === "retenu" ? "à prendre sur l'argent de Wilfried que tu as." : "Wilfried te les envoie.") : patch.conv ? " Ta course : " + patch.conv + " F." : "") + " Ouvre l'app.";
         if (pushTo_(patch.livreur, "🛵 Nouvelle livraison", tl, "liv", "/?row=" + row)) { var prl = PropertiesService.getScriptProperties(), ol = {}; try { ol = JSON.parse(prl.getProperty("LIV_PUSH") || "{}"); } catch (e) {} ol[patch.livreur] = { at: Date.now(), t: tl }; prl.setProperty("LIV_PUSH", JSON.stringify(ol)); }
       } catch (e) {}

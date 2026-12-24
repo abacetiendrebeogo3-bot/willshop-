@@ -267,6 +267,8 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .ol-n{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-n small{font-weight:500;color:var(--mut);font-size:13px}
 .ol-d{font-size:13px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-d b{color:var(--ink)}
 .ol-w{font-size:12px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-s{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0}.oc-s .search{margin:0;font-size:16px;min-height:50px;border:2px solid #2f7d3a;background:#fff;color:#111}
+.oc-ok{display:block;width:100%;margin-top:6px;border:0;border-radius:12px;padding:12px;background:#2f7d3a;color:#fff;font:800 15px var(--sans)}
 .ol-b{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;color:#fff;text-decoration:none}
 .rs-s{margin:14px 0}.rs-s h2{margin:0 0 2px;font-size:17px}
 .rs-c{background:var(--surface);border:2px solid #e0601a;border-radius:20px;padding:13px;margin-top:10px;box-shadow:var(--shadow)}
@@ -774,6 +776,7 @@ function deliveryDate(o) {
   const m = j.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
   if (m) return new Date(+(m[3] || base.getFullYear()), +m[2] - 1, +m[1]);
   if (!j || /aujourd/.test(j)) return base;
+  if (/apr[eè]s.?demain/.test(j)) return new Date(base.getTime() + 2 * DAY);
   if (/demain/.test(j)) return new Date(base.getTime() + DAY);
   const idx = JOURS.findIndex(d => j.startsWith(d));
   if (idx < 0) return base;
@@ -999,15 +1002,20 @@ async function rsRes(o, k) {
   const toks = o.toks.filter(x => !RS_RE.test(x) && !x.startsWith("Rép " + stampLabel())).concat(["Rép " + stampLabel() + " " + h + " " + k]); // une seule réponse par jour : la dernière choisie
   const local = { toks, relances: relOf(toks) }, patch = { relances: toks.join(", ") };
   const aConf = k === "conf" && (isPromise(o) || /^(prosp|nouv|injoig|échec|echec)/i.test(o.statut));
-  if (aConf) { local.statut = patch.statut = "Confirmée"; if (isPromise(o)) { local.type = patch.type = "commande"; local.jour = patch.jour = "Aujourd'hui"; } }
+  if (aConf) { local.statut = patch.statut = "Confirmée"; if (isPromise(o)) { local.type = patch.type = "commande"; const d = o.dateRelance; local.jour = patch.jour = d && startOfDay(d) > today() ? jourTxt(d) : "Aujourd'hui"; } } // 24/12 : la date choisie par le client est gardée
+  const prevu = aConf || k === "conf" ? jourPrevu(Object.assign({}, o, local)) : null;
   const livre = is(o, /^livr/i);
   if (k === "non" && !livre) { local.statut = patch.statut = "Annulée"; }
   if (k === "stop") { const nt = [...new Set([...tagsOf(o), "Ne pas relancer"])]; local.note = patch.note = ("[Tags: " + nt.join(", ") + "] " + noteText(o)).trim(); }
-  await change(o, local, patch, { conf: aConf ? "✅ Confirmée : elle passe dans « À livrer »" : "✅ Noté : il confirme", rep: "Noté : il réfléchit", rien: "Noté : pas de réponse", hors: "Noté : il revient dans 2 h", plus: "", non: "Noté : on ne le relance plus", rach: "🛒 Note sa nouvelle commande", stop: "Noté : on ne lui écrit plus" }[k]);
+  await change(o, local, patch, { conf: prevu ? "✅ Confirmée pour " + jourLong(prevu) : aConf ? "✅ Confirmée : elle passe dans « À livrer »" : "✅ Noté : il confirme", rep: "Noté : il réfléchit", rien: "Noté : pas de réponse", hors: "Noté : il revient dans 2 h", plus: "", non: "Noté : on ne le relance plus", rach: "🛒 Note sa nouvelle commande", stop: "Noté : on ne lui écrit plus" }[k]);
   if (k === "rach") setTimeout(() => prefillOrderForClient(waNumber(o.tel) || "x" + o.row), 300);
   if (aConf && (realRole || role) === "ceo" && /^confirm/i.test(o.statut) && !o.livreur) askWho(o);
   if (k === "plus" && !livre) rsDay(o);
 }
+// 24/12 : jour choisi plus tard = la commande est confirmée pour CE jour-là, pas avant
+const jourTxt = d => JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.toLocaleDateString("fr-FR");
+const jourPrevu = o => { const d = deliveryDate(o); return d && d > today() ? d : null; };
+const jourLong = d => d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "2-digit" });
 function rsDay(o) {
   cvCtx = { rs: o.row }; const t0 = today();
   const cmd = !isProspect(o) && !isPromise(o);
@@ -1574,6 +1582,7 @@ function orderCard(o, opts = {}) {
   const nd = ouvert(o) ? doublons(o).length : 0;
   const w = (realRole || role) === "ceo" && aVerifier(o) ? "⚠️ À vérifier : course " + F(o.frais) + " au lieu de " + F(o.conv) : nd ? "⚠️ " + (nd + 1) + " commandes de ce numéro" : rsS ? "✓ Envoyé à " + rsS.h + " · dis sa réponse" : rl && !/^(livr|annul)/i.test(o.statut) && !(isToDeliver(o) && !isPromise(o)) ? rsLastTxt(o)
     : !o.prix && !isProspect(o) && !is(o, /^annul/i) ? "⚠️ Prix à noter"
+    : isToDeliver(o) && !isPromise(o) && !is(o, /^en livr/i) && jourPrevu(o) ? "📅 Confirmée pour " + jourLong(jourPrevu(o)) + (o.livreur ? " · " + o.livreur : "") + (o.payeLe ? " · payé" : "")
     : isToDeliver(o) && !isPromise(o) ? (o.livreur === "Expédition" ? "📦 Expédition" : is(o, /^en livr/i) ? "🛵 " + (o.livreur ? (o.livreur === myName ? "Tu es" : o.livreur + " est") : "Livreur") + " en route" : is(o, /^reprog/i) ? "📅 Reprogrammée" + (o.livreur ? " · " + o.livreur : "") : o.livreur ? "⏳ Pas encore parti · " + (o.livreur === myName ? "toi" : o.livreur) : "⚠️ Livreur pas choisi") + (o.payeLe ? " · payé" : "")
     : o.livreur ? (o.livreur === "Expédition" ? "📦 Expédition" : "🛵 " + o.livreur) + (o.payeLe ? " · payé" : "")
     : jourFutur(o) ? "📅 Il a choisi " + jourFutur(o).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "2-digit" }) + " · rien à faire avant"
@@ -1714,19 +1723,50 @@ function renderCases() {
   const net = uniq(by.liv || []).reduce((n, o) => n + (Number(o.prix) || 0) - (o.livreur && !/wilfried|moi|boss/i.test(o.livreur) ? fraisDef(o) : 0), 0);
   const card = o => orderCard(o, { task: taskFor(o) });
   const tile = ([k, ic, t, d, c], i) => { const n = uniq(by[k] || []).length;
-    return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase && !q ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
+    return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
   const cur = O_CASES.find(x => x[0] === oCase) || O_CASES[1];
   let liste;
-  if (!q && LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
-  else if (q) { const r = srt(orders.filter(o => [o.tel, o.lieu, o.produit, o.zone, o.livreur, o.nom].join(" ").toLowerCase().includes(q))); liste = `<div class="oc-lt">Résultats (${r.length})</div><div class="list grid">${r.length ? r.slice(0, 80).map(card).join("") : empty("Aucun client trouvé.")}</div>`; }
+  if (LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
   else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
   const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
-  return `<h1>Commandes</h1>${blocVerif()}${iaHtml()}
-    <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" && !q ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" && !q ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
+  return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef">${blocVerif()}${iaHtml()}
+    <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
     <div class="oc-g">${O_CASES.map(tile).join("")}</div>
-    ${q ? "" : dortCard()}
-    <input class="search" id="q" type="search" placeholder="🔍 Numéro, quartier, produit…" value="${esc(query)}" aria-label="Chercher" style="margin:12px 0">
-    ${liste}${q ? "" : `<div style="margin-top:18px">${fold}</div>`}`;
+    ${dortCard()}
+    ${liste}<div style="margin-top:18px">${fold}</div></div>`;
+}
+/* 24/12 : recherche de Commandes (Direction), toujours en haut : numéro (même avec des espaces), nom, quartier, produit, livreur, sans les accents.
+   On ne redessine que les résultats : le clavier du téléphone reste ouvert. Bouton « Il a confirmé » sous chaque commande pas encore confirmée. */
+const rqN = s => cvNorm(s).replace(/[’'\-]/g, " ");
+function chercher(txt) {
+  const q = rqN(txt).trim(); if (!q) return [];
+  let num = /^[\d\s+.]+$/.test(q) ? q.replace(/\D/g, "") : ""; if (num.length > 8) num = num.slice(-8);
+  const mots = q.split(/\s+/);
+  return orders.filter(o => { if (num) return String(o.tel || "").replace(/\D/g, "").includes(num); const h = rqN([o.nom, o.lieu, o.produit, o.zone, o.livreur, o.tel].join(" ")); return mots.every(m => h.includes(m)); })
+    .sort((a, b) => ouvert(b) - ouvert(a) || (b.date || 0) - (a.date || 0));
+}
+const aConfirmer = o => isPromise(o) || is(o, /^(prosp|nouv|injoig|échec|echec)/i);
+function rqFill() {
+  const box = document.getElementById("ocRes"), def = document.getElementById("ocDef"); if (!box || !def) return;
+  const q = query.trim(); def.hidden = !!q;
+  if (!q) { box.innerHTML = ""; return; }
+  const r = chercher(q);
+  box.innerHTML = `<div class="oc-lt">Résultats (${r.length})</div><div class="list grid">${r.length ? r.slice(0, 40).map(o => `<div>${orderCard(o, { task: taskFor(o) })}${aConfirmer(o) ? `<button class="oc-ok" data-okc="${o.row}">✅ Il a confirmé</button>` : ""}</div>`).join("") : empty("Aucun client trouvé.")}</div>`;
+}
+function rqBind() {
+  const q = document.getElementById("q"), box = document.getElementById("ocRes"); if (!q || !box) return false;
+  const h = document.querySelector("header"); q.parentElement.style.top = (h && !h.hidden ? h.offsetHeight : 0) + "px";
+  box.onclick = e => {
+    const el = e.target.closest("[data-okc],[data-rsw],[data-open]"); if (!el) return;
+    const o = orders.find(x => x.row === +(el.dataset.okc || el.dataset.rsw || el.dataset.open)); if (!o) return;
+    if (el.dataset.okc) { q.blur(); rsRes(o, "conf"); }
+    else if (el.dataset.rsw) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); window.scrollTo(0, 0); }, 400); }
+    else openSheet(o.row);
+  };
+  // le bouton rond (appeler / WhatsApp) de la carte arrête le clic : on le branche directement
+  const liens = () => box.querySelectorAll("a[data-rsw]").forEach(a => a.addEventListener("click", () => box.onclick({ target: a })));
+  q.oninput = () => { query = q.value; rqFill(); liens(); };
+  rqFill(); liens(); return true;
 }
 function renderOrders() {
   if ((realRole || role) === "ceo") return renderCases();
@@ -3424,10 +3464,11 @@ function render() {
   if (!ROLES[role].some(t => t[0] === tab) && !PLUS[role].includes(tab)) tab = ROLES[role][0][0]; // 18/12 : les anciens écrans n'existent plus
   document.getElementById("nav").hidden = false; document.body.classList.add("v2");
   if (fab && tab !== "orders") fab.hidden = true;
-  const y = window.scrollY;
+  const y = window.scrollY, ae = document.activeElement, rq = ae && ae.id === "q" ? [ae.selectionStart, ae.selectionEnd] : null;
   const R = { s: renderToday, wa: renderSv, stock: renderStock, orders: renderOrders, clients: renderClients, team: renderTeam, ai: renderAI, ced: renderCed, day: renderDay, runs: renderRuns, history: renderHistory, argent: renderArgent, plus: renderPlus };
   view.innerHTML = (R[tab] || R[ROLES[role][0][0]])() + `<p class="sub" style="text-align:center;margin-top:30px"><button class="btn small ghost" id="out">Se déconnecter</button><br><span class="meta">Version ${APP_V}</span></p>` + (sh ? sheetHtml() : "");
   bind();
+  if (rq) { const q = document.getElementById("q"); if (q) { q.focus({ preventScroll: true }); try { q.setSelectionRange(rq[0], rq[1]); } catch (e) {} } }
   window.scrollTo(0, y);
 }
 const findO = el => orders.find(x => x.row === +el.closest("[data-row]").dataset.row);
@@ -3526,7 +3567,7 @@ function bind() {
     if (a.anchor) { const el = document.getElementById(a.anchor); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
     if (a.go) { salesStep = a.go[2]; setRole(a.go[0], a.go[1]); } else { filter = a.f; tab = "orders"; window.scrollTo(0, 0); render(); }
   });
-  const q = document.getElementById("q");
+  const q = rqBind() ? null : document.getElementById("q");
   if (q) q.oninput = () => { query = q.value; const pos = q.selectionStart; render(); const q2 = document.getElementById("q"); q2.focus(); q2.setSelectionRange(pos, pos); };
   view.querySelectorAll("[data-stock]").forEach(b => b.onclick = () => { stockPanel = { produit: b.closest("[data-prod]").dataset.prod, type: b.dataset.stock }; render(); const i = view.querySelector('[data-stockform] input'); if (i) i.focus(); });
   view.querySelectorAll("[data-stockclose]").forEach(b => b.onclick = () => { stockPanel = null; render(); });
@@ -3767,7 +3808,7 @@ function todayTasks() {
   ["jour", "veille", "promesse", "relance", "hot", "problem"].forEach(k => (b[k] || []).forEach(({ o, t }) => add(o, t)));
   const wa = svData ? svAlerts().length : 0;
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
-  const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur);
+  const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur && !jourPrevu(o));
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
   const vl = vieillesLiv();
   if (vl.length) T.push({ k: "vl" + vl.length, t: `${nb(vl.length, "livraison")} d'avant pas validée${vl.length > 1 ? "s" : ""}.`, i: "Le livreur ne les voit plus sur son écran (seulement celles du jour). Dis si c'est livré, annulé ou à reporter à aujourd'hui.<br>" + vl.slice(0, 4).map(o => "• " + esc(nomCli(o)) + (o.lieu ? " · " + esc(o.lieu) : "") + " · " + esc(o.statut) + (o.livreur ? " · " + esc(o.livreur) : "")).join("<br>"), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes à livrer</button>` });
@@ -3782,7 +3823,7 @@ function todayTasks() {
 }
 function renderToday() {
   const T = todayTasks(), x = T[0], m = dayMoney(), d = new Date();
-  const liv = m.livrees.length, chez = orders.filter(o => is(o, /^(en livr|reprog)/i)).length;
+  const liv = m.livrees.length, chez = orders.filter(o => is(o, /^en livr/i) || (is(o, /^reprog/i) && !jourPrevu(o))).length;
   return `${tnFab()}<p class="v2-hi">${hello()} ${firstName()} 👋</p><p class="v2-sub">${esc(d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "short" }))} · ${T.length ? nb(T.length, "tâche") + " restante" + (T.length > 1 ? "s" : "") : "rien en attente"}</p>
   ${pushBanner()}${blocVerif()}
   ${x ? `<section class="v2-card v2-task" aria-live="polite">${x.badge || `<span class="v2-pill">À faire maintenant</span>`}<p>${x.t}</p>${x.i ? `<div class="i">${x.i}</div>` : ""}${x.main}<button class="v2-fait" data-tdone="${esc(x.k)}">C'est fait → tâche suivante</button></section>`
@@ -4398,7 +4439,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 193; // même numéro que willshop-vN dans sw.js
+const APP_V = 197; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
