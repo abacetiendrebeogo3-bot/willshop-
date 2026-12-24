@@ -528,7 +528,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ## 24/12 — Commandes : cases « À vérifier » et « Expéditions » (sw v199, Code.gs inchangé)
 - « En livraison » = statut En livraison + confirmées du jour (`duJour`). Jour passé et non touchée aujourd'hui → « À vérifier » (Livré / Reporter / Annulé sous chaque carte, `carteVerif`). Autre ville ou livreur « Expédition » confirmées → « Expéditions ». La tâche « livraisons d'avant pas validées » ouvre « À vérifier ».
 
-## 24/12 soir : « Cédric mélange tout » (sw v200, Apps Script à recoller)
+## 24/12 soir : « Cédric mélange tout » (sw v200, Apps Script v125 en ligne)
 - Caisse : `agentCaisseNow_` rend le chiffre de l'écran Argent (`caisEnMain_` : total des 6 caisses moins l'argent chez le livreur). Plus de question « J'ajoute ? ». Une dépense dite à Cédric va dans Finances et ne bouge PAS les caisses (il le dit).
 - Commandes du tunnel : un seul message par commande, plus de rappel « Toujours pas confirmée ». La liste du matin reste (une ligne par client et produit).
 - Dates : `jourDit_` écrit la vraie date (« jeudi 24/12, soir ») au lieu de « aujourd'hui / demain ».
