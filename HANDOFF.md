@@ -524,3 +524,6 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Confirmée avec un jour plus tard : « 📅 Confirmée pour … », pas dans « à donner au livreur » ni « en livraison ». Promesse confirmée : garde sa date (plus « Aujourd'hui »).
 - Code.gs : `cmdJourTs_` lit « demain matin / dimanche après-midi » comme le bon jour ; pas d'alerte « Nouvelle livraison » au livreur avant le jour (elle part dans la liste du matin).
 - En ligne : sw v197, Apps Script **v124** (recollé et déployé le 24/12 à 9h01).
+
+## 24/12 — Commandes : cases « À vérifier » et « Expéditions » (sw v199, Code.gs inchangé)
+- « En livraison » = statut En livraison + confirmées du jour (`duJour`). Jour passé et non touchée aujourd'hui → « À vérifier » (Livré / Reporter / Annulé sous chaque carte, `carteVerif`). Autre ville ou livreur « Expédition » confirmées → « Expéditions ». La tâche « livraisons d'avant pas validées » ouvre « À vérifier ».

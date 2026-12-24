@@ -267,6 +267,7 @@ nav.tabs .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--
 .ol-n{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-n small{font-weight:500;color:var(--mut);font-size:13px}
 .ol-d{font-size:13px;color:var(--mut);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ol-d b{color:var(--ink)}
 .ol-w{font-size:12px;font-weight:700;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-vf{display:flex;gap:6px;margin-top:6px}.oc-vf button{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px 2px;background:#fff;color:#111;font:800 13px var(--sans)}
 .oc-s{position:sticky;top:0;z-index:4;background:var(--bg);padding:8px 0}.oc-s .search{margin:0;font-size:16px;min-height:50px;border:2px solid #2f7d3a;background:#fff;color:#111}
 .oc-ok{display:block;width:100%;margin-top:6px;border:0;border-radius:12px;padding:12px;background:#2f7d3a;color:#fff;font:800 15px var(--sans)}
 .ol-b{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;color:#fff;text-decoration:none}
@@ -1016,11 +1017,11 @@ async function rsRes(o, k) {
 const jourTxt = d => JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.toLocaleDateString("fr-FR");
 const jourPrevu = o => { const d = deliveryDate(o); return d && d > today() ? d : null; };
 const jourLong = d => d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "2-digit" });
-function rsDay(o) {
+function rsDay(o, auj) {
   cvCtx = { rs: o.row }; const t0 = today();
   const cmd = !isProspect(o) && !isPromise(o);
   cvOpen(`<h2>📅 ${cmd ? "Il veut être livré quel jour ?" : "On le rappelle quand ?"}</h2><p>${esc(o.nom || o.lieu || o.tel || "Client")} · ${esc(o.produit)}</p>
-    <div class="cv-ch">${[1, 2, 3, 5, 7, 14].map(n => { const d = new Date(t0.getTime() + n * DAY); return `<button data-rsday="${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}">${n === 1 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate()}</button>`; }).join("")}</div>
+    <div class="cv-ch">${(auj ? [0, 1, 2, 3, 5, 7, 14] : [1, 2, 3, 5, 7, 14]).map(n => { const d = new Date(t0.getTime() + n * DAY); return `<button data-rsday="${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}">${n === 0 ? "Aujourd'hui" : n === 1 ? "Demain" : JOURS[d.getDay()].replace(/^./, c => c.toUpperCase()) + " " + d.getDate()}</button>`; }).join("")}</div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
 const RS_CMD = [["conf", "✅ Confirmé", "puis qui livre", "ok"], ["plus", "📅 Reprogrammé", "choisir le jour", ""], ["hors", "📵 Pas en ligne pour le moment", "revient dans 2 h (sinon demain)", ""], ["rien", "😶 Pas répondu", "revient demain (3 essais)", ""], ["non", "❌ Annulé", "on ne le relance plus", "no"]];
@@ -1669,7 +1670,9 @@ function renderTodo() {
 /* 23/12 : onglet Commandes de la Direction dessiné par Wilfried : bandeau des livrées + 5 cases à toucher, la liste s'ouvre dessous.
    Chaque commande est dans UNE seule case (ou dans Livrées / Annulées / Problèmes / Autres, repliées en bas). */
 const O_CASES = [
-  ["liv", "🛵", "En livraison", "confirmées pour aujourd'hui", "#2f7d3a"],
+  ["liv", "🛵", "En livraison", "en route ou prévues aujourd'hui", "#2f7d3a"],
+  ["verif", "⏳", "À vérifier", "jour passé, pas livrées", "#b4531f"],
+  ["exp", "📦", "Expéditions", "colis hors Ouaga", "#6b4fa3"],
   ["conf", "🔴", "À confirmer", "jamais appelés", "#d63a2f"],
   ["rel", "🟡", "À relancer", "contactés, pas de réponse claire", "#c99a00"],
   ["prom", "📅", "Promesses", "ont choisi une date plus tard", "#2b6cb0"],
@@ -1682,12 +1685,24 @@ function oCaseOf(o) {
   if (isPromise(o)) return isPromiseDue(o) ? "conf" : "prom";
   if (isProspect(o)) return "pros";
   const dd = deliveryDate(o), t0 = today();
-  if (isToDeliver(o)) return is(o, /^en livr/i) || !dd || dd <= t0 ? "liv" : "prom";
+  if (isToDeliver(o)) { // 24/12 : expéditions à part ; jour passé et pas touchée aujourd'hui = « À vérifier »
+    if (isExpe(o) || o.livreur === "Expédition") return "exp";
+    if (is(o, /^en livr/i)) return "liv";
+    return dd && dd > t0 ? "prom" : duJour(o) ? "liv" : "verif";
+  }
   if (isProblem(o)) return "pb";
   if (is(o, /^nouv/i)) { if (jourFutur(o)) return "prom"; return rsLast(o) || rsSent(o) ? "rel" : "conf"; }
   return "autre";
 }
 let oCase = store("ws_ocase") || "conf";
+// « À vérifier » : une réponse en un toucher sous chaque ancienne commande
+const carteVerif = o => `<div>${orderCard(o, { task: taskFor(o) })}<div class="oc-vf">${peutDeja(o) ? `<button data-deja="${o.row}">✅ Livré</button>` : ""}<button data-vfr="${o.row}">📅 Reporter</button><button data-vfa="${o.row}">❌ Annulé</button></div></div>`;
+function vfAnnul(o) {
+  cvCtx = {};
+  cvOpen(`<h2>❌ Annuler cette commande ?</h2><p>${esc(nomCli(o))} · ${esc(o.produit)} · ${F(o.prix)}${o.payeLe ? "<br><b>⚠️ Ce client a déjà payé.</b>" : ""}</p>
+    <button class="cv-sort" style="background:#d63a2f;color:#fff" id="vfOui">Oui, annuler</button><button class="cv-x" data-cv="close">Non, retour</button>`);
+  document.getElementById("vfOui").onclick = e => { e.stopPropagation(); cvClose(); change(o, { statut: "Annulée" }, { statut: "Annulée" }, "Commande annulée"); };
+}
 /* 23/12 : « Argent qui dort » (Commandes) : ce que rapportent les clients pas encore confirmés. Argent = prix − frais du livreur ; un numéro = une fois. */
 function dortData() {
   const cle = o => tel8(o) || "r" + o.row, pris = new Set(orders.filter(o => isToDeliver(o) && !isPromise(o)).map(cle));
@@ -1712,7 +1727,7 @@ function dortCard() {
     <p class="dt-e">${d.auj ? "Aujourd'hui tu as contacté " + d.auj + " client" + (d.auj > 1 ? "s" : "") + ", continue 💪" : "Personne contacté aujourd'hui. Le premier appel lance la journée 💪"}</p></section>`;
 }
 function renderCases() {
-  if (filter === "conf" || filter === "nodriver") oCase = "liv"; else if (filter === "promesses") oCase = "prom"; else if (filter === "pro") oCase = "pros"; else if (filter === "nouv") oCase = "conf";
+  if (filter === "conf" || filter === "nodriver") oCase = "liv"; else if (filter === "promesses") oCase = "prom"; else if (filter === "pro") oCase = "pros"; else if (filter === "nouv") oCase = "conf"; else if (filter === "verif") oCase = "verif";
   filter = "all";
   const t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY), q = query.trim().toLowerCase();
   const LJ = orders.filter(o => is(o, /^livr/i) && o.livreeLe && sameDay(o.livreeLe, t0)), LS = orders.filter(o => is(o, /^livr/i) && o.livreeLe && o.livreeLe >= lun), livJ = LJ.length, livS = LS.length;
@@ -1724,10 +1739,10 @@ function renderCases() {
   const card = o => orderCard(o, { task: taskFor(o) });
   const tile = ([k, ic, t, d, c], i) => { const n = uniq(by[k] || []).length;
     return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
-  const cur = O_CASES.find(x => x[0] === oCase) || O_CASES[1];
+  const cur = O_CASES.find(x => x[0] === oCase) || O_CASES.find(x => x[0] === "conf");
   let liste;
   if (LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
-  else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
+  else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(cur[0] === "verif" ? carteVerif : card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
   const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
   return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef">${blocVerif()}${iaHtml()}
     <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
@@ -3522,6 +3537,8 @@ function bind() {
   view.querySelectorAll("[data-libre]").forEach(b => b.onclick = () => taskDone("libre", b.dataset.libre, "", "Tâche faite ✓"));
   view.querySelectorAll("[data-cr]").forEach(b => b.onclick = () => { const h = b.dataset.cr; window.open("https://wa.me/?text=" + encodeURIComponent(crText(h)), "_blank"); setTimeout(() => taskDone("cr", h, "", "Compte-rendu de " + h + " h noté ✓"), 600); });
   view.querySelectorAll("[data-dort]").forEach(a => a.addEventListener("click", () => { const o = orders.find(x => x.row === +a.dataset.dort); if (o) { const t = taskFor(o); setTimeout(() => { rsSend(o, t); rsAsk(o, t); }, 400); } }));
+  view.querySelectorAll("[data-vfr]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.vfr); if (o) rsDay(o, true); });
+  view.querySelectorAll("[data-vfa]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.vfa); if (o) vfAnnul(o); });
   view.querySelectorAll("[data-deja]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.deja); if (o) dejaAsk(o); });
   view.querySelectorAll("[data-rsask]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.rsask); if (o) rsAsk(o, taskFor(o)); });
   view.querySelectorAll("[data-rsr]").forEach(b => b.onclick = e => { e.stopPropagation(); const o = orders.find(x => x.row === +b.dataset.rsr); if (o) rsRes(o, b.dataset.k); });
@@ -3811,7 +3828,7 @@ function todayTasks() {
   const conf = orders.filter(o => is(o, /^confirm/i) && !o.livreur && !jourPrevu(o));
   if (conf.length) T.push({ k: "conf" + conf.length, t: `${nb(conf.length, "commande")} confirmée${conf.length > 1 ? "s" : ""} à donner au livreur.`, i: conf.slice(0, 3).map(nm).join(", "), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes</button>` });
   const vl = vieillesLiv();
-  if (vl.length) T.push({ k: "vl" + vl.length, t: `${nb(vl.length, "livraison")} d'avant pas validée${vl.length > 1 ? "s" : ""}.`, i: "Le livreur ne les voit plus sur son écran (seulement celles du jour). Dis si c'est livré, annulé ou à reporter à aujourd'hui.<br>" + vl.slice(0, 4).map(o => "• " + esc(nomCli(o)) + (o.lieu ? " · " + esc(o.lieu) : "") + " · " + esc(o.statut) + (o.livreur ? " · " + esc(o.livreur) : "")).join("<br>"), main: `<button class="v2-big" data-tabgo="orders" data-filter="conf">🛵 Voir les commandes à livrer</button>` });
+  if (vl.length) T.push({ k: "vl" + vl.length, t: `${nb(vl.length, "livraison")} d'avant pas validée${vl.length > 1 ? "s" : ""}.`, i: "Le livreur ne les voit plus sur son écran (seulement celles du jour). Dis si c'est livré, annulé ou à reporter à aujourd'hui.<br>" + vl.slice(0, 4).map(o => "• " + esc(nomCli(o)) + (o.lieu ? " · " + esc(o.lieu) : "") + " · " + esc(o.statut) + (o.livreur ? " · " + esc(o.livreur) : "")).join("<br>"), main: `<button class="v2-big" data-tabgo="orders" data-filter="verif">⏳ Voir les commandes à vérifier</button>` });
   const sl = caisseSlot();
   if (sl) T.push({ k: "caisse" + sl, t: `Compte l'argent que tu as en main. C'est le point de ${sl} h.`, i: "Cédric compare avec les ventes", main: `<button class="v2-big" data-tabgo="argent">💰 Compter la caisse</button>` });
   const y0 = new Date(t0.getTime() - DAY);
@@ -4440,7 +4457,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 198; // même numéro que willshop-vN dans sw.js
+const APP_V = 199; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
