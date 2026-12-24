@@ -519,3 +519,4 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Commandes (Direction) : recherche collée en haut (numéro avec ou sans espaces/+226, nom, quartier sans accents ; `chercher`, `rqFill`, `rqBind`), bouton « ✅ Il a confirmé » sous les résultats pas encore confirmés. Le clavier reste ouvert quand l'app s'actualise.
 - Confirmée avec un jour plus tard : « 📅 Confirmée pour … », pas dans « à donner au livreur » ni « en livraison ». Promesse confirmée : garde sa date (plus « Aujourd'hui »).
 - Code.gs : `cmdJourTs_` lit « demain matin / dimanche après-midi » comme le bon jour ; pas d'alerte « Nouvelle livraison » au livreur avant le jour (elle part dans la liste du matin).
+- En ligne : sw v197, Apps Script **v124** (recollé et déployé le 24/12 à 9h01).
