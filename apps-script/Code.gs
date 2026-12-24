@@ -339,7 +339,7 @@ function agentCliRow_(tel) {
 function agentCarte_(r) {
   var nm = cli_(r) || "Client", tel = last8_(r[6]), p = prix_(r);
   return "📦 *Livraison à faire*\n*" + nm + "*" + (tel ? " (" + telTxt_(tel) + ")" : "") + "\n" + r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · " + p.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " F" : "") +
-    (r[5] ? "\n📍 " + r[5] : "") + (r[7] ? " · 📅 " + r[7] : "") + "\n\n↩️ Quand c'est fait, glisse ce message et dis-moi « livré payé » (ou ce qui s'est passé).";
+    (r[5] ? "\n📍 " + r[5] : "") + (r[7] ? " · 📅 " + jourDit_(r) : "") + "\n\n↩️ Quand c'est fait, glisse ce message et dis-moi « livré payé » (ou ce qui s'est passé).";
 }
 function agentCartes_() {
   if (AGENT_DRY_) return;
@@ -358,7 +358,7 @@ function agentCartes_() {
 }
 // ---------- Tunnel chat → Cédric (12/12, choix de Wilfried : A + B + C) ----------
 // A. Commande du tunnel : Cédric prévient tout de suite (produit, quartier, jour, prix, lien). Wilfried appelle puis dit « confirmée », « injoignable » ou « annulée ».
-//    Confirmée → elle part dans les cartes « 📦 Livraison à faire ». Pas de réponse → rappel 1 h après (3 fois au plus).
+//    Confirmée → elle part dans les cartes « 📦 Livraison à faire ». Pas de réponse → pas de rappel : elle revient dans la liste groupée du matin.
 // B. Numéro laissé sans commander : alerte 2 min après (le temps de voir s'il finit), avec un message de relance prêt.
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
@@ -421,18 +421,18 @@ function agentTunnelChk_(force) {
     var rows = agentTunnelRows_(80);
     if (!o) { o = { c: {}, p: {} }; rows.forEach(function (r) { if (now - r.at > 30 * M) { o.c[r.row] = [now, 9]; o.p[r.row] = 1; } }); } // 1re fois : pas tout l'historique
     var nm = function (r) { return cli_(r) || "Client du tunnel"; };
-    var info = function (r) { var p = prix_(r); return r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · " + fmtF_(p) : "") + (r[5] ? "\n📍 " + r[5] : r[4] ? "\n📍 " + r[4] : "") + (r[7] ? " · 📅 " + r[7] : ""); };
+    var info = function (r) { var p = prix_(r); return r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · " + fmtF_(p) : "") + (r[5] ? "\n📍 " + r[5] : r[4] ? "\n📍 " + r[4] : "") + (r[7] ? " · 📅 " + jourDit_(r) : ""); };
     var envoye = 0;
     rows.forEach(function (r) {
       if (envoye >= 3 || now - r.at > 12 * 3600000) return;
       var tel = last8_(r[6]), st = String(r[8]);
       if (/^nouv/i.test(st)) { // ----- A. commande du tunnel -----
-        var a = o.c[r.row]; if (a && (a[1] >= 3 || now - a[0] < 60 * M)) return;
-        var conf = tunConfMsg_(r), rappel = !!a, txt = (rappel ? "⏰ *Toujours pas confirmée : commande du tunnel*" : "🛒 *Nouvelle commande du tunnel !*") + "\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
-          (rappel ? "\n👉 " + lienCourt_(tel, conf) : tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
+        if (o.c[r.row]) return; // 24/12 : un seul message par commande, la suite est dans la liste du matin
+        var conf = tunConfMsg_(r), txt = "🛒 *Nouvelle commande du tunnel !*\n*" + nm(r) + "* (" + telTxt_(tel) + ")\n" + info(r) +
+          (tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
           (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
-        pushBoss_(rappel ? "⏰ Commande pas encore confirmée" : "🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row, "/?row=" + r.row); // 19/12 : le clic ouvre la commande
-        agentReply0_(txt); envoye++; o.c[r.row] = [now, (a ? a[1] : 0) + 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
+        pushBoss_("🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row, "/?row=" + r.row); // 19/12 : le clic ouvre la commande
+        agentReply0_(txt); envoye++; o.c[r.row] = [now, 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }, { l: "Autre : j'écris une note ✍️", a: { wait: "note", x: { row: r.row, who: nm(r) }, say: "✍️ Écris ta note pour la commande de " + nm(r) + ". Je l'ajoute sur la commande." } }] };
           if (pq && !/^tun/.test(pq.key)) q.prev = pq; pr.setProperty("AGENT_Q", JSON.stringify(q));
@@ -603,7 +603,7 @@ function agentCbTxt_(a) {
   var i = a.input || {}, P = { cash: "cash", om: "Orange Money", moov: "Moov Money" };
   if (a.name === "caisse") return "💵 En main : *" + fmtF_(i.montant) + "*" + agentCashTxt_({ om: Number(i.om) || null, cash: Number(i.cash) || null });
   if (a.name === "argent") return (i.sens === "entree" ? "➕ " : "➖ ") + i.objet + " " + fmtF_(i.montant) + (i.activite && i.activite !== "Perso" ? " · " + i.activite : "");
-  if (a.name === "pub") { var cn = null; try { cn = agentCaisseNow_(); } catch (e) {} return "📣 Pub " + (i.jour === "aujourdhui" ? "d'aujourd'hui" : "d'hier") + " : " + fmtF_(i.montant) + (i.jour === "aujourdhui" && cn ? "\n💵 Elle sort de la caisse : " + fmtF_(cn.now) + " → *" + fmtF_(cn.now - Math.round(Number(i.montant) || 0)) + "*" : ""); }
+  if (a.name === "pub") { var cn = null; try { cn = agentCaisseNow_(); } catch (e) {} return "📣 Pub " + (i.jour === "aujourdhui" ? "d'aujourd'hui" : "d'hier") + " : " + fmtF_(i.montant) + (i.jour === "aujourdhui" && cn && !cn.app ? "\n💵 Elle sort de la caisse : " + fmtF_(cn.now) + " → *" + fmtF_(cn.now - Math.round(Number(i.montant) || 0)) + "*" : ""); }
   if (a.name === "commande_nouvelle") return "🛒 Nouvelle commande : *" + i.nom + "* · " + (Number(i.quantite) > 1 ? i.quantite + " " : "") + i.produit + (i.prix ? " · " + fmtF_(i.prix) : "") + (i.quartier ? " · 📍 " + i.quartier : "") + (i.jour ? " · 🗓 " + i.jour : "") + (i.deja_livree ? " · ✅ livrée" : "") + (i.paiement && i.paiement !== "aucun" ? " · 💰 payée " + P[i.paiement] : "");
   if (a.name === "commande_modifier") return "✏️ *" + agentCbNom_(i.ligne) + "* : " + [i.statut ? ({ confirmee: "confirmée", annulee: "annulée", livree: "livrée", en_livraison: "en livraison", reportee: "reportée" + (i.jour ? " à " + i.jour : ""), injoignable: "injoignable", prospect: "pas une commande", refusee: "refusée" })[i.statut] : "", i.paiement ? "payée " + P[i.paiement] : "", i.produit ? i.produit : "", Number(i.prix) > 0 ? fmtF_(i.prix) : "", i.quartier ? "📍 " + i.quartier : "", i.note ? "📝 " + i.note : ""].filter(String).join(" · ");
   if (a.name === "stock") return "📦 " + i.produit + (i.type === "recu" ? " : +" + i.quantite + " reçus" : " : " + i.quantite + " comptés");
@@ -619,6 +619,7 @@ function agentCbFait_(a) {
   var i = a.input || {}, pr = PropertiesService.getScriptProperties();
   if (a.name === "caisse") { var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
     var c = { m: Math.round(Number(i.montant) || 0), om: Number(i.om) || null, cash: Number(i.cash) || null }; var t = agentCashSet_(c);
+    if (cn0 && cn0.app) return Math.abs(cn0.now - c.m) < 100 ? "👌 Ça colle avec les caisses de l'app : *" + fmtF_(cn0.now) + "*." : "🤔 Les caisses de l'app disent *" + fmtF_(cn0.now) + "*, tu me dis *" + fmtF_(c.m) + "*." + CAIS_HINT_;
     if (cn0 && !cn0.old && Math.abs(cn0.now - c.m) >= 100) pr.setProperty("AGENT_ECART_PENDING", JSON.stringify({ e: c.m - cn0.now, at: Date.now() }));
     return t; }
   if (a.name === "argent") return agentArgent_((i.sens === "entree" ? "entree " : "sortie ") + Math.round(Number(i.montant) || 0) + " " + (i.activite && i.activite !== "Perso" ? i.activite + " " : "") + i.objet).split("\n💵")[0];
@@ -692,7 +693,7 @@ function agentCerveau_(txt, vocal) {
   if (argent.length) { // l'argent : on montre avant d'écrire
     var dlt = 0, cnw = null; argent.forEach(function (a) { var ii = a.input || {}, v = Math.round(Number(ii.montant) || 0); if (a.name === "argent") dlt += ii.sens === "entree" ? v : -v; });
     try { cnw = agentCaisseNow_(); } catch (e) {}
-    var q = { key: "cb" + Date.now(), t: "📝 *Je note :*\n" + argent.map(agentCbTxt_).filter(String).join("\n") + (dlt && cnw && !argent.some(function (a) { return a.name === "caisse"; }) ? "\n💵 Caisse : " + fmtF_(cnw.now) + " → *" + fmtF_(cnw.now + dlt) + "*" : "") + "\n\nC'est juste ?", o: [{ l: "Oui", a: { cb: argent } }, { l: "Non, je corrige", a: { say: "👍 Redis-moi ce qui change." } }], at: Date.now() };
+    var q = { key: "cb" + Date.now(), t: "📝 *Je note :*\n" + argent.map(agentCbTxt_).filter(String).join("\n") + (dlt && cnw && !cnw.app && !argent.some(function (a) { return a.name === "caisse"; }) ? "\n💵 Caisse : " + fmtF_(cnw.now) + " → *" + fmtF_(cnw.now + dlt) + "*" : "") + "\n\nC'est juste ?", o: [{ l: "Oui", a: { cb: argent } }, { l: "Non, je corrige", a: { say: "👍 Redis-moi ce qui change." } }], at: Date.now() };
     if (pq && !/^cb/.test(pq.key)) q.prev = pq;
     pr.setProperty("AGENT_Q", JSON.stringify(q)); if (dire && dire !== "👍") agentReply_(dire); agentReply_(agentQTxt_(q)); return true; }
   if (quest && quest.texte) {
@@ -907,7 +908,7 @@ function livNom_(r) { var n = cli_(r); return n && !/^client\b/i.test(n) ? n : "
 function livCarte_(r, mention) {
   var p = prix_(r);
   return "📦 *" + livNom_(r) + "* · 📞 " + telTxt_(last8_(r[6])) + "\n🛍️ " + r[1] + (Number(r[2]) > 1 ? " x" + r[2] : "") + (p ? " · 💰 *" + fmtF_(p) + "* à prendre" : "") +
-    "\n📍 " + (r[5] || r[4] || "quartier ?") + (r[7] ? " · 📅 " + r[7] : "") + (mention ? "\n" + mention : "");
+    "\n📍 " + (r[5] || r[4] || "quartier ?") + (r[7] ? " · 📅 " + jourDit_(r) : "") + (mention ? "\n" + mention : "");
 }
 function livSondage_(o, liv, r) {
   var id = livEnvoi_(liv.tel, null, { name: (livNom_(r) + " · " + r[1]).slice(0, 200) + " 👉 c'est livré ?", values: LIV_CHOIX_ });
@@ -930,6 +931,11 @@ function cmdJourTs_(r) { // minuit (UTC = Ouaga) du jour de livraison prévu ; 0
   if (/aujourd|ce soir|apres.?midi|matin|maintenant/.test(t2)) return c;
   return agentRdvDate_(j, iso);
 }
+function jourDit_(r) { // « jeudi 24/12, le soir » au lieu du mot choisi le jour de la commande (« aujourd'hui », « demain »)
+  var j = String(r[7] || "").trim(), t = j ? cmdJourTs_(r) : 0; if (!t) return j;
+  var d = new Date(t), m = noAcc_(j).toLowerCase().match(/avant midi|apres.?midi|matin|soir/);
+  return ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"][d.getUTCDay()] + " " + Utilities.formatDate(d, "GMT", "dd/MM") + (m ? ", " + (/apres/.test(m[0]) ? "après-midi" : m[0]) : "");
+}
 function jourJ_() {
   var pr = PropertiesService.getScriptProperties(), d = agentToday_(), h = Number(Utilities.formatDate(new Date(), "GMT", "H"));
   if (h < 8 || h >= 21 || pr.getProperty("JOURJ") === d) return; pr.setProperty("JOURJ", d);
@@ -939,12 +945,14 @@ function jourJ_() {
     var t = cmdJourTs_(r); if (!t) return;
     if (t === t0) auj.push(r); else if (t < t0 && t >= t0 - 7 * J) ret.push(r);
   });
+  var vu = {}, unique = function (r) { var k = last8_(r[6]) + "|" + r[1]; return vu[k] ? false : (vu[k] = 1); }; // même client, même produit : une ligne
+  auj = auj.filter(unique); ret = ret.filter(unique);
   if (!auj.length && !ret.length) return;
   var ligne = function (r) { var tel = last8_(r[6]), c = String(cli_(r) || "").split(" ")[0], p = prix_(r);
     var msg = "Bonjour" + (c && !/^client/i.test(c) ? " " + c : "") + " 👋 C'est WillShop.\nComme convenu, on te livre ton " + r[1] + " aujourd'hui 🛵\nTu es disponible à quelle heure ? Et tu es où exactement ?";
     return "• *" + (c && !/^client/i.test(c) ? c : telTxt_(tel)) + "* · " + r[1] + (p ? " · " + fmtF_(p) : "") + (r[5] || r[4] ? " · 📍 " + (r[5] || r[4]) : "") + (/^(nouv|injoign)/i.test(r[8]) ? " · ⚠️ pas encore confirmée" : "") + "\n  👉 " + lienCourt_(tel, msg); };
   var t = "📅 *Livraisons prévues aujourd'hui : " + auj.length + "*" + (auj.length ? "\n" + auj.slice(0, 15).map(ligne).join("\n") : "") +
-    (ret.length ? "\n\n⏰ *Jour passé, pas encore livrées : " + ret.length + "*\n" + ret.slice(0, 10).map(function (r) { return ligne(r) + "\n  _(prévue " + r[7] + ")_"; }).join("\n") : "") +
+    (ret.length ? "\n\n⏰ *Jour passé, pas encore livrées : " + ret.length + "*\n" + ret.slice(0, 10).map(function (r) { return ligne(r) + "\n  _(prévue " + jourDit_(r) + ")_"; }).join("\n") : "") +
     "\n\nLe lien ouvre WhatsApp avec le message prêt. Ensuite dis-moi : *livrée*, *reportée* ou *annulée*.";
   agentReply_(t); agentLog_("📅 Jour J", auj.length + " aujourd'hui, " + ret.length + " en retard", t);
 }
@@ -1265,9 +1273,9 @@ function agentMsg_(d, gjid, owner) {
       if (mm) { var cn0 = null; try { var fo0 = agentFocusOn_(); if (!(fo0 && fo0.s === "depart")) cn0 = agentCaisseNow_(); } catch (e) {} /* nouveau départ : pas d'écart, c'est la nouvelle base */ var mt0 = Number(mm[1].replace(/\D/g, "")), cp = {}; try { cp = JSON.parse(pw0.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
         pw0.setProperty("AGENT_CAISSE", JSON.stringify({ m: mt0, om: cpz.om, cash: cpz.cash, j: Utilities.formatDate(new Date(), "GMT", "dd/MM HH'h'mm"), at: Date.now(), x: [] }));
         pw0.deleteProperty("AGENT_WAIT"); agentSkip_("mcash"); if (pqc && /^(mcash|tenc|clocash)/.test(pqc.key)) { agentSkip_(pqc.key); pw0.deleteProperty("AGENT_Q"); }
-        var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + agentCashTxt_(cpz) + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 D'après moi tu devais avoir *" + fmtF_(cn0.now) + "*.") : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
+        var sc = "✅ Noté : *" + fmtF_(mt0) + "* en main." + agentCashTxt_(cpz) + (cn0 && !cn0.old ? (Math.abs(cn0.now - mt0) < 100 ? "\n👌 Ça colle avec mon calcul." : "\n🤔 " + (cn0.app ? "Les caisses de l'app disent *" + fmtF_(cn0.now) + "*." + CAIS_HINT_ : "D'après moi tu devais avoir *" + fmtF_(cn0.now) + "*.")) : (cp.m !== undefined ? "\n_Avant (" + cp.j + ") : " + fmtF_(cp.m) + "_" : ""));
         agentLog_("Wilfried", "Caisse : " + txt, sc);
-        if (cn0 && !cn0.old && Math.abs(cn0.now - mt0) >= 100) { agentEcartQ_(mt0 - cn0.now, sc); return; } // un écart : Cédric cherche à comprendre avant de continuer
+        if (cn0 && !cn0.old && !cn0.app && Math.abs(cn0.now - mt0) >= 100) { agentEcartQ_(mt0 - cn0.now, sc); return; } // un écart : Cédric cherche à comprendre avant de continuer
         if (agentMatinOn_() || agentFocusOn_()) agentAsk_(null, sc); else agentReply_(sc); return; }
     }
     var autreNum = wt && wt.w === "cmd" && wt.x ? (function () { var mn = txt.match(/(?:\+?226[\s.]*)?\b(\d{2}[\s.]?\d{2}[\s.]?\d{2}[\s.]?\d{2})\b/); return mn && last8_(mn[1]) !== last8_(wt.x.t) ? mn[1] : ""; })() : "";
@@ -1492,7 +1500,7 @@ function agentCtx_() {
   var pq = agentPending_();
   var cai0 = {}; try { cai0 = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   var cn0 = null; try { cn0 = agentCaisseNow_(); } catch (e) {}
-  var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
+  var caisseTxt = "EN CAISSE MAINTENANT (tout l'argent qu'il a en main, cash + Orange Money) : " + (cn0 && cn0.app ? "*" + fmtF_(cn0.now) + "* = les caisses de l'app. Donne CE chiffre seulement, sans autre calcul. Une dépense dite ici ne change pas les caisses : pour ça, app → Argent." : cn0 ? "*" + fmtF_(cn0.now) + "* = dernier compte " + fmtF_(cn0.base) + " (" + cn0.j + ")" + (cn0.enc ? " + ventes encaissées depuis " + fmtF_(cn0.enc) : "") + (cn0.sort ? " − dépenses notées depuis " + fmtF_(cn0.sort) : "") + (cn0.ent ? " + revenus notés depuis " + fmtF_(cn0.ent) : "") + ". Donne CE chiffre (« maintenant »), avec le calcul en une ligne ; la pub et les achats de stock ne sont déduits que s'il les a notés en dépense." : "pas encore donné") + "\nENCAISSÉ AUJOURD'HUI (argent des ventes payées aujourd'hui, d'après les commandes) : voir « encaissé aujourd'hui » ci-dessous. Ce sont DEUX choses différentes : ne les confonds jamais.";
   var ctx = caisseTxt + "\n\n" + (pq ? "QUESTION EN ATTENTE posée à Wilfried (il peut l'ignorer et te demander autre chose : réponds alors à SA question) : " + pq.t.replace(/\n/g, " ") + "\n\n" : "") + "Maintenant : " + Utilities.formatDate(new Date(), "GMT", "dd/MM/yyyy HH:mm") + " (Ouagadougou)\n\n" + agentJour_() + "\n\n" + agentStock_() + "\n\n" + agentCtxCache_("stats") + "\n\n" + agentCtxCache_("mois") +
     "\n\nARGENT PERSO DU BOSS (séparé de la caisse WillShop) :\n" + (function () { try { return agentFin_("jour") + "\n" + agentFin_("semaine") + "\n" + agentFin_("mois"); } catch (e) { return "rien"; } })() + "\n\nCOMMANDES EN COURS (et livrées aujourd'hui). Une ligne « À CONFIRMER » n'est PAS une commande : ne la compte jamais comme commande reçue ni confirmée.\n" + (lignes.join("\n") || "aucune") + "\n\n" + (function () { try { return agentDiscus_(); } catch (e) { return ""; } })() + "\n\nDERNIERS ÉCHANGES ENTRE TOI (Cédric) ET WILFRIED (ce ne sont PAS des clients) :\n" + hist.join("\n");
   try { var tc = CacheService.getScriptCache(), tt = tc.get("tun_ctx"); if (!tt) { tt = agentTunnelRapport_(true) || "personne aujourd'hui"; tc.put("tun_ctx", tt, 300); }
@@ -2453,7 +2461,7 @@ function agentStockIn_(txt, inv) {
   return res.length ? "✅ Stock mis à jour\n" + res.join("\n") : "";
 }
 function telTxt_(t) { return String(t).replace(/(\d{2})(?=\d)/g, "$1 "); }
-function agentPending_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_Q") || "null"); } catch (e) { return null; } }
+function agentPending_() { try { var q = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_Q") || "null"); if (q && /^deja/.test(q.key)) return null; if (q && q.prev && /^deja/.test(q.prev.key)) delete q.prev; return q; } catch (e) { return null; } }
 function agentSkip_(key) {
   var pr = PropertiesService.getScriptProperties(), d = Utilities.formatDate(new Date(), "GMT", "yyyyMMdd"), o = {};
   try { o = JSON.parse(pr.getProperty("AGENT_SKIP") || "{}"); } catch (e) {}
@@ -2903,7 +2911,7 @@ function agentArgent_(body) {
   var sum = items.reduce(function (t, x) { return t + (x.entree ? x.v : -x.v); }, 0), lignes;
   if (items.length === 1) lignes = items[0].entree ? "✅ +" + fmtF_(items[0].v) + " · " + items[0].act : "✅ -" + fmtF_(items[0].v) + " · " + items[0].lab;
   else lignes = "✅ Noté (" + items.length + ") :\n" + items.map(function (x) { return (x.entree ? "➕ " : "➖ ") + x.lab + " " + fmtF_(x.v); }).join("\n") + "\n= *" + (sum < 0 ? "−" : "+") + fmtF_(Math.abs(sum)) + "*";
-  var cn = agentCaisseNow_(), plus = cn && !cn.old ? "\n💵 En main maintenant : *" + fmtF_(cn.now) + "*" : "";
+  var cn = agentCaisseNow_(), plus = cn && cn.app ? "\n_Noté dans ton cahier. Les caisses de l'app n'ont pas bougé._" + CAIS_HINT_ : cn && !cn.old ? "\n💵 En main maintenant : *" + fmtF_(cn.now) + "*" : "";
   var f = agentFinCalc_("mois"), alerte = f.sortPerso > f.entTot && (f.entTot > 0 || f.sortPerso >= 20000) ? "\n⚠️ Ce mois tu dépenses plus (" + fmtF_(f.sortPerso) + ") que tu ne gagnes (" + fmtF_(f.entTot) + ")." : "";
   return lignes + plus + alerte;
 }
@@ -2921,13 +2929,40 @@ function agentDejaAdd_(row, before, prix) {
   d.push({ row: row, v: v, nom: cli_(before) || before[1] || "", at: Date.now() }); pr.setProperty("AGENT_DEJA", JSON.stringify(d.slice(-20)));
 }
 function agentDejaQ_() {
-  var pr = PropertiesService.getScriptProperties(), d = [], c = {}; try { d = JSON.parse(pr.getProperty("AGENT_DEJA") || "[]"); c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
+  var pr = PropertiesService.getScriptProperties(), d = [], c = {};
+  try { if (caisMvSheet_().getLastRow() > 1) { pr.deleteProperty("AGENT_DEJA"); return null; } } catch (e) {} // les caisses comptent déjà chaque vente try { d = JSON.parse(pr.getProperty("AGENT_DEJA") || "[]"); c = JSON.parse(pr.getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   d = d.filter(function (e) { return c.at && e.at > c.at && (c.x || []).indexOf(e.row) < 0; });
   if (!d.length) { pr.deleteProperty("AGENT_DEJA"); return null; }
   var e = d[0], cn = agentCaisseNow_(), base = cn ? cn.now : c.m;
   return { key: "deja" + e.row, t: "💰 Caisse : *" + fmtF_(base) + "*\nJ'ajoute les " + fmtF_(e.v) + (e.nom ? " de " + e.nom : "") + " → *" + fmtF_(base + e.v) + "* ?", o: [{ l: "Oui, ajoute", a: { deja: e.row } }, { l: "Non, déjà dans les " + fmtF_(base), a: { deja: e.row, ok: 1 } }] };
 }
+// 24/12 (« Cédric mélange tout ») : un seul chiffre, celui de l'écran Argent de l'app = total des 6 caisses moins l'argent encore chez le livreur
+var CAIS_HINT_ = "\n👉 Pour changer les caisses : app → Argent.";
+function caisEnMain_() {
+  var mv = caisMv_(); if (!mv.length) return null;
+  var so = caisSoldes_(mv), tot = 0; Object.keys(so).forEach(function (k) { tot += so[k]; });
+  var chez = 0, cfg = caisCfg_(), deb = String(PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "");
+  var drivers = team_().filter(function (m) { return roleOf_(m.role) === "driver"; }).map(function (m) { return m.nom; });
+  var num = function (v) { v = String(v || "").replace(/\s/g, ""); return v !== "" && !isNaN(Number(v)) ? Number(v) : null; };
+  var jour = function (v) { var m = String(v || "").match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + "-" + m[2] + "-" + m[1] : String(v || "").slice(0, 10); };
+  var nrm = function (x) { return noAcc_(String(x || "")).toLowerCase().trim(); };
+  var cm = ss_().getSheetByName("Commandes"), n = cm.getLastRow(), from = Math.max(2, n - 1500);
+  var rows = n < 2 ? [] : cm.getRange(from, 1, n - from + 1, Math.min(29, cm.getMaxColumns())).getDisplayValues();
+  rows.forEach(function (r) {
+    if (/^annul/i.test(r[8]) || String(r[20] || "").trim()) return;
+    var expd = /exp[ée]d/i.test(r[14]), f = num(r[26]);
+    if (f === null && !expd) f = num(r[27]);
+    if (f === null) f = /autre ville/i.test(r[4]) || expd ? cfg.exp : cfg.ql.some(function (q) { return nrm(q) && nrm(r[5] || r[4]).indexOf(nrm(q)) >= 0; }) ? cfg.qlF : 1000;
+    var paye = r[18] || (/^livr/i.test(r[8]) && r[15] ? r[16] : "");
+    if (paye && drivers.indexOf(r[19]) >= 0 && (!deb || jour(paye) >= deb)) chez += prix_(r) - f;
+    if (r[28] === "retenu" && r[14]) chez -= f;
+  });
+  var dt = {}; try { dt = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_DETTE") || "{}"); } catch (e) {}
+  Object.keys(dt).forEach(function (k) { if (dt[k] && dt[k].m > 0) chez += dt[k].m; });
+  return { now: tot - chez, base: tot - chez, j: "caisses de l'app", enc: 0, sort: 0, nS: 0, ent: 0, app: 1, chez: chez };
+}
 function agentCaisseNow_() {
+  try { var a = caisEnMain_(); if (a) return a; } catch (e) {}
   var c = {}; try { c = JSON.parse(PropertiesService.getScriptProperties().getProperty("AGENT_CAISSE") || "{}"); } catch (e) {}
   if (c.m === undefined) return null;
   var at = Number(c.at) || 0;
