@@ -3842,8 +3842,9 @@ function chezLiv() {
   orders.filter(o => o.expe === "retenu" && !o.remisLe && o.livreur && !is(o, /^annul/i))
     .forEach(o => { const k = o.livreur; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m -= fraisDef(o); g[k].rows.push(o.row); g[k].exp = (g[k].exp || 0) + fraisDef(o); });
   // 23/12 : reste d'une remise incomplète (« il me doit encore » / « je ne sais pas »), gardé par le serveur (LIV_DETTE)
+  // 24/12 : un surplus remis (montant négatif) n'est plus ajouté à « en main » (ventes non notées, déjà dans l'argent compté)
   const dt = (caisses && caisses.livDette) || {};
-  Object.keys(dt).forEach(k => { const v = dt[k] || {}; if (!v.m) return; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += v.m; g[k].dette = v.m; g[k].verif = !!v.verif; });
+  Object.keys(dt).forEach(k => { const v = dt[k] || {}; if (!(v.m > 0)) return; g[k] = g[k] || { n: k, m: 0, rows: [], dette: 0 }; g[k].m += v.m; g[k].dette = v.m; g[k].verif = !!v.verif; });
   return Object.values(g).filter(x => x.m !== 0);
 }
 // 23/12 : « Leonel m'a remis » : montant modifiable. Écart → pourquoi : il doit encore / gardé pour une livraison / je ne sais pas.
@@ -4439,7 +4440,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 197; // même numéro que willshop-vN dans sw.js
+const APP_V = 198; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

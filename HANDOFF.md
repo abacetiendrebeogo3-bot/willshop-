@@ -256,6 +256,10 @@
 - **Vercel** : `api/whatsapp.js` (Direction : statut, QR code, déconnexion ; variables `EVOLUTION_API_URL`, `EVOLUTION_API_KEY` (ou `AUTHENTICATION_API_KEY`), `WA_INSTANCE` facultatif) et `api/relance.js` (bouton « Rédiger avec l'IA », variables `OPENAI_API_KEY`, `OPENAI_SUPERVISOR_MODEL` facultatif).
 - **App** : onglet `wa` « WhatsApp » (Direction et commerciale). Moteur entre `/* SV-ENGINE-START */` et `/* SV-ENGINE-END */` (`svEvaluate`, `svBuild`) : jamais répondu, attend une réponse, promesse dite sur WhatsApp, intéressé sans commande, ne répond plus. Les relances liées à une commande restent dans « Ma journée ».
 
+## 24/12 — « Argent en main » : surplus du livreur plus compté deux fois (sw v198)
+- `chezLiv()` ignore une `LIV_DETTE` négative (« remis en trop »). Avant : le surplus remis le 23/12 (−10 500) était ajouté à « Argent que tu dois avoir en main » (50 500 au lieu de 40 000) avec le libellé « expédition ». Une dette positive (le livreur doit encore) reste comptée. Code.gs inchangé.
+- Caisses du 24/12 : nouvelle base 40 000 F (lignes « Nouvelle base 24/12 » dans Mouvements caisses). Les commandes couvertes par ce surplus ne doivent pas être passées « Livré » sans vérifier (double compte).
+
 ## 7. Chantiers à faire (par ordre de priorité)
 
 ### A. Checklist et suivi de la commerciale — ✅ FAIT le 19/10 (pont v5)
