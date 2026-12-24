@@ -510,3 +510,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Écrit conv = frais = 2 000 et colonne AC « Frais expédition » = envoi | retenu. Caisses : 4 500 − 2 000, une seule fois.
 - « retenu » : chezLiv et l'écran livreur retirent 2 000 F de l'argent à remettre, soldé par « m'a remis » (remisLe). « Expédition » (sans livreur) marche comme avant.
 - Livreur : « Déjà payé, rien à encaisser », sa course = 1 000 F, « Livré » en un toucher.
+
+## 24/12 — Ordre de l'écran Aujourd'hui (sw v196, Apps Script inchangé)
+- Plainte : relances affichées avant les nouvelles commandes et les jour J. Causes : (1) toutes les cartes « Envoyé » sans réponse, même d'hier, passaient devant tout ; (2) une « Nouvelle » jamais contactée de la veille devenait « Relance J+1 » (et disparaissait si jour futur).
+- Ordre : carte envoyée depuis moins de 10 min, nouvelles jamais contactées (récente d'abord), jour J, envoyées sans réponse, relances, fidélisation. `todayTasks` + condition « call » de `taskFor0`.

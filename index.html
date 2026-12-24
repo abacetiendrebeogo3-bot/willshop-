@@ -1286,7 +1286,9 @@ function taskFor0(o, now = new Date()) {
   }
   const t0 = today(), dd = deliveryDate(o), step = dueStep(o, now), dTok = "Jour " + stampLabel(), rTok = "R" + stampLabel();
   if (isToDeliver(o) && !is(o, /^en livr/i) && dd && dd <= t0 && !hasTok(o, dTok)) return { k: "jour", tok: dTok, msg: fill(T_DAY.jour, o), label: dd < t0 ? "En retard, prévue le " + dd.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "Livraison aujourd'hui" };
-  if (is(o, /^nouv/i) && !step && !(jourFutur(o) && o.date && daysBetween(o.date, now) > 0)) return { k: "call", msg: fill(T_CONFIRM, o), label: "Message de confirmation" };
+  // 24/12 : une « Nouvelle » jamais contactée reste une nouvelle commande (même d'hier, même pour dimanche). Sauf si c'est le jour qu'il a choisi (jour J).
+  const neuve = nbContacts(o) === 0, leJour = dd && sameDay(dd, t0) && o.jour && !/aujourd/i.test(o.jour);
+  if (is(o, /^nouv/i) && (neuve ? !leJour : !step && !(jourFutur(o) && o.date && daysBetween(o.date, now) > 0))) return { k: "call", msg: fill(T_CONFIRM, o), label: "Message de confirmation" };
   const jf = jourFutur(o), lr = rsLast(o), nr = nbRien(o);
   if (lr && lr.k === "hors" && !is(o, /^(livr|annul)/i) && !hasTok(o, "Rel " + stampLabel()) && !jf) return { k: "relance", step: 0, tok: "Rel " + stampLabel(), msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[1], o), label: "Pas en ligne à " + lr.h + " : réessaie" };
   if (canRelance(o) && lr && lr.k === "rien" && nr < 3 && !hasTok(o, "Rel " + stampLabel()) && !jf) return { k: "relance", step: 0, tok: "Rel " + stampLabel(), msg: fill((isProspect(o) ? TEMPLATES_P : TEMPLATES)[1], o), label: (nr + 1) + "e essai (pas répondu " + nr + " fois)" }; // 22/12 : pas répondu → revient le lendemain
@@ -3755,11 +3757,13 @@ function cliCard(o, t) {
 function todayTasks() {
   const T = [], b = salesBuckets(), t0 = today(), nm = o => esc(nomCli(o));
   const vu = new Set(), add = (o, t) => { const k = tel8(o) || "r" + o.row; if (vu.has(k)) return; vu.add(k); T.push(cliCard(o, t)); };
-  // 23/12 (ordre voulu par Wilfried) : 1) nouvelles commandes à confirmer (la plus récente d'abord), 2) jour J, 3) relances, 4) fidélisation.
-  // Recalculé à chaque affichage. Une carte déjà envoyée (« Qu'est-ce qu'il a dit ? ») reste en tête : elle ne bouge pas sous ses doigts.
-  b.env.forEach(({ o }) => add(o, taskFor(o)));
-  (b.call || []).slice().sort((x, y) => (y.o.date || 0) - (x.o.date || 0)).forEach(({ o, t }) => add(o, t));
+  // Ordre voulu par Wilfried (23 et 24/12) : 1) nouvelles commandes (la plus récente d'abord), 2) jour J, 3) envoyées sans réponse notée,
+  // 4) relances, 5) fidélisation. Seule la carte envoyée depuis moins de 10 min reste en tête : elle ne bouge pas sous ses doigts.
+  const frais = o => { const s = rsSent(o); if (!s || s.d !== stampLabel()) return false; const [h, m] = s.h.split("h").map(Number), n = new Date(), age = n.getHours() * 60 + n.getMinutes() - h * 60 - m; return age >= -1 && age < 10; };
+  b.env.filter(({ o }) => frais(o)).forEach(({ o }) => add(o, taskFor(o)));
+  (b.call || []).filter(({ o }) => !jourJ(o)).sort((x, y) => (y.o.date || 0) - (x.o.date || 0)).forEach(({ o, t }) => add(o, t));
   orders.filter(jourJ).forEach(o => add(o, taskFor(o) || { k: "jour", label: "C'est le jour qu'il a choisi", msg: msgCas(o, { k: "jour" }) || fill(T_DAY.jour, o) }));
+  b.env.filter(({ o }) => !is(o, /^livr/i)).forEach(({ o }) => add(o, taskFor(o)));
   ["jour", "veille", "promesse", "relance", "hot", "problem"].forEach(k => (b[k] || []).forEach(({ o, t }) => add(o, t)));
   const wa = svData ? svAlerts().length : 0;
   if (wa) T.push({ k: "wa" + new Date().getHours(), t: `${nb(wa, "personne")} ${wa > 1 ? "attendent" : "attend"} ta réponse sur WhatsApp.`, i: "Réponds vite : un client qui attend part ailleurs", main: `<button class="v2-big" data-tabgo="wa">💬 Voir les messages</button>` });
@@ -3772,6 +3776,7 @@ function todayTasks() {
   const y0 = new Date(t0.getTime() - DAY);
   if (pubFor(y0) === null) T.push({ k: "pub", t: "Note combien la pub a coûté hier.", i: "Pour savoir combien coûte une vente", main: `<button class="v2-big" data-tn="pub">📣 Noter la pub</button>` });
   stockStats().filter(x => x.dispo <= 0).forEach(x => T.push({ k: "st" + x.produit, t: `Le stock de ${esc(x.produit)} est fini.`, i: "Pense à racheter avant de relancer la pub", main: `<button class="v2-big" data-tabgo="stock">📦 Voir le stock</button>` }));
+  b.env.filter(({ o }) => is(o, /^livr/i)).forEach(({ o }) => add(o, taskFor(o))); // fidélisation envoyée
   b.fid.forEach(({ o, t }) => add(o, t));
   return T.filter(x => !tDone.has(x.k));
 }
