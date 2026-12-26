@@ -500,6 +500,14 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-task .v2-pill{background:rgba(255,255,255,.18);color:#fff}
 .v2-task p{font:700 clamp(19px,5.6vw,22px)/1.3 var(--sans);margin:10px 0 0;overflow-wrap:anywhere}
 .oc-ban{display:flex;justify-content:space-around;text-align:center;background:#fff;border-left:5px solid #2f7d3a;border-radius:16px;padding:12px;margin:10px 0}.oc-ban button{flex:1;background:none;border:0;border-radius:12px;font:inherit;color:inherit;cursor:pointer;padding:4px}.oc-ban button.on{background:#2f7d3a14;outline:2px solid #2f7d3a}.oc-ban b{display:block;font-size:26px;color:#2f7d3a}.oc-ban span{font-size:13px;color:#56655b}
+.sm-go{width:100%;background:#111;color:#fff;border:0;border-radius:99px;padding:14px;margin-top:10px;font:inherit;font-weight:800;cursor:pointer}
+.sm-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.sm-h h1{margin:0;font-size:21px}.sm-h button{flex:none;background:#fff;color:#111;border:0;border-radius:99px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
+.sm-s{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.sm-s button{background:#fff;color:#111;border:2px solid transparent;border-radius:12px;padding:6px 0;font:inherit;cursor:pointer}.sm-s small{display:block;font-size:11px;color:#56655b}.sm-s b{display:block;font-size:22px;color:#2f7d3a}.sm-s .z b{color:#b9beb8}.sm-s .on{border-color:#2f7d3a;background:#e6f0e3}
+.sm-t{font-size:13px;color:#56655b;margin:8px 2px 12px}
+.sm-j{background:#fff;border-radius:16px;margin-bottom:8px;overflow:hidden;scroll-margin-top:70px}.sm-j.vide{opacity:.55}
+.sm-j button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;background:none;color:#111;border:0;padding:12px;font:inherit;text-align:left;cursor:pointer}.sm-j button>span:first-child{min-width:0;overflow-wrap:anywhere}.sm-j small{display:block;font-size:12.5px;color:#56655b}.sm-j strong{flex:none;font-size:24px;color:#2f7d3a}
+.sm-j button.sm-c{border-top:1px solid #e3e7e2;border-left:5px solid #2f7d3a}.sm-j button.sm-c.att{border-left-color:#e07a00}
+.sm-r{flex:none;text-align:right;white-space:nowrap}.sm-r b{display:block}.sm-r em{font-style:normal;font-size:11.5px;font-weight:700;color:#2f7d3a}.att .sm-r em{color:#a65a00}
 .oc-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card.neuf{border:3px solid #d63a2f}.nv{background:#d63a2f;color:#fff;font-weight:800;text-align:center;border-radius:12px;padding:10px;margin-bottom:10px;font-size:17px;animation:cli 1s ease-in-out infinite}@keyframes cli{50%{opacity:.35}}
 .go{width:100%;border:0;border-radius:16px;background:#111;color:#fff;font:inherit;font-weight:800;font-size:21px;padding:18px;margin-top:12px;cursor:pointer;animation:bat 1.4s ease-in-out infinite}@keyframes bat{50%{transform:scale(1.035)}}.go.v{background:#2f7d3a}
@@ -1730,9 +1738,41 @@ function dortCard() {
     ${o ? `<a class="v2-big dt-b" href="${esc(telLink(o.tel))}" data-dort="${o.row}">📞 Appeler le premier<small>${esc(nomCli(o))}${o.lieu ? " · " + esc(o.lieu) : ""}</small></a>` : ""}
     <p class="dt-e">${d.auj ? "Aujourd'hui tu as contacté " + d.auj + " client" + (d.auj > 1 ? "s" : "") + ", continue 💪" : "Personne contacté aujourd'hui. Le premier appel lance la journée 💪"}</p></section>`;
 }
+/* 26/12 : « Les 7 prochains jours » (bouton dans Commandes) : à partir de demain, combien de personnes par jour et lesquelles.
+   Jour = deliveryDate (jour choisi par le client). Sans les livrées, annulées, promesses et prospects. Un numéro = une personne par jour. */
+let semVue = false, semOuv = new Set();
+function semJours() {
+  const t0 = today();
+  return [1, 2, 3, 4, 5, 6, 7].map(i => {
+    const d = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() + i), g = new Map();
+    orders.filter(o => !is(o, /^(livr|annul)/i) && !isPromise(o) && !isProspect(o)).forEach(o => {
+      const dd = deliveryDate(o); if (!dd || !sameDay(dd, d)) return;
+      const k = tel8(o) || "r" + o.row; (g.get(k) || g.set(k, []).get(k)).push(o);
+    });
+    const l = [...g.values()].map(x => { const c = x.filter(isToDeliver), u = c.length ? c : x; // confirmée d'abord : on n'additionne pas les doublons
+      return { o: u[0], ok: !!c.length, produits: [...new Set(u.map(o => o.produit))].join(" + "), prix: [...new Map(u.map(o => [o.produit, Number(o.prix) || 0])).values()].reduce((a, b) => a + b, 0) }; }).sort((a, b) => b.ok - a.ok);
+    return { d, l };
+  });
+}
+function renderSemaine() {
+  const J = semJours(), all = J.flatMap(j => j.l), ok = all.filter(x => x.ok).length;
+  const court = d => JOURS[d.getDay()].slice(0, 3) + "<br>" + d.getDate();
+  const pers = n => n + " confirmée" + (n > 1 ? "s" : "");
+  return `<div class="sm-h"><h1>Les 7 prochains jours</h1><button data-sem="0">✕ Fermer</button></div>
+    <div class="sm-s">${J.map((j, i) => `<button data-semj="${i}" class="${j.l.length ? "" : "z"}${semOuv.has(i) ? " on" : ""}"><small>${court(j.d)}</small><b>${j.l.length}</b></button>`).join("")}</div>
+    <p class="sm-t"><b>${all.length} personne${all.length > 1 ? "s" : ""}</b> cette semaine : ${ok} 🟢 confirmé${ok > 1 ? "es" : "e"}, ${all.length - ok} 🟠 à confirmer</p>
+    ${J.map((j, i) => { const n = j.l.length, c = j.l.filter(x => x.ok).length, ouv = semOuv.has(i) && n;
+      return `<div class="sm-j${n ? "" : " vide"}" id="smj${i}"><button data-semo="${i}" aria-expanded="${!!ouv}"><span><b>${i ? "" : "Demain · "}${esc(jourTxt(j.d).split(" ")[0])} ${j.d.getDate()}</b><small>${n ? pers(c) + " · " + (n - c) + " à confirmer · " + nF(j.l.reduce((t, x) => t + x.prix, 0)) : "Personne pour le moment"}</small></span><strong>${n}${n ? (ouv ? " ▲" : " ▼") : ""}</strong></button>${ouv ? j.l.map(x => `<button class="sm-c${x.ok ? "" : " att"}" data-open="${x.o.row}"><span><b>${esc(nomCli(x.o))}</b><small>📱 ${esc(x.o.tel || "?")}</small><small>📍 ${esc(x.o.lieu || "Quartier ?")} · ${esc(x.produits)}</small></span><span class="sm-r"><b>${nF(x.prix)}</b><em>${x.ok ? "Confirmée" : "À confirmer"}</em></span></button>`).join("") : ""}</div>`; }).join("")}`;
+}
+function bindSemaine() {
+  view.querySelectorAll("[data-sem]").forEach(b => b.onclick = () => { semVue = b.dataset.sem === "1"; semOuv = new Set([0]); window.scrollTo(0, 0); render(); });
+  view.querySelectorAll("[data-semo]").forEach(b => b.onclick = () => { const i = +b.dataset.semo; semOuv.has(i) ? semOuv.delete(i) : semOuv.add(i); render(); });
+  view.querySelectorAll("[data-semj]").forEach(b => b.onclick = () => { const i = +b.dataset.semj; semOuv.add(i); render(); const el = document.getElementById("smj" + i); if (el) el.scrollIntoView({ behavior: "smooth" }); });
+}
 function renderCases() {
   if (filter === "conf" || filter === "nodriver") oCase = "liv"; else if (filter === "promesses") oCase = "prom"; else if (filter === "pro") oCase = "pros"; else if (filter === "nouv") oCase = "conf"; else if (filter === "verif") oCase = "verif";
   filter = "all";
+  if (semVue) return renderSemaine();
   const t0 = today(), lun = new Date(t0.getTime() - ((t0.getDay() + 6) % 7) * DAY), q = query.trim().toLowerCase();
   const LJ = orders.filter(o => is(o, /^livr/i) && o.livreeLe && sameDay(o.livreeLe, t0)), LS = orders.filter(o => is(o, /^livr/i) && o.livreeLe && o.livreeLe >= lun), livJ = LJ.length, livS = LS.length;
   const LV = { lj: ["✅ Livrées aujourd'hui", LJ], ls: ["✅ Livrées cette semaine (depuis lundi)", LS] };
@@ -1748,7 +1788,7 @@ function renderCases() {
   if (LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
   else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(cur[0] === "verif" ? carteVerif : cur[0] === "liv" ? o => `<div>${card(o)}${bConf(o)}</div>` : card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
   const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
-  return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef">${blocVerif()}${iaHtml()}
+  return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef"><button class="sm-go" data-sem="1">📅 Voir les 7 prochains jours</button>${blocVerif()}${iaHtml()}
     <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
     <div class="oc-g">${O_CASES.map(tile).join("")}</div>
     ${dortCard()}
@@ -3474,7 +3514,7 @@ function renderTabs() {
   const badge = { wa: svData ? svBadge() : 0, day: due ? Object.values(due).reduce((n, l) => n + l.length, 0) : 0, runs: loaded ? driverOrders().filter(o => isToDeliver(o) && (deliveryDate(o) || 0) < today().getTime() + DAY).length : 0 };
   document.getElementById("tabs").classList.toggle("n7", ROLES[role].length > 6);
   document.getElementById("tabs").innerHTML = ROLES[role].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; semVue = false; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
 }
 function render() {
   if (vueLiv && cred && loaded && (realRole || role) === "ceo") return renderVueLiv();
@@ -3544,6 +3584,7 @@ function bind() {
   view.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; render(); });
   view.querySelectorAll("[data-ocase]").forEach(b => b.onclick = () => { oCase = b.dataset.ocase; store("ws_ocase", oCase); query = ""; render(); const l = view.querySelector(".oc-lt"); if (l) l.scrollIntoView({ behavior: "smooth", block: "start" }); });
   bindV2();
+  bindSemaine();
   view.querySelectorAll("[data-step-go]").forEach(b => b.onclick = () => { salesStep = Math.min(+b.dataset.stepGo, SALES_STEPS.length); if (salesStep >= SALES_STEPS.length) store("ws_dayDone", dayKey()); window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-task]").forEach(b => b.onclick = () => taskDone(b.dataset.task, "matin", "", "Statuts notés ✓"));
   view.querySelectorAll("[data-contact]").forEach(b => b.onclick = () => taskDone("contact", b.dataset.contact, "", "Contact noté ✓"));
@@ -3580,7 +3621,7 @@ function bind() {
   view.querySelectorAll("[data-scroll]").forEach(b => b.onclick = () => { const el = document.getElementById(b.dataset.scroll); if (el) el.scrollIntoView({ behavior: "smooth" }); });
   view.querySelectorAll("[data-push]").forEach(b => b.onclick = () => pushAct(b.dataset.push));
   view.querySelectorAll("[data-tabgo]").forEach(b => b.onclick = () => {
-    tab = b.dataset.tabgo;
+    tab = b.dataset.tabgo; semVue = false;
     if (b.dataset.filter) {
       filter = b.dataset.filter;
       ordersMode = "all";

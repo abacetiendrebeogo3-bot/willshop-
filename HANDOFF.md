@@ -544,3 +544,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - `chezLivreur` = expédition confiée, ou `duJour` + `confJour` (dernière réponse du jour = « conf », ou commande prise aujourd'hui sans réponse contraire).
 - « Confirmée » par bouton ou promesse convertie écrit « Rép jj/mm HHhMM conf » (colonne K). Côté Direction : « ✅ Il a confirmé aujourd'hui » (commande, « En livraison », « À vérifier »).
 - Pas couvert : la liste WhatsApp du matin envoyée par Cédric au livreur (Code.gs).
+
+## 26/12 — « Les 7 prochains jours » (Commandes, Direction, sw v203, Apps Script inchangé)
+- Bouton en haut de Commandes → `renderSemaine` (`semVue`) : de demain à J+7, nombre de personnes par jour et la liste (toucher = fiche commande).
+- Jour = `deliveryDate`. Sans livrées, annulées, promesses, prospects. Un numéro = une personne par jour (les doublons ne sont pas additionnés). Vert = confirmée, orange = à confirmer.
