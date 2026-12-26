@@ -880,9 +880,10 @@ async function change(o, local, patch, okText) {
 const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut : " + st).then(() => { if (/^confirm/i.test(st) && (realRole || role) === "ceo" && o.statut === st) askWho(o); });
 function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou un livreur) ; modifiable ensuite (bouton Livreur)
   cvCtx = { who: o.row };
+  const loin = isExpe(o); // hors Ouaga : le colis part par la compagnie, porté par le livreur ou par moi
   cvOpen(`<h2>🛵 Qui livre ?</h2><p>${esc(o.nom || o.lieu || "Client")} · ${esc(o.produit)} · ${F(o.prix)}</p>
-    <div class="tn-ch">${livreurs().map(n => `<button data-who="${esc(n)}"><span>${n === myName ? "🙋" : "🛵"}</span><div>${n === myName ? "Moi" : esc(n)}<small>${n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Ensuite tu fixes le prix de sa course"}</small></div></button>`).join("")}
-    <button data-who="Expédition"><span>📦</span><div>Expédition<small>Hors Ouaga, payé d'avance : réparti dès le paiement, frais d'envoi à part</small></div></button></div>
+    <div class="tn-ch">${livreurs().filter(n => !loin || n !== myName).map(n => `<button data-who="${esc(n)}"><span>${loin ? "📦" : n === myName ? "🙋" : "🛵"}</span><div>${loin ? esc(n) + " l'envoie" : n === myName ? "Moi" : esc(n)}<small>${loin ? "Il porte le colis à la compagnie. Le client paie avant." : n === myName ? "Les 1 000 F de livraison vont dans ta caisse Moi" : "Ensuite tu fixes le prix de sa course"}</small></div></button>`).join("")}
+    <button data-who="Expédition"><span>${loin ? "🙋" : "📦"}</span><div>${loin ? "J'envoie moi-même" : "Expédition"}<small>Hors Ouaga, payé d'avance : réparti dès le paiement, frais d'envoi à part</small></div></button></div>
     <button class="cv-x" data-cv="close">Plus tard</button>`);
 }
 const setLivreur = (o, nom, conv) => { const x = { livreur: nom }; if (convOk && (realRole || role) === "ceo") x.conv = conv === undefined ? "" : conv; if (o.expe) { x.expe = ""; x.frais = ""; } return change(o, Object.assign({}, x, "conv" in x ? { conv: x.conv === "" ? null : x.conv } : {}, o.expe ? { frais: null } : {}), x, nom ? "Attribuée à " + nom + (conv ? " · course " + F(conv) : "") : "Livreur retiré"); };
@@ -897,7 +898,7 @@ const aVerifier = o => o.conv !== null && o.conv !== undefined && o.frais !== nu
 /* 23/12 : expédition confiée au livreur, client qui a payé d'avance au boss. Frais (Réglages, 2 000 F) = sa course + 1 000 F d'envoi.
    « envoi » : le boss les lui envoie. « retenu » : il les prend sur l'argent du boss qu'il a déjà (la remise attendue baisse). */
 const ENVOI_CIE = 1000;
-const isExpe = o => /autre ville/i.test(o.zone || "");
+const isExpe = o => /^autre/i.test(o.zone || ""); // « Autre ville » (tunnel) ou « Autre » (commande ajoutée à la main)
 const gainLiv = o => o.expe ? Math.max(0, fraisDef(o) - ENVOI_CIE) : fraisDef(o);
 function askExpe(o, nom) {
   const f = livCfg.exp;
@@ -1434,8 +1435,8 @@ function sheetHtml() {
     <button class="shx" data-sclose aria-label="Fermer">${SV(AIC.x)}</button></div>`;
   const back = `<button class="shback" data-sv="main">‹ Retour</button>`;
   const wa = `<a class="bigb" href="${esc(waLink(o.tel, text))}" target="_blank" rel="noopener" ${t ? `data-sdone="1"` : ""}>${SV(AIC.wa)} Envoyer sur WhatsApp</a>`;
-  const drvChoices = () => { const names = livreurs(); if ((realRole || role) === "ceo") names.push("Expédition"); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
-    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === myName ? "🙋 Moi" : n === "Expédition" ? "📦 Expédition" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
+  const drvChoices = () => { const loin = isExpe(o), names = livreurs().filter(n => !loin || n !== myName); if ((realRole || role) === "ceo") names.push("Expédition"); if (o.livreur && !names.includes(o.livreur)) names.push(o.livreur);
+    return names.length ? `<div class="choices">${names.map(n => `<button class="choice" data-sdrv="${esc(n)}" aria-pressed="${n === o.livreur}">${n === "Expédition" ? (loin ? "📦 J'envoie moi-même" : "📦 Expédition") : n === myName ? "🙋 Moi" : loin ? "📦 " + esc(n) + " l'envoie" : esc(n)}</button>`).join("")}${o.livreur ? `<button class="choice" data-sdrv="">Aucun</button>` : ""}</div>` : `<p class="ghint">Aucun livreur actif. Ajoute-en un dans l'onglet Équipe.</p>`; };
   let body = "";
   if (sh.v === "main") {
     let next = "";
@@ -1996,7 +1997,7 @@ function driverCard(o) {
       <div><div class="place">${esc(o.lieu) || "Quartier à demander"}</div>
         <div class="meta">${esc(o.zone)} · ${esc(o.produit)}${o.qte > 1 ? " × " + o.qte : ""}</div>
         <div class="who" style="margin-top:4px">${esc(o.tel)}</div>
-        ${late ? `<div class="meta" style="color:var(--bad)">Prévue ${esc(String(o.jour).toLowerCase())}, en retard</div>` : o.jour ? `<div class="meta">Livraison ${esc(String(o.jour).toLowerCase())}</div>` : ""}
+        ${o.expe ? `<div class="meta">📦 Colis à envoyer</div>` : late ? `<div class="meta" style="color:var(--bad)">Prévue ${esc(String(o.jour).toLowerCase())}, en retard</div>` : o.jour ? `<div class="meta">Livraison ${esc(String(o.jour).toLowerCase())}</div>` : ""}
         ${!me && o.livreur ? `<div class="meta">🛵 ${esc(o.livreur)}</div>` : ""}</div>
       ${route ? '<span class="pill s-new">En route 🛵</span>' : ""}
     </div>
@@ -2090,7 +2091,7 @@ function renderVueLiv() {
 function renderRuns() {
   const t0 = today(), t1 = t0.getTime() + DAY;
   const mine = driverOrders().filter(isToDeliver);
-  const now = mine.filter(duJour).sort((a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
+  const now = mine.filter(o => o.expe || duJour(o)).sort( /* 26/12 : une expédition confiée reste jusqu'à validation */ (a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
   const later = []; // 22/12 : le livreur voit seulement les livraisons du jour (demande de Wilfried)
   const doneToday = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0));
   const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));

@@ -532,3 +532,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Caisse : `agentCaisseNow_` rend le chiffre de l'écran Argent (`caisEnMain_` : total des 6 caisses moins l'argent chez le livreur). Plus de question « J'ajoute ? ». Une dépense dite à Cédric va dans Finances et ne bouge PAS les caisses (il le dit).
 - Commandes du tunnel : un seul message par commande, plus de rappel « Toujours pas confirmée ». La liste du matin reste (une ligne par client et produit).
 - Dates : `jourDit_` écrit la vraie date (« jeudi 24/12, soir ») au lieu de « aujourd'hui / demain ».
+
+## 26/12 : expéditions visibles chez Leonel (sw v201, Code.gs inchangé)
+- Cause : « 📦 Expédition » est un « livreur » à part, donc Leonel ne voyait pas ces commandes. Et `duJour` cachait le lendemain une expédition qui lui était confiée.
+- « Qui livre ? » hors Ouaga : « 📦 Leonel l'envoie » ou « J'envoie moi-même » (valeur `Expédition`). Le client paie avant (`askExpe`).
+- Une expédition confiée (`expe` rempli) reste sur l'écran du livreur jusqu'à validation.
+- `isExpe` : zone « Autre ville » (tunnel) ou « Autre » (commande ajoutée à la main).
