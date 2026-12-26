@@ -877,7 +877,10 @@ async function change(o, local, patch, okText) {
   }
   catch (e) { Object.assign(o, prev); render(); banner("Pas enregistré : " + esc(e.message)); }
 }
-const setStatut = (o, st) => change(o, { statut: st }, { statut: st }, "Statut : " + st).then(() => { if (/^confirm/i.test(st) && (realRole || role) === "ceo" && o.statut === st) askWho(o); });
+// 26/12 : « Confirmée » touchée aujourd'hui = réponse « conf » du jour (colonne K), sinon le livreur ne la reçoit pas
+const jetonsConf = o => o.toks.filter(x => !RS_RE.test(x) && !x.startsWith("Rép " + stampLabel())).concat(["Rép " + stampLabel() + " " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h") + " conf"]);
+const avecConf = (o, x) => { const toks = jetonsConf(o); return [Object.assign({ toks, relances: relOf(toks), modifLe: new Date() }, x), Object.assign({ relances: toks.join(", ") }, x)]; };
+const setStatut = (o, st) => change(o, ...(/^confirm/i.test(st) ? avecConf(o, { statut: st }) : [{ statut: st }, { statut: st }]), "Statut : " + st).then(() => { if (/^confirm/i.test(st) && (realRole || role) === "ceo" && o.statut === st) askWho(o); });
 function askWho(o) { // 18/12 : à la confirmation, on choisit qui livre (moi ou un livreur) ; modifiable ensuite (bouton Livreur)
   cvCtx = { who: o.row };
   const loin = isExpe(o); // hors Ouaga : le colis part par la compagnie, porté par le livreur ou par moi
@@ -1002,7 +1005,7 @@ async function rsRes(o, k) {
   rsQuiet(o);
   const h = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
   const toks = o.toks.filter(x => !RS_RE.test(x) && !x.startsWith("Rép " + stampLabel())).concat(["Rép " + stampLabel() + " " + h + " " + k]); // une seule réponse par jour : la dernière choisie
-  const local = { toks, relances: relOf(toks) }, patch = { relances: toks.join(", ") };
+  const local = { toks, relances: relOf(toks), modifLe: new Date() }, patch = { relances: toks.join(", ") };
   const aConf = k === "conf" && (isPromise(o) || /^(prosp|nouv|injoig|échec|echec)/i.test(o.statut));
   if (aConf) { local.statut = patch.statut = "Confirmée"; if (isPromise(o)) { local.type = patch.type = "commande"; const d = o.dateRelance; local.jour = patch.jour = d && startOfDay(d) > today() ? jourTxt(d) : "Aujourd'hui"; } } // 24/12 : la date choisie par le client est gardée
   const prevu = aConf || k === "conf" ? jourPrevu(Object.assign({}, o, local)) : null;
@@ -1466,7 +1469,7 @@ function sheetHtml() {
       else if (t && t.k === "assign") next = drvChoices();
       else if (t) next = `<div class="msg-box">${esc(text)}</div>${wa}${t.k === "problem" ? `<button class="btn" data-sv="day">Choisir un nouveau jour</button>` : ""}<button class="linkb" data-sskip>Déjà fait autrement (appel, vocal…)</button>`;
       else if (isToDeliver(o) && !o.livreur) next = drvChoices();
-      body = `${peutDeja(o) ? `<button class="bigb" data-deja="${o.row}" style="margin-bottom:10px;background:#2f7d3a;color:#fff">✅ Il a déjà pris</button>` : ""}${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
+      body = `${bConf(o)}${peutDeja(o) ? `<button class="bigb" data-deja="${o.row}" style="margin-bottom:10px;background:#2f7d3a;color:#fff">✅ Il a déjà pris</button>` : ""}${encBox(o)}${rsCard(o)}${t || (isToDeliver(o) && !o.livreur) ? `<div class="nextb k-${col}"><small>Prochaine étape · ${esc(t ? (fait ? "Relance faite" : t.label) : "Choisir un livreur")}</small>${fait ? "" : `<div class="q">${NEXT_Q[t ? t.k : "assign"]}</div>`}${next}</div>` : `<div class="nextb k-${col}"><small>Prochaine étape</small><div class="q">Rien à faire pour l'instant sur cette commande.</div></div>`}
         <div class="acts">${[["wa", "Écrire", "k-green"], ["call", "Appeler", "k-blue"], ["info", "Infos client", "k-grey"], ["tag", "Tags", "k-amber"], ["drv", "Livreur", "k-blue"], ["pay", "Payé", "k-green"], ["day", "Autre jour", "k-orange"], ["stat", "Statut", "k-bx"]].map(([k, l, c], i) =>
           k === "call" ? `<a class="act ${c}" href="${esc(telLink(o.tel))}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC.call)}</span>${l}</a>`
           : `<button class="act ${c}" data-sv="${k}" style="animation-delay:${i * 25}ms"><span class="ic">${SV(AIC[k])}</span>${l}</button>`).join("")}</div>${(realRole || role) === "ceo" ? `<button class="btn" data-sv="fix" style="width:100%;margin-top:10px">✏️ Corriger la commande (produit, quantité, montant)</button>` : ""}`;
@@ -1697,7 +1700,7 @@ function oCaseOf(o) {
 }
 let oCase = store("ws_ocase") || "conf";
 // « À vérifier » : une réponse en un toucher sous chaque ancienne commande
-const carteVerif = o => `<div>${orderCard(o, { task: taskFor(o) })}<div class="oc-vf">${peutDeja(o) ? `<button data-deja="${o.row}">✅ Livré</button>` : ""}<button data-vfr="${o.row}">📅 Reporter</button><button data-vfa="${o.row}">❌ Annulé</button></div></div>`;
+const carteVerif = o => `<div>${orderCard(o, { task: taskFor(o) })}<div class="oc-vf">${peutDeja(o) ? `<button data-deja="${o.row}">✅ Livré</button>` : ""}<button data-vfr="${o.row}">📅 Reporter</button><button data-vfa="${o.row}">❌ Annulé</button></div>${bConf(o)}</div>`;
 function vfAnnul(o) {
   cvCtx = {};
   cvOpen(`<h2>❌ Annuler cette commande ?</h2><p>${esc(nomCli(o))} · ${esc(o.produit)} · ${F(o.prix)}${o.payeLe ? "<br><b>⚠️ Ce client a déjà payé.</b>" : ""}</p>
@@ -1743,7 +1746,7 @@ function renderCases() {
   const cur = O_CASES.find(x => x[0] === oCase) || O_CASES.find(x => x[0] === "conf");
   let liste;
   if (LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
-  else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(cur[0] === "verif" ? carteVerif : card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
+  else { const l = uniq(srt(by[cur[0]] || [])); liste = `<div class="oc-lt" style="color:${cur[4]}">${cur[1]} ${cur[2]} (${l.length})</div><div class="list grid">${l.length ? l.slice(0, 120).map(cur[0] === "verif" ? carteVerif : cur[0] === "liv" ? o => `<div>${card(o)}${bConf(o)}</div>` : card).join("") : empty("Personne ici pour le moment 👍")}</div>`; }
   const fold = O_FOLD.map(([k, t]) => { const l = srt(by[k] || []); if (!l.length) return ""; return `<details class="osec" data-osec="f${k}"${oOpen.has("f" + k) ? " open" : ""}><summary><span><b>${t}</b></span><span class="count">${l.length}</span></summary><div class="list grid">${l.slice(0, 80).map(card).join("")}</div></details>`; }).join("");
   return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef">${blocVerif()}${iaHtml()}
     <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
@@ -2059,6 +2062,12 @@ function meSelect() {
 }
 // 22/12 : livraison « du jour » = prévue aujourd'hui, ou prévue avant mais touchée aujourd'hui (confirmée, attribuée, reportée aujourd'hui)
 const duJour = o => { const dd = deliveryDate(o), t0 = today(); if (!dd) return true; if (sameDay(dd, t0)) return true; return dd < t0 && o.modifLe && sameDay(o.modifLe, t0); };
+// 26/12 : le livreur reçoit seulement les commandes confirmées aujourd'hui (réponse « conf » du jour, ou commande prise aujourd'hui sans réponse contraire)
+const confJour = o => { const r = rsLast(o); return r && r.d === stampLabel() ? r.k === "conf" : !!o.date && sameDay(o.date, today()); };
+const chezLivreur = o => !!o.expe || (duJour(o) && confJour(o));
+const attConf = o => isToDeliver(o) && !isPromise(o) && !!o.livreur && o.livreur !== myName && o.livreur !== "Expédition" && !o.expe && !jourPrevu(o) && !chezLivreur(o);
+const bConf = o => attConf(o) ? `<button class="oc-ok" data-okj="${o.row}">✅ Il a confirmé aujourd'hui<br><small>Pas encore chez ${esc(o.livreur)}</small></button>` : "";
+document.addEventListener("click", e => { const b = e.target.closest("[data-okj]"), o = b && orders.find(x => x.row === +b.dataset.okj); if (o) { sh = null; rsRes(o, "conf"); } });
 const vieillesLiv = () => orders.filter(o => isToDeliver(o) && !isPromise(o) && !duJour(o) && (deliveryDate(o) || 0) < today());
 /* 23/12 : motivation du livreur : seulement SA part (frais de livraison), jamais les caisses ni le bénéfice. */
 function livMotiv(now, faits, cash) {
@@ -2091,7 +2100,7 @@ function renderVueLiv() {
 function renderRuns() {
   const t0 = today(), t1 = t0.getTime() + DAY;
   const mine = driverOrders().filter(isToDeliver);
-  const now = mine.filter(o => o.expe || duJour(o)).sort( /* 26/12 : une expédition confiée reste jusqu'à validation */ (a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
+  const now = mine.filter(chezLivreur).sort( /* 26/12 : une expédition confiée reste jusqu'à validation */ (a, b) => (is(b, /^en livr/i) - is(a, /^en livr/i)) || ((deliveryDate(a) || 0) - (deliveryDate(b) || 0)));
   const later = []; // 22/12 : le livreur voit seulement les livraisons du jour (demande de Wilfried)
   const doneToday = driverOrders().filter(o => is(o, /^livr/i) && sameDay(o.livreeLe, t0));
   const pendingLines = new Set(remises.filter(r => /attente/i.test(r.statut)).flatMap(r => String(r.lignes).split(/[,\s]+/).filter(Boolean).map(Number)));
@@ -2844,6 +2853,8 @@ async function convertPromesse(row) {
   const base = (o.note || "").replace(/\[Client:[^\]]*\]\s*/gi, "").trim(); // garde les tags, évite le nom en double
   const newNote = ((o.nom ? "[Client: " + o.nom + "] " : "") + "[Convertie en commande le " + nowStr + "] " + base).trim();
 
+  const conf = jetonsConf(o);
+  o.toks = conf; o.modifLe = new Date();
   o.type = "commande";
   o.statut = "Confirmée";
   o.jour = "Aujourd'hui";
@@ -2859,7 +2870,8 @@ async function convertPromesse(row) {
         type: "commande",
         statut: "Confirmée",
         jour: "Aujourd'hui",
-        note: newNote
+        note: newNote,
+        relances: conf.join(", ")
       }
     });
   } catch (err) {

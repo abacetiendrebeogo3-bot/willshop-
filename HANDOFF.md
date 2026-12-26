@@ -538,3 +538,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - « Qui livre ? » hors Ouaga : « 📦 Leonel l'envoie » ou « J'envoie moi-même » (valeur `Expédition`). Le client paie avant (`askExpe`).
 - Une expédition confiée (`expe` rempli) reste sur l'écran du livreur jusqu'à validation.
 - `isExpe` : zone « Autre ville » (tunnel) ou « Autre » (commande ajoutée à la main).
+
+## 26/12 : le livreur reçoit seulement les commandes confirmées du jour (sw v202, Code.gs inchangé)
+- Avant : toute écriture du jour (message, « Pas répondu ») redonnait une vieille commande confirmée au livreur.
+- `chezLivreur` = expédition confiée, ou `duJour` + `confJour` (dernière réponse du jour = « conf », ou commande prise aujourd'hui sans réponse contraire).
+- « Confirmée » par bouton ou promesse convertie écrit « Rép jj/mm HHhMM conf » (colonne K). Côté Direction : « ✅ Il a confirmé aujourd'hui » (commande, « En livraison », « À vérifier »).
+- Pas couvert : la liste WhatsApp du matin envoyée par Cédric au livreur (Code.gs).
