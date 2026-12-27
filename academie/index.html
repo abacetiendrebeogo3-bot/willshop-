@@ -737,33 +737,53 @@ async function agAddC() {
 
 /* ---------- Prospection : entreprises à contacter (onglet « Prospection » du Sheet WillShop) ---------- */
 var PR_ST = ["À contacter", "Contacté", "A répondu", "Prototype envoyé", "Appel", "Client", "Perdu"];
-var PR_NEXT = { "Contacté": "A répondu", "A répondu": "Appel", "Prototype envoyé": "Appel" };
-var PR_NEXT_TXT = { "A répondu": "💬 Il a répondu", "Prototype envoyé": "📱 Prototype envoyé", "Appel": "📞 Appel fait" };
-var PR_REL = "Bonjour, c'est Wilfried. Je peux préparer votre exemple aujourd'hui, ça prend 1 minute à regarder. Je le fais ?";
+var PR_NEXT = { "Contacté": "A répondu", "A répondu": "Prototype envoyé", "Prototype envoyé": "Appel" };
+var PR_NEXT_TXT = { "A répondu": "💬 Il a répondu", "Prototype envoyé": "📹 Vidéo envoyée", "Appel": "📞 Appel fait" };
+/* La conversation : 1) une question, sans lien  2) il répond → la vidéo  3) appel ou visite ; le lien vient en dernier. */
+var PR_M1 = "Bonjour 👋 Moi c'est Wilfried, à Ouaga. J'ai vu votre pub. C'est vous qui gérez les commandes sur WhatsApp ?";
+var PR_M3 = "Je peux vous appeler 5 minutes, ou passer à la boutique. Vous préférez quoi ?", PR_CHEF = "D'accord, merci. Je peux lui parler à quel moment ?";
+var PR_LAB = { "Prototype envoyé": "Vidéo envoyée" };
+function prNom(p) { try { return JSON.parse(p.demo).nom || p.nom; } catch (e) { return p.nom; } }
 function prLien(p) { return p.slug ? "https://will-academy.vercel.app/demo/" + p.slug : ""; }
-function prRel(p) { return p.slug ? "Bonjour, c'est Wilfried 👋 Vous avez pu regarder l'exemple pour " + p.nom + " ? Ça prend 30 secondes : " + prLien(p) : PR_REL; }
+function prRel(p) { return p.slug ? "Bonjour 👋 C'est Wilfried. J'ai fait une petite vidéo de 20 secondes pour " + prNom(p) + ". Je peux vous l'envoyer ici ?" : "Bonjour 👋 C'est Wilfried. Vous avez vu mon message ? C'est au sujet de vos commandes sur WhatsApp."; }
+function prM2(p) { return p.slug ? "Merci 🙏 J'ai fait cette petite vidéo pour " + prNom(p) + ". On voit comment vos clients peuvent commander, et comment la commande arrive chez vous. Vous en pensez quoi ?" : "Merci 🙏 J'ai créé un système qui range vos commandes et vous dit qui relancer. Je peux vous montrer un exemple ?"; }
+/* Vidéo : chargée d'avance, puis partagée comme un vrai fichier (pas de lien). */
+var prBlobs = {};
+function prLoad(p) { if (p.slug && !prBlobs[p.slug]) prBlobs[p.slug] = fetch("/media/demos/" + p.slug + ".mp4").then(function (r) { if (!r.ok) throw new Error("x"); return r.blob(); }).then(function (b) { return new File([b], "exemple-" + p.slug + ".mp4", { type: "video/mp4" }); }).catch(function () { prBlobs[p.slug] = null; return null; }); return prBlobs[p.slug]; }
+async function prShare(id) {
+  var p = prFind(id); if (!p) return; var t = $("prm") && $("sheet").classList.contains("on") ? $("prm").value : prM2(p);
+  try { navigator.clipboard.writeText(t).catch(function () {}); } catch (e) {}
+  toast("Message copié. Choisis WhatsApp, puis " + p.nom);
+  var f = await prLoad(p); if (!f) return toast("La vidéo de cette entreprise n'est pas encore prête");
+  if (navigator.canShare && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], text: t }); prUpd(id, { statut: "Prototype envoyé" }, false, "Noté : vidéo envoyée"); }
+    catch (e) { if (e.name === "NotAllowedError") toast("La vidéo est prête : touche encore une fois"); }
+  } else { var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); toast("Vidéo téléchargée. Glisse-la dans WhatsApp, puis touche « Vidéo envoyée »"); }
+}
 function prVu(p) { return p.vueEtape ? '<div class="warnline" style="color:var(--ok)">👀 ' + ({ "Ouverte": "Démo ouverte", "Commande testée": "Démo testée jusqu'au bout", "Veut en parler": "A touché « Je veux ça pour ma boutique »" }[p.vueEtape] || "") + " " + esc(when(p.vueLe)) + "</div>" : ""; }
-function prChaud(p) { return p.statut === "Contacté" && p.vueEtape && !prIsDue(p); }
+function prChaud(p) { return /^(Contacté|Prototype envoyé)$/.test(p.statut) && p.vueEtape && !prIsDue(p); }
 var prF = "faire", prAll = false;
 function PRL() { return (D && D.prospection) || []; }
 function prFind(id) { return PRL().filter(function (p) { return p.id === id; })[0]; }
 function prFresh() { return PRL().filter(function (p) { return p.statut === "À contacter"; }); }
 function prIsDue(p) { return p.statut === "Contacté" && p.relanceLe && dd(p.relanceLe) <= 0; }
 function prDue() { return PRL().filter(prIsDue); }
-function prMsg(p) { return p.statut === "À contacter" ? String(p.message || "") : p.statut === "Contacté" ? String(p.relance || prRel(p)) : ""; }
+function prMsg(p) { return p.statut === "À contacter" ? String(p.message || PR_M1) : p.statut === "Contacté" ? String(p.relance || prRel(p)) : p.statut === "A répondu" ? prM2(p) : p.statut === "Prototype envoyé" ? PR_M3 : ""; }
 function prInfo(p) {
   if (p.statut === "Contacté") return p.relanceLe ? (dd(p.relanceLe) <= 0 ? "relance à faire" : "relance " + dLabel(p.relanceLe).toLowerCase()) : Number(p.relances) ? "déjà relancé" : "contacté " + when(p.contacteLe);
   return p.statut === "À contacter" ? "" : when(p.maj);
 }
-var PR_FILTERS = [["faire", "À faire", function (p) { return p.statut === "À contacter" || prIsDue(p) || prChaud(p); }], ["cours", "En cours", function (p) { return /^(Contacté|A répondu|Prototype envoyé|Appel)$/.test(p.statut); }],
+var PR_FILTERS = [["faire", "À faire", function (p) { return p.statut === "À contacter" || p.statut === "A répondu" || prIsDue(p) || prChaud(p); }], ["cours", "En cours", function (p) { return /^(Contacté|A répondu|Prototype envoyé|Appel)$/.test(p.statut); }],
   ["clients", "Clients", function (p) { return p.statut === "Client"; }], ["perdus", "Perdus", function (p) { return p.statut === "Perdu"; }], ["tous", "Tous", function () { return true; }]];
 function setPrF(f) { prF = f; prAll = false; render(); }
 function prView() {
   if (!D.prospection) return '<div class="empty" style="margin-top:14px">Le serveur n\'est pas encore à jour pour la prospection.</div>';
-  var h = '<h1>Prospection</h1><p class="sub">Touche « Envoyer » : WhatsApp s\'ouvre avec le message prêt. La relance se note toute seule, 2 jours après.</p>';
+  var h = '<h1>Prospection</h1><p class="sub">Envoie la question. Dès qu\'il répond, ouvre sa fiche dans « En cours » et touche « Il a répondu » : la vidéo sera prête à partir.</p>';
   h += '<div class="seg" role="group">' + PR_FILTERS.map(function (f) { return '<button aria-pressed="' + (prF === f[0]) + '" onclick="setPrF(\'' + f[0] + '\')">' + f[1] + "<em>" + PRL().filter(f[2]).length + "</em></button>"; }).join("") + "</div>";
   if (prF === "faire") {
     var due = prDue(), fr = prFresh(), fait = PRL().filter(function (p) { return isToday(p.contacteLe); }).length, n = prAll ? fr.length : Math.min(fr.length, Math.max(0, AG.parJour - fait));
+    var rp = PRL().filter(function (p) { return p.statut === "A répondu"; }); rp.forEach(prLoad);
+    if (rp.length) h += '<h2>💬 Ont répondu : envoie la vidéo <span class="count">' + rp.length + '</span></h2><div class="list grid2">' + rp.map(prCard).join("") + "</div>";
     if (due.length) h += '<h2>🔁 À relancer <span class="count">' + due.length + '</span></h2><div class="list grid2">' + due.map(prCard).join("") + "</div>";
     var ch = PRL().filter(prChaud);
     if (ch.length) h += '<h2>👀 Ont ouvert la démo <span class="count">' + ch.length + '</span></h2><div class="list grid2">' + ch.map(prCard).join("") + "</div>";
@@ -779,12 +799,12 @@ function prView() {
   }).join("") + "</div>" : '<div class="empty" style="margin-top:12px">Personne ici pour le moment.</div>');
 }
 var PR_CLS = { "À contacter": "Prospect", "Contacté": "En", "A répondu": "RDV", "Prototype envoyé": "RDV", "Appel": "RDV", "Client": "Payé", "Perdu": "Perdu" };
-function prChip(s) { return '<span class="chip c-' + (PR_CLS[s] || "") + '">' + esc(s) + "</span>"; }
+function prChip(s) { return '<span class="chip c-' + (PR_CLS[s] || "") + '">' + esc(PR_LAB[s] || s) + "</span>"; }
 function prCard(p) {
   var id = esc(p.id), m = prMsg(p);
   return '<div class="rel"><div class="top"><div class="av">' + esc(initials(p)) + '</div><div class="who"><b>' + esc(p.nom) + "</b><small>" + esc([p.produit, p.lieu].filter(Boolean).join(" · ")) + "</small></div></div>" + prVu(p) +
     (m ? '<div class="msg">' + esc(m) + "</div>" : '<div class="warnline">⚠️ Pas de message : ouvre la fiche pour l\'écrire.</div>') +
-    '<div class="row">' + (m ? '<a class="btn wa" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + id + '\')">' + WAI + "Envoyer</a>" : "") +
+    '<div class="row">' + (p.statut === "A répondu" && p.slug ? '<button class="btn wa" onclick="prShare(\'' + id + '\')">📹 Envoyer la vidéo</button>' : m ? '<a class="btn wa" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + id + '\')">' + WAI + "Envoyer</a>" : "") +
     (p.slug ? '<a class="btn" href="' + esc(prLien(p)) + '?test" target="_blank" rel="noopener">Démo</a>' : "") +
     '<button class="btn" onclick="openPr(\'' + id + '\')">Fiche</button></div></div>';
 }
@@ -801,13 +821,17 @@ function openPr(id) {
   var h = '<div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:48px;height:48px;font-size:18px">' + esc(initials(p)) + '</div><div style="flex:1;min-width:0"><div style="font:700 20px var(--serif)">' + esc(p.nom) + "</div>" + prChip(p.statut) + "</div></div>" + prVu(p);
   h += '<div class="kv"><span>Démo</span><b>' + (p.slug ? '<a href="' + esc(prLien(p)) + '?test" target="_blank" rel="noopener" style="color:var(--bx)">Voir la démo</a>' : "—") + '</b><span>Produit</span><b>' + esc(p.produit || "—") + "</b><span>WhatsApp</span><b>" + esc(p.tel || "—") + "</b><span>Lieu</span><b>" + esc(p.lieu || "—") + "</b><span>Pub</span><b>" +
     (/^https:\/\//.test(p.lien) ? '<a href="' + esc(p.lien) + '" target="_blank" rel="noopener" style="color:var(--bx)">Voir ses pubs</a>' : "—") + "</b><span>Contacté</span><b>" + esc(p.contacteLe ? when(p.contacteLe) : "pas encore") + "</b><span>Relance</span><b>" + esc(p.relanceLe ? dLabel(p.relanceLe) : Number(p.relances) ? "faite" : "—") + "</b></div>";
-  if (m) h += '<label class="field">' + (p.statut === "À contacter" ? "Message" : "Message de relance") + '<textarea id="prm" style="min-height:150px" oninput="$(\'prw\').href=waLink(prFind(\'' + s + '\'),this.value)">' + esc(m) + "</textarea></label>";
-  if (hasTel(p)) h += '<div class="row" style="margin-top:10px"><a class="btn wa" id="prw" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + s + '\')">' + WAI + (m ? "Envoyer" : "Écrire sur WhatsApp") + "</a></div>";
+  if (m) h += '<label class="field">' + ({ "À contacter": "Message", "Contacté": "Message de relance", "A répondu": "Message avec la vidéo", "Prototype envoyé": "Pour continuer" }[p.statut] || "Message") + '<textarea id="prm" style="min-height:150px" oninput="$(\'prw\').href=waLink(prFind(\'' + s + '\'),this.value)">' + esc(m) + "</textarea></label>";
+  var vid = p.statut === "A répondu" && p.slug;
+  if (vid) { prLoad(p); h += '<video src="/media/demos/' + esc(p.slug) + '.mp4" controls playsinline preload="metadata" style="display:block;width:150px;aspect-ratio:9/16;border-radius:12px;margin:12px auto 0;background:var(--sunk)"></video><div class="row" style="margin-top:12px"><button class="btn wa" onclick="prShare(\'' + s + '\')">📹 Envoyer la vidéo</button></div>' +
+    '<div class="row" style="margin-top:8px"><a class="btn" style="flex:1" href="' + esc(waLink(p, PR_CHEF)) + '" target="_blank" rel="noopener">Il dit « c\'est mon patron »</a></div>'; }
+  if (hasTel(p)) h += '<div class="row" style="margin-top:10px"><a class="btn' + (vid ? "" : " wa") + '" style="flex:1" id="prw" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + s + '\')">' + WAI + (vid ? "Envoyer seulement le texte" : m ? "Envoyer" : "Écrire sur WhatsApp") + "</a></div>";
+  if (p.slug && /^(Prototype envoyé|Appel)$/.test(p.statut)) h += '<div class="row" style="margin-top:8px"><a class="btn" style="flex:1" href="' + esc(waLink(p, "Voici pour essayer vous-même, c'est mon site : " + prLien(p))) + '" target="_blank" rel="noopener">Il veut essayer : envoyer le lien</a></div>';
   if (cli) h += '<div class="row" style="margin-top:16px"><button class="btn pri" onclick="openAg(\'' + esc(p.client) + '\')">Ouvrir la fiche client</button></div>';
   else {
-    h += '<h2 style="margin-top:20px">Avancer</h2><div class="row">' + (nx ? '<button class="btn pri" onclick="prUpd(\'' + s + "',{statut:'" + nx + "'},false,'Statut : " + nx + "')\">" + PR_NEXT_TXT[nx] + "</button>" : "") +
+    h += '<h2 style="margin-top:20px">Avancer</h2><div class="row">' + (nx ? '<button class="btn pri" onclick="prUpd(\'' + s + "',{statut:'" + nx + "'},false,'Statut : " + (PR_LAB[nx] || nx) + "')\">" + PR_NEXT_TXT[nx] + "</button>" : "") +
       '<button class="btn ok" onclick="prCliForm(\'' + s + '\')">💰 Avance reçue</button>' + (p.statut !== "Perdu" ? '<button class="btn" onclick="prUpd(\'' + s + "',{statut:'Perdu'},false,'Statut : Perdu')\">Perdu</button>" : "") + "</div>";
-    h += '<label class="field">Changer le statut<select id="pst">' + PR_ST.filter(function (x) { return x !== "Client"; }).map(function (x) { return "<option" + (x === p.statut ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label>" +
+    h += '<label class="field">Changer le statut<select id="pst">' + PR_ST.filter(function (x) { return x !== "Client"; }).map(function (x) { return '<option value="' + x + '"' + (x === p.statut ? " selected" : "") + ">" + (PR_LAB[x] || x) + "</option>"; }).join("") + "</select></label>" +
       '<label class="field">Relancer le<input id="prl" type="date" value="' + dInput(p.relanceLe) + '"></label>';
   }
   h += '<label class="field">Nom du contact<input id="pct" value="' + esc(p.contact) + '"></label><label class="field">Numéro WhatsApp<input id="ptl" type="tel" inputmode="tel" value="' + esc(p.tel) + '"></label>' +
@@ -819,7 +843,7 @@ function prSave(id) {
   var p = prFind(id), f = {}; if (!p) return;
   function put(k, el, old) { if ($(el) && $(el).value !== String(old == null ? "" : old)) f[k] = $(el).value; }
   put("statut", "pst", p.statut); put("contact", "pct", p.contact); put("tel", "ptl", p.tel); put("note", "pno", p.note); put("message", "pms", p.message);
-  if ($("prm")) put(p.statut === "À contacter" ? "message" : "relance", "prm", prMsg(p));
+  if ($("prm") && /^(À contacter|Contacté)$/.test(p.statut)) put(p.statut === "À contacter" ? "message" : "relance", "prm", prMsg(p));
   if ($("prl") && $("prl").value !== dInput(p.relanceLe)) f.relanceLe = $("prl").value ? $("prl").value + "T00:00:00" : "";
   if (f.tel !== undefined && f.tel.replace(/\D/g, "").length < 8) return toast("Numéro pas valide");
   if (!Object.keys(f).length) return closeSheet();
