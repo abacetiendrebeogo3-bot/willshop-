@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#FFF7E8"><!--META-->
+<style>
+:root{--ink:#1d1a16;--mut:#6d655a;--bg:#FFF7E8;--card:#fff;--line:#eadfcb;--main:#C2410C;--on:#fff;--ok:#15803D;--night:#14231C}
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100dvh;transition:background .5s,color .5s}
+body.boss{background:var(--night);color:#fff}
+button,a.b{font:inherit;color:inherit;cursor:pointer;border:0;text-decoration:none}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.w{max-width:480px;margin:0 auto;padding:0 16px 40px}
+.ex{font-size:13px;color:var(--mut);padding:12px 0;border-bottom:1px solid var(--line)}
+.boss .ex{color:#a9bdb2;border-color:#2b4034}
+h1{font-size:25px;line-height:1.2;letter-spacing:-.01em;margin:20px 0 6px;text-wrap:balance}
+.s{color:var(--mut)}.boss .s{color:#c3d3ca}
+.dots{display:flex;gap:6px;margin:18px 0 14px}.dots i{height:5px;flex:1;border-radius:9px;background:var(--line);transition:background .3s}.dots i.on{background:var(--main)}
+.q{font-weight:700;font-size:20px;margin:0 0 12px}
+.p{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;min-height:76px}
+.p:active,.c:active{transform:scale(.98)}
+.p .e{font-size:34px;width:56px;height:56px;border-radius:12px;background:#FDEBD3;display:grid;place-items:center;flex:none}
+.p b{display:block}.p span{color:var(--main);font-weight:700}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.c{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 10px;min-height:56px;font-weight:600}.c small{display:block;color:var(--mut);font-weight:500}
+.g.one{grid-template-columns:1fr}
+.r{background:var(--card);color:var(--ink);border-radius:18px;padding:16px;border:1.5px solid var(--line)}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}.kv span{color:var(--mut)}.kv b{text-align:right}.kv:last-of-type{border:0}
+.b{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:14px;background:var(--main);color:var(--on);font-weight:700;margin-top:14px;padding:12px;text-align:center}
+a.b.wa{font-weight:700;background:#22C55E;color:#06270f;font-size:18px}
+.l{display:block;margin:14px auto 0;background:none;color:var(--mut);text-decoration:underline;min-height:44px}.boss .l{color:#c3d3ca}
+.in{animation:in .35s ease-out both}@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.new{display:inline-block;background:#DCFCE7;color:#14532D;font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;margin-bottom:8px}
+.act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.act button{background:#F4EFE5;border-radius:12px;min-height:52px;font-weight:600;font-size:15px}.act button.d{background:#DCFCE7;color:#14532D}
+.say{min-height:50px;margin-top:10px;font-size:15px;color:#4b443a}
+.o{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#1E3328;border-radius:14px;padding:12px 14px;margin-top:8px;font-size:15px}.o small{color:#a9bdb2;display:block}.o em{font-style:normal;font-weight:700;font-size:13px;color:#FCD34D;text-align:right}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="w"><p class="ex" id="ex"></p><main id="m" aria-live="polite"></main></div>
+<script>
+var X=/*DATA*/null,API="https://script.google.com/macros/s/AKfycbxIaukPzsovSA39TKZa9FsETNUr4nGKl7N0KAHO2qWSqP1bmPygGyc98NEeLXJ06JEV/exec";
+var A={},$=function(i){return document.getElementById(i)},D=X.d;
+function e(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function f(n){return String(n).replace(/\B(?=(\d{3})+$)/g,"\u202f")+"\u202fF"}
+/* Rien n'est compté sur le téléphone de Willy (connecté à l'app) ni avec ?test */
+var mute=/[?&]test/.test(location.search);try{if(localStorage.getItem("aca_pin"))mute=true}catch(_){}
+var seen={};function log(s){if(mute||seen[s])return;seen[s]=1;try{fetch(API,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:JSON.stringify({demoVue:X.slug,etape:s})}).catch(function(){})}catch(_){}}
+$("ex").textContent="Exemple préparé par Willy Tiendre. Ce n'est pas le site officiel de "+X.nom+".";
+function dots(n){var h='<div class="dots" aria-hidden="true">';for(var i=0;i<4;i++)h+="<i"+(i<=n?' class="on"':"")+"></i>";return h+"</div>"}
+function show(h){$("m").innerHTML='<div class="in">'+h+"</div>";scrollTo(0,0)}
+function prix(p){return p[1]?(p[2]?p[2]+" ":"")+f(p[1]):"Votre prix ici"}
+function s0(){document.body.className="";A={};show("<h1>Jouez le client de "+e(X.nom)+"</h1><p class=s>30 secondes. Rien n'est vraiment commandé.</p>"+dots(0)+'<p class="q">Bonjour 👋 Quel modèle vous plaît ?</p>'+
+ D.produits.map(function(p,i){return'<button class="p" onclick="A.p='+i+';s1()"><div class="e">'+e(p[3]||D.icone||"🛍️")+"</div><div><b>"+e(p[0])+"</b><span>"+prix(p)+"</span></div></button>"}).join(""))}
+function s1(){show(dots(1)+'<p class="q">'+e(D.q1)+'</p><div class="g">'+D.choix.map(function(c,i){return'<button class="c" onclick="A.c='+i+';s2()">'+e(c)+"</button>"}).join("")+"</div>")}
+function s2(){show(dots(2)+'<p class="q">'+e(D.q2)+'</p><div class="g one">'+D.fin.map(function(c,i){return'<button class="c" onclick="A.f='+i+';s3()">'+e(c[0])+(c[1]!=null?"<small>"+(c[1]?(c[2]||"livraison")+" "+f(c[1]):"gratuit")+"</small>":"")+"</button>"}).join("")+"</div>")}
+function rows(){var p=D.produits[A.p],l=D.fin[A.f],t=p[1]?p[1]+(l[1]||0):0;
+ return[["Article",p[0]],[D.l1,D.choix[A.c]],[D.l2,l[0]]].concat(l[1]!=null?[["Livraison",l[1]?f(l[1]):"Gratuite"]]:[]).concat(t?[["Total",(p[2]?p[2]+" ":"")+f(t)]]:[]).map(function(r){return'<div class="kv"><span>'+e(r[0])+"</span><b>"+e(r[1])+"</b></div>"}).join("")}
+function s3(){show(dots(3)+'<p class="q">C\'est bien ça ?</p><div class="r">'+rows()+'</div><button class="b" onclick="s4()">Confirmer ma commande</button><button class="l" onclick="s0()">Recommencer</button>')}
+var SAY={a:"Le client s'appelle en un seul geste, son numéro est déjà là.",l:"Le livreur reçoit l'article, le quartier et le montant à encaisser.",r:"Dans quelques jours, l'application vous rappelle de lui réécrire."};
+function s4(){log("Commande testée");document.body.className="boss";show("<h1>Maintenant, vous êtes le patron.</h1><p class=s>Ce soir, combien de commandes vont se perdre dans vos messages ? Celle-ci est déjà rangée.</p>"+
+ '<div class="r" style="margin-top:18px"><span class="new">Nouvelle commande, à l\'instant</span><div class="kv"><span>Client</span><b>Awa (exemple)</b></div>'+rows()+
+ '<div class="act"><button onclick="act(this,\'a\')">📞<br>Appeler</button><button onclick="act(this,\'l\')">🛵<br>Livrer</button><button onclick="act(this,\'r\')">🔁<br>Relancer</button></div><p class="say" id="say">Touchez un bouton pour voir ce qu\'il fait.</p></div>'+
+ '<div class="o"><div>Moussa (exemple)<small>livré il y a 10 jours</small></div><em>À relancer<br>aujourd\'hui</em></div><div class="o"><div>Fatou (exemple)<small>a demandé le prix hier</small></div><em>À rappeler</em></div>'+
+ '<a class="b wa" id="go" target="_blank" rel="noopener" href="https://wa.me/22672019524?text='+encodeURIComponent("Bonjour Wilfried, j'ai regardé l'exemple pour "+(D.moi||X.nom)+". Je veux en savoir plus.")+'" onclick="log(\'Veut en parler\')">Je veux ça pour ma boutique</a><button class="l" onclick="s0()">Revoir l\'exemple</button>')}
+function act(b,k){document.querySelectorAll(".act button").forEach(function(x){x.className=""});b.className="d";$("say").textContent=SAY[k]}
+s0();setTimeout(function(){log("Ouverte")},1200);
+</script></body></html>

@@ -737,21 +737,25 @@ async function agAddC() {
 
 /* ---------- Prospection : entreprises à contacter (onglet « Prospection » du Sheet WillShop) ---------- */
 var PR_ST = ["À contacter", "Contacté", "A répondu", "Prototype envoyé", "Appel", "Client", "Perdu"];
-var PR_NEXT = { "Contacté": "A répondu", "A répondu": "Prototype envoyé", "Prototype envoyé": "Appel" };
+var PR_NEXT = { "Contacté": "A répondu", "A répondu": "Appel", "Prototype envoyé": "Appel" };
 var PR_NEXT_TXT = { "A répondu": "💬 Il a répondu", "Prototype envoyé": "📱 Prototype envoyé", "Appel": "📞 Appel fait" };
 var PR_REL = "Bonjour, c'est Wilfried. Je peux préparer votre exemple aujourd'hui, ça prend 1 minute à regarder. Je le fais ?";
+function prLien(p) { return p.slug ? "https://will-academy.vercel.app/demo/" + p.slug : ""; }
+function prRel(p) { return p.slug ? "Bonjour, c'est Wilfried 👋 Vous avez pu regarder l'exemple pour " + p.nom + " ? Ça prend 30 secondes : " + prLien(p) : PR_REL; }
+function prVu(p) { return p.vueEtape ? '<div class="warnline" style="color:var(--ok)">👀 ' + ({ "Ouverte": "Démo ouverte", "Commande testée": "Démo testée jusqu'au bout", "Veut en parler": "A touché « Je veux ça pour ma boutique »" }[p.vueEtape] || "") + " " + esc(when(p.vueLe)) + "</div>" : ""; }
+function prChaud(p) { return p.statut === "Contacté" && p.vueEtape && !prIsDue(p); }
 var prF = "faire", prAll = false;
 function PRL() { return (D && D.prospection) || []; }
 function prFind(id) { return PRL().filter(function (p) { return p.id === id; })[0]; }
 function prFresh() { return PRL().filter(function (p) { return p.statut === "À contacter"; }); }
 function prIsDue(p) { return p.statut === "Contacté" && p.relanceLe && dd(p.relanceLe) <= 0; }
 function prDue() { return PRL().filter(prIsDue); }
-function prMsg(p) { return p.statut === "À contacter" ? String(p.message || "") : p.statut === "Contacté" ? String(p.relance || PR_REL) : ""; }
+function prMsg(p) { return p.statut === "À contacter" ? String(p.message || "") : p.statut === "Contacté" ? String(p.relance || prRel(p)) : ""; }
 function prInfo(p) {
   if (p.statut === "Contacté") return p.relanceLe ? (dd(p.relanceLe) <= 0 ? "relance à faire" : "relance " + dLabel(p.relanceLe).toLowerCase()) : Number(p.relances) ? "déjà relancé" : "contacté " + when(p.contacteLe);
   return p.statut === "À contacter" ? "" : when(p.maj);
 }
-var PR_FILTERS = [["faire", "À faire", function (p) { return p.statut === "À contacter" || prIsDue(p); }], ["cours", "En cours", function (p) { return /^(Contacté|A répondu|Prototype envoyé|Appel)$/.test(p.statut); }],
+var PR_FILTERS = [["faire", "À faire", function (p) { return p.statut === "À contacter" || prIsDue(p) || prChaud(p); }], ["cours", "En cours", function (p) { return /^(Contacté|A répondu|Prototype envoyé|Appel)$/.test(p.statut); }],
   ["clients", "Clients", function (p) { return p.statut === "Client"; }], ["perdus", "Perdus", function (p) { return p.statut === "Perdu"; }], ["tous", "Tous", function () { return true; }]];
 function setPrF(f) { prF = f; prAll = false; render(); }
 function prView() {
@@ -761,6 +765,8 @@ function prView() {
   if (prF === "faire") {
     var due = prDue(), fr = prFresh(), fait = PRL().filter(function (p) { return isToday(p.contacteLe); }).length, n = prAll ? fr.length : Math.min(fr.length, Math.max(0, AG.parJour - fait));
     if (due.length) h += '<h2>🔁 À relancer <span class="count">' + due.length + '</span></h2><div class="list grid2">' + due.map(prCard).join("") + "</div>";
+    var ch = PRL().filter(prChaud);
+    if (ch.length) h += '<h2>👀 Ont ouvert la démo <span class="count">' + ch.length + '</span></h2><div class="list grid2">' + ch.map(prCard).join("") + "</div>";
     h += '<h2>✉️ À contacter <span class="count">' + fait + " / " + AG.parJour + " aujourd'hui</span></h2>";
     if (n) h += '<div class="list grid2">' + fr.slice(0, n).map(prCard).join("") + "</div>";
     else h += '<div class="empty">' + (fait >= AG.parJour ? "Objectif du jour atteint 👏" : "Plus personne à contacter. Demande une nouvelle liste à Claude, ou touche + pour en ajouter.") + "</div>";
@@ -776,9 +782,10 @@ var PR_CLS = { "À contacter": "Prospect", "Contacté": "En", "A répondu": "RDV
 function prChip(s) { return '<span class="chip c-' + (PR_CLS[s] || "") + '">' + esc(s) + "</span>"; }
 function prCard(p) {
   var id = esc(p.id), m = prMsg(p);
-  return '<div class="rel"><div class="top"><div class="av">' + esc(initials(p)) + '</div><div class="who"><b>' + esc(p.nom) + "</b><small>" + esc([p.produit, p.lieu].filter(Boolean).join(" · ")) + "</small></div></div>" +
+  return '<div class="rel"><div class="top"><div class="av">' + esc(initials(p)) + '</div><div class="who"><b>' + esc(p.nom) + "</b><small>" + esc([p.produit, p.lieu].filter(Boolean).join(" · ")) + "</small></div></div>" + prVu(p) +
     (m ? '<div class="msg">' + esc(m) + "</div>" : '<div class="warnline">⚠️ Pas de message : ouvre la fiche pour l\'écrire.</div>') +
     '<div class="row">' + (m ? '<a class="btn wa" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + id + '\')">' + WAI + "Envoyer</a>" : "") +
+    (p.slug ? '<a class="btn" href="' + esc(prLien(p)) + '?test" target="_blank" rel="noopener">Démo</a>' : "") +
     '<button class="btn" onclick="openPr(\'' + id + '\')">Fiche</button></div></div>';
 }
 /* Le lien WhatsApp s'ouvre d'abord ; la fiche se met à jour juste après. */
@@ -786,13 +793,13 @@ function prSent(id) {
   var p = prFind(id), t = $("prm") && $("sheet").classList.contains("on") ? $("prm").value : null; if (!p) return;
   var f = {};
   if (p.statut === "À contacter") { f.statut = "Contacté"; if (t !== null) f.message = t; setTimeout(function () { prUpd(id, f, false, "Noté : contacté. Relance dans 2 jours"); }, 400); }
-  else if (prIsDue(p)) { if (t !== null) f.relance = t; setTimeout(function () { prUpd(id, f, true, "Relance notée"); }, 400); }
+  else if (prIsDue(p) || (prChaud(p) && p.relanceLe && !isToday(p.contacteLe))) { if (t !== null) f.relance = t; setTimeout(function () { prUpd(id, f, true, "Relance notée"); }, 400); }
 }
 function openPr(id) {
   var p = prFind(id); if (!p) return;
   var s = esc(id), m = prMsg(p), nx = PR_NEXT[p.statut], cli = p.statut === "Client";
-  var h = '<div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:48px;height:48px;font-size:18px">' + esc(initials(p)) + '</div><div style="flex:1;min-width:0"><div style="font:700 20px var(--serif)">' + esc(p.nom) + "</div>" + prChip(p.statut) + "</div></div>";
-  h += '<div class="kv"><span>Produit</span><b>' + esc(p.produit || "—") + "</b><span>WhatsApp</span><b>" + esc(p.tel || "—") + "</b><span>Lieu</span><b>" + esc(p.lieu || "—") + "</b><span>Pub</span><b>" +
+  var h = '<div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:48px;height:48px;font-size:18px">' + esc(initials(p)) + '</div><div style="flex:1;min-width:0"><div style="font:700 20px var(--serif)">' + esc(p.nom) + "</div>" + prChip(p.statut) + "</div></div>" + prVu(p);
+  h += '<div class="kv"><span>Démo</span><b>' + (p.slug ? '<a href="' + esc(prLien(p)) + '?test" target="_blank" rel="noopener" style="color:var(--bx)">Voir la démo</a>' : "—") + '</b><span>Produit</span><b>' + esc(p.produit || "—") + "</b><span>WhatsApp</span><b>" + esc(p.tel || "—") + "</b><span>Lieu</span><b>" + esc(p.lieu || "—") + "</b><span>Pub</span><b>" +
     (/^https:\/\//.test(p.lien) ? '<a href="' + esc(p.lien) + '" target="_blank" rel="noopener" style="color:var(--bx)">Voir ses pubs</a>' : "—") + "</b><span>Contacté</span><b>" + esc(p.contacteLe ? when(p.contacteLe) : "pas encore") + "</b><span>Relance</span><b>" + esc(p.relanceLe ? dLabel(p.relanceLe) : Number(p.relances) ? "faite" : "—") + "</b></div>";
   if (m) h += '<label class="field">' + (p.statut === "À contacter" ? "Message" : "Message de relance") + '<textarea id="prm" style="min-height:150px" oninput="$(\'prw\').href=waLink(prFind(\'' + s + '\'),this.value)">' + esc(m) + "</textarea></label>";
   if (hasTel(p)) h += '<div class="row" style="margin-top:10px"><a class="btn wa" id="prw" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + s + '\')">' + WAI + (m ? "Envoyer" : "Écrire sur WhatsApp") + "</a></div>";

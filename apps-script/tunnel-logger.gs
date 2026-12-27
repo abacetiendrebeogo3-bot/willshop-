@@ -148,8 +148,9 @@ function upsertAgence(d) {
 
 // ===================== PROSPECTION (Willy Tiendre) =====================
 // Onglet « Prospection » du Sheet WillShop : les entreprises à contacter. Les messages partent à la main depuis WhatsApp, jamais d'ici.
-var PR_HEAD = ["Date", "ID", "Entreprise", "Contact", "Produit", "WhatsApp", "Lieu", "Lien pub", "Message", "Message de relance", "Statut", "Contacté le", "Relance le", "Relances", "Note", "Mise à jour", "Fiche client"];
-var PR_KEYS = ["date", "id", "nom", "contact", "produit", "tel", "lieu", "lien", "message", "relance", "statut", "contacteLe", "relanceLe", "relances", "note", "maj", "client"];
+var PR_HEAD = ["Date", "ID", "Entreprise", "Contact", "Produit", "WhatsApp", "Lieu", "Lien pub", "Message", "Message de relance", "Statut", "Contacté le", "Relance le", "Relances", "Note", "Mise à jour", "Fiche client",
+  "Démo (adresse)", "Démo (contenu)", "Démo ouverte le", "Démo étape"];
+var PR_KEYS = ["date", "id", "nom", "contact", "produit", "tel", "lieu", "lien", "message", "relance", "statut", "contacteLe", "relanceLe", "relances", "note", "maj", "client", "slug", "demo", "vueLe", "vueEtape"];
 var PR_STATUTS = ["À contacter", "Contacté", "A répondu", "Prototype envoyé", "Appel", "Client", "Perdu"];
 var PR_TXT = { nom: 80, contact: 60, produit: 120, tel: 25, lieu: 80, lien: 300, message: 1500, relance: 800, note: 800 };
 function prSheet_() {
@@ -199,6 +200,19 @@ function prAdd_(p) {
   if (prData_().some(function (x) { return prTel_(x.tel) === t; })) throw new Error("Ce numéro est déjà dans la liste");
   sh.appendRow(PR_KEYS.map(function (k) { return PR_TXT[k] ? prCell_(k, p[k]) : k === "date" || k === "maj" ? now : k === "id" ? id : k === "statut" ? "À contacter" : k === "relances" ? 0 : ""; }));
   return id;
+}
+// Démo publique : renvoie seulement le nom et le contenu de l'exemple. Jamais le numéro, le statut ni les notes.
+function prDemo_(slug) {
+  var x = prData_().filter(function (p) { return p.slug && String(p.slug) === String(slug); })[0], d = null;
+  if (x) try { d = JSON.parse(x.demo); } catch (e) {}
+  return d ? { ok: true, demo: { nom: d.nom || x.nom, d: d } } : { ok: false };
+}
+var PR_VUES = ["Ouverte", "Commande testée", "Veut en parler"];
+function prVue_(d) { // l'étape ne recule jamais ; aucune ligne n'est créée
+  var n = PR_VUES.indexOf(String(d.etape)), sh = prSheet_(), r = n < 0 ? 0 : findRow(sh, PR_KEYS.indexOf("slug") + 1, txt(d.demoVue, 60));
+  if (!r) return;
+  var c = sh.getRange(r, PR_KEYS.indexOf("vueLe") + 1, 1, 2), v = c.getValues()[0];
+  if (n > PR_VUES.indexOf(String(v[1]))) c.setValues([[v[0] || new Date(), PR_VUES[n]]]);
 }
 // L'avance est reçue : crée la fiche dans « Clients Pub » et ferme le prospect. Deux clics ne créent qu'une seule fiche.
 function prClient_(p) {
@@ -410,6 +424,7 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     if (d.app) return acaApi(d);
+    if (d.demoVue) { prVue_(d); return ContentService.createTextOutput("ok"); }
     if (d.agence && d.type === "rdv") return acaJson(rdvReserve_(d));
     if (d.agence) { upsertAgence(d); return ContentService.createTextOutput("ok"); }
     if (/^Formation/i.test(String(d.produit || ""))) { upsertAcademie(d); return ContentService.createTextOutput("ok"); }
@@ -427,6 +442,9 @@ function doPost(e) {
 }
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.demo) {
+    try { return acaJson(prDemo_(e.parameter.demo)); } catch (err) { return acaJson({ ok: false }); }
+  }
   if (e && e.parameter && e.parameter.dispo) {
     try { return acaJson({ ok: true, jours: creneaux_() }); } catch (err) { return acaJson({ ok: false, error: String(err.message || err) }); }
   }
