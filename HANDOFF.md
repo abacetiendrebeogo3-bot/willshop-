@@ -333,7 +333,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ### Prospection (27/12/2026, academie-v9)
 - App Will Academy → Agence → « Prospection » (code `prView`, `openPr`, `prUpd`, `prClient`) : entreprises à contacter, message WhatsApp prêt, relance à J+2, statuts À contacter → Contacté → A répondu → Prototype envoyé → Appel → Client / Perdu. Rythme : `AG.parJour` = 5. Envoi toujours à la main.
 - Données : onglet « Prospection » du Sheet WillShop (colonnes `PR_HEAD`, ID en colonne B unique). Ne JAMAIS mettre les entreprises ni leurs numéros dans le code (dépôt et site publics).
-- Serveur `tunnel-logger.gs` : `prData_`, `prUpdate_`, `prAdd_`, `prClient_` (avance reçue → fiche dans Clients Pub, une seule fois).
+- Serveur `tunnel-logger.gs` : `prData_`, `prUpdate_`, `prAdd_`, `prClient_` (avance reçue → fiche dans Clients Pub, une seule fois). Redéployé le 27/12 à 8 h 56 = **version 11** (même URL), vérifié en vrai.
 - Offres : `AG_OFFRES`. Le prix se lit dans le nom de l'offre (« Système de vente 75 000 », « Starter Pack 15 000 ») : un nouveau prix = un nouveau nom, les anciens clients gardent le leur. Avance = moitié. Système : livraison à 7 jours, puis « Système en ligne ».
 
 ## Tunnel « Starter Pack 15 000 F » — Willy en vidéo + Google Agenda (19/11/2026)
