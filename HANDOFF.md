@@ -330,6 +330,12 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Tunnel : entonnoir par étape, plus grand départ, répartition commerce / pub / carte / rendez-vous.
 - Serveur : `acaData` renvoie `agence` (onglet Clients Pub du Sheet WillShop, colonnes U « Pub lancée le », V « Acompte le ») ; actions `agUpdate`, `agAdd` dans `tunnel-logger.gs`.
 
+### Prospection (27/12/2026, academie-v9)
+- App Will Academy → Agence → « Prospection » (code `prView`, `openPr`, `prUpd`, `prClient`) : entreprises à contacter, message WhatsApp prêt, relance à J+2, statuts À contacter → Contacté → A répondu → Prototype envoyé → Appel → Client / Perdu. Rythme : `AG.parJour` = 5. Envoi toujours à la main.
+- Données : onglet « Prospection » du Sheet WillShop (colonnes `PR_HEAD`, ID en colonne B unique). Ne JAMAIS mettre les entreprises ni leurs numéros dans le code (dépôt et site publics).
+- Serveur `tunnel-logger.gs` : `prData_`, `prUpdate_`, `prAdd_`, `prClient_` (avance reçue → fiche dans Clients Pub, une seule fois).
+- Offres : `AG_OFFRES`. Le prix se lit dans le nom de l'offre (« Système de vente 75 000 », « Starter Pack 15 000 ») : un nouveau prix = un nouveau nom, les anciens clients gardent le leur. Avance = moitié. Système : livraison à 7 jours, puis « Système en ligne ».
+
 ## Tunnel « Starter Pack 15 000 F » — Willy en vidéo + Google Agenda (19/11/2026)
 - Remplace l'offre fêtes (qui n'est plus mise en avant). Offre : 2 vidéos + 5 affiches + pub configurée et suivie 7 jours = 15 000 F ; avance 7 500 F, le reste quand les vidéos et affiches sont prêtes, avant le lancement de la pub. Budget pub à part, sur la carte du client.
 - Fichier : `starter/index.html` → https://willshop-app.vercel.app/starter/ ; essai : `essai/starter.html` (copie identique, rien n'est envoyé sur /essai/ ni avec `?test`). Réglages dans `CFG` en haut du script (vidéos `v1…v4` + `arnaque`, exemples, photo, Pixel 2301144290453434 « Starter Pack - Willy Tiendré », compte shopmoney).

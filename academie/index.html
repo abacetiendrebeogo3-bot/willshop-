@@ -532,19 +532,28 @@ async function addC() {
 }
 
 /* ---------- Agence : clients pub (onglet « Clients Pub » du Sheet WillShop) ---------- */
-var AG = { prix: 15000, avance: 7500, deplacement: 2000, objectif: 1000000, offre: /Starter/i, contenu: "2 vidéos + 5 affiches" };
+var AG = { deplacement: 2000, objectif: 1000000, offre: /Starter/i, parJour: 5 };
+/* Le prix est lu dans le nom de l'offre (« … 75 000 ») : changer un prix ici ne touche jamais les anciens clients. Avance = moitié. */
+var AG_OFFRES = [{ nom: "Système de vente 75 000", re: /syst[eè]me/i, jours: 7, contenu: "tunnel + application" }, { nom: "Starter Pack 15 000", re: /./, jours: 2, contenu: "2 vidéos + 5 affiches" }];
+function agOff(c) { return AG_OFFRES.filter(function (o) { return o.re.test(c.offre || "Starter"); })[0]; }
+function isSys(c) { return agOff(c) === AG_OFFRES[0]; }
+function offPrix(nom) { var m = String(nom || "").match(/(\d[\d\s]*)$/); return m ? Number(m[1].replace(/\s/g, "")) : 15000; }
+function agAvance(c) { return Math.round(agPrix(c) / 2); }
+function livDans(j) { var l = new Date(); l.setDate(l.getDate() + j); l.setHours(0, 0, 0, 0); return l.toISOString(); }
 var AG_ST = ["Visiteur", "Prospect", "RDV demandé", "RDV fait", "Acompte payé", "En production", "Pub lancée", "Terminé", "Perdu"];
 var AG_ACTIFS = ["RDV demandé", "RDV fait", "Acompte payé", "En production", "Pub lancée"];
 var AG_PAYANTS = ["Acompte payé", "En production", "Pub lancée", "Terminé"];
 var AG_STEPS = ["Arrivée", "Intéressé", "Commerce", "Pub", "Preuve vue", "Vidéo lancée", "Offre vue", "Question WhatsApp", "Budget pub", "Page Facebook", "Rendez-vous", "Numéro donné", "Règles acceptées", "Récap vu", "Clic WhatsApp"];
 var AG_FUN = [["Visiteurs", "Arrivée"], ["Ont dit OUI", "Intéressé"], ["Domaine choisi", "Commerce"], ["Expérience pub", "Pub"], ["Offre vue", "Offre vue"], ["Créneau choisi", "Rendez-vous"], ["Numéro laissé", "Numéro donné"], ["Règles acceptées", "Règles acceptées"], ["Clic WhatsApp", "Clic WhatsApp"]];
 var AG_NEXT = { "Visiteur": "RDV fait", "Prospect": "RDV fait", "RDV demandé": "RDV fait", "RDV fait": "Acompte payé", "Acompte payé": "En production", "En production": "Pub lancée", "Pub lancée": "Terminé" };
-var AG_NEXT_TXT = { "RDV fait": "✓ Rendez-vous fait", "Acompte payé": "💰 Acompte reçu (" + fmt(AG.avance) + ")", "En production": "🎬 Je commence le travail", "Pub lancée": "📢 Pub lancée", "Terminé": "🏁 Terminé" };
+var AG_NEXT_TXT = { "RDV fait": "✓ Rendez-vous fait", "En production": "🎬 Je commence le travail", "Pub lancée": "📢 Pub lancée", "Terminé": "🏁 Terminé" };
 var agSeg = ls("ag_seg") || "jour", agF = "cours", agPer = "all";
 function AGL() { return (D && D.agence) || []; }
 function agFind(sid) { return AGL().filter(function (c) { return c.sid === sid; })[0]; }
 function agName(c) { return c.nom ? c.nom + (c.ent ? " · " + c.ent : "") : (c.tel || "Visiteur réf " + ref(c)); }
-function agPrix(c) { return AG.prix + (c.rdv === "Rencontre" ? AG.deplacement : 0); }
+function agPrix(c) { return offPrix(c.offre) + (c.rdv === "Rencontre" && !isSys(c) ? AG.deplacement : 0); }
+function agNext(c) { return isSys(c) && c.statut === "En production" ? "Terminé" : AG_NEXT[c.statut]; }
+function agNextTxt(c, nx) { return nx === "Acompte payé" ? "💰 Acompte reçu (" + fmt(agAvance(c)) + ")" : isSys(c) && nx === "Terminé" ? "🚀 Système en ligne" : AG_NEXT_TXT[nx]; }
 function dd(d) { return Math.round((day0(d) - day0(new Date())) / 864e5); }
 function dLabel(d) { var n = dd(d); return n === 0 ? "Aujourd'hui" : n === 1 ? "Demain" : n === -1 ? "Hier" : dShort(d); }
 var MOIS = { janv: 0, "févr": 1, fevr: 1, mars: 2, avr: 3, avril: 3, mai: 4, juin: 5, juil: 6, "août": 7, aout: 7, sept: 8, oct: 9, nov: 10, "déc": 11, dec: 11 };
@@ -575,10 +584,10 @@ function agStats() {
 }
 
 function viewAg() {
-  var h = '<div class="seg" role="group">' + [["jour", "Aujourd'hui"], ["clients", "Clients"], ["tunnel", "Tunnel"]].map(function (s) {
+  var h = '<div class="seg" role="group">' + [["jour", "Aujourd'hui"], ["prosp", "Prospection"], ["clients", "Clients"], ["tunnel", "Tunnel"]].map(function (s) {
     return '<button aria-pressed="' + (agSeg === s[0]) + '" onclick="setAgSeg(\'' + s[0] + '\')">' + s[1] + "</button>"; }).join("") + "</div>";
   if (!D.agence) return h + '<div class="empty" style="margin-top:14px">Le serveur n\'est pas encore à jour : recolle le script « WillShop Commandes Tunnels » (Nouvelle version).</div>';
-  return h + (agSeg === "clients" ? agClients() : agSeg === "tunnel" ? agTunnel() : agJour());
+  return h + (agSeg === "prosp" ? prView() : agSeg === "clients" ? agClients() : agSeg === "tunnel" ? agTunnel() : agJour());
 }
 function agItem(c, extra, cls) {
   return '<button class="item' + (cls ? " " + cls : "") + '" onclick="openAg(\'' + esc(c.sid) + '\')"><div class="av">' + esc(initials(c)) + '</div><div class="m"><div class="n">' + esc(agName(c)) +
@@ -588,7 +597,8 @@ function agJour() {
   var s = agStats(), L = AGL(), pct = Math.min(100, Math.round(s.enc / AG.objectif * 100));
   var h = "<h1>Agence</h1><p class=\"sub\">" + s.cours + " client" + (s.cours > 1 ? "s" : "") + " en cours · " + s.places + " client" + (s.places > 1 ? "s" : "") + " payant" + (s.places > 1 ? "s" : "") + "</p>";
   h += '<div class="kpis"><div class="kpi hero"><div class="l">Encaissé ce mois</div><div class="v">' + fmt(s.enc) + '</div><div class="h">objectif ' + fmt(AG.objectif) + " · il manque " + fmt(Math.max(0, AG.objectif - s.enc)) +
-    '</div><div class="bar"><i style="width:' + pct + '%"></i></div></div>' + kpi("Reste à encaisser", fmt(s.reste), "chez les clients en cours") + kpi("Clients payants", String(s.places), "Starter Pack") + "</div>";
+    '</div><div class="bar"><i style="width:' + pct + '%"></i></div></div>' + kpi("Reste à encaisser", fmt(s.reste), "chez les clients en cours") + kpi("Clients payants", String(s.places), "toutes les offres") + "</div>";
+  if (D.prospection) { var pf = prFresh().length, pd = prDue().length; if (pf + pd) h += '<div class="tip"><b>Prospection :</b> ' + pf + " à contacter, " + pd + " à relancer. <a href=\"#\" onclick=\"setAgSeg('prosp');return false\" style=\"color:var(--bx);font-weight:700\">Voir →</a></div>"; }
   // Rendez-vous
   var R = L.filter(function (c) { return c.statut === "RDV demandé"; }).map(function (c) { return { c: c, d: rdvDate(c) }; })
     .sort(function (a, b) { return (a.d || 9e15) - (b.d || 9e15); });
@@ -602,7 +612,7 @@ function agJour() {
   h += "<h2>🎬 À livrer <span class=\"count\">" + A.length + "</span></h2>";
   h += A.length ? '<div class="list">' + A.map(function (c) {
     var t = c.livraison ? (dd(c.livraison) < 0 ? "🔴 En retard (" + dShort(c.livraison) + ")" : "Livraison " + dLabel(c.livraison).toLowerCase()) : "Date de livraison à fixer";
-    return agItem(c, t + " · " + AG.contenu, c.livraison && dd(c.livraison) <= 0 ? "hot" : "");
+    return agItem(c, t + " · " + agOff(c).contenu, c.livraison && dd(c.livraison) <= 0 ? "hot" : "");
   }).join("") + "</div>" : '<div class="empty">Rien à livrer pour le moment.</div>';
   // Pubs en cours
   var P = L.filter(function (c) { return c.statut === "Pub lancée"; });
@@ -653,21 +663,22 @@ function dInput(d) { if (!d) return ""; d = new Date(d); if (isNaN(d)) return ""
 function agMsg(c) {
   var p = prenom(c) || "";
   if (c.statut === "RDV demandé") return "Bonjour " + p + ", c'est Willy 👋 Je te confirme notre rendez-vous" + (c.quand ? " : " + c.quand : "") + ". À tout à l'heure !";
+  if (c.statut === "Prospect" && isSys(c)) return "Bonjour " + p + ", c'est Wilfried 👋 On avait parlé du système qui prend tes commandes et t'aide à suivre les livraisons. On en parle quand ?";
   if (c.statut === "Prospect") return "Bonjour " + p + ", c'est Willy 👋 Tu as laissé ton numéro pour le Starter Pack à 15 000 F (2 vidéos + 5 affiches + ta pub configurée). On en parle quand ?";
   if (c.statut === "Pub lancée") return "Bonjour " + p + ", c'est Willy 👋 Voici le point sur ta pub : ";
   return "";
 }
 function openAg(sid) {
   var c = agFind(sid); if (!c) return;
-  var s = esc(sid), f = finPub(c), nx = AG_NEXT[c.statut];
+  var s = esc(sid), f = finPub(c), nx = agNext(c);
   var h = '<div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:48px;height:48px;font-size:18px">' + esc(initials(c)) + '</div><div style="flex:1;min-width:0"><div style="font:700 20px var(--serif)">' + esc(agName(c)) + "</div>" + chip(c.statut) + "</div></div>";
   h += '<div class="kv"><span>WhatsApp</span><b>' + esc(c.tel || "—") + "</b><span>Commerce</span><b>" + esc(c.com || "—") + "</b><span>Rendez-vous</span><b>" + esc([c.rdv, c.quand, c.lieu].filter(Boolean).join(" · ") || "—") +
     "</b><span>Carte</span><b>" + esc(c.carte || "—") + "</b><span>Page Facebook</span><b>" + esc(c.page || "—") + "</b><span>Pub déjà ?</span><b>" + esc(c.pub || "—") +
-    "</b><span>Encaissé</span><b>" + fmt(c.encaisse) + " / " + fmt(agPrix(c)) + "</b><span>Livraison</span><b>" + esc(c.livraison ? dLabel(c.livraison) : "—") +
+    "</b><span>Offre</span><b>" + esc(c.offre || "—") + "</b><span>Encaissé</span><b>" + fmt(c.encaisse) + " / " + fmt(agPrix(c)) + "</b><span>Livraison</span><b>" + esc(c.livraison ? dLabel(c.livraison) : "—") +
     "</b><span>Pub</span><b>" + esc(c.pubLe ? "lancée " + dShort(c.pubLe) + " → fin " + dShort(f) : "—") + "</b><span>Étape tunnel</span><b>" + esc(c.etape || "—") + "</b><span>Arrivé</span><b>" + esc(when(c.date)) + "</b></div>";
   if (hasTel(c)) h += '<div class="row"><a class="btn wa" href="' + esc(waLink(c, agMsg(c))) + '" target="_blank" rel="noopener">' + WAI + "Écrire sur WhatsApp</a></div>";
   h += '<h2 style="margin-top:20px">Statut</h2><div class="row">';
-  if (nx) h += '<button class="btn pri" onclick="agSet(\'' + s + '\',\'' + nx + '\')">' + AG_NEXT_TXT[nx] + "</button>";
+  if (nx) h += '<button class="btn pri" onclick="agSet(\'' + s + '\',\'' + nx + '\')">' + agNextTxt(c, nx) + "</button>";
   if (AG_PAYANTS.indexOf(c.statut) >= 0 && (Number(c.encaisse) || 0) < agPrix(c)) h += '<button class="btn ok" onclick="agUpd(\'' + s + '\',{encaisse:' + agPrix(c) + '},\'Tout est payé 🎉\')">Tout payé (' + fmt(agPrix(c)) + ")</button>";
   if (c.statut !== "Perdu") h += '<button class="btn" onclick="agSet(\'' + s + '\',\'Perdu\')">Perdu</button>';
   h += '</div><label class="field">Changer le statut<select id="gst">' + AG_ST.map(function (x) { return "<option" + (x === c.statut ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label>";
@@ -699,29 +710,150 @@ async function agUpd(sid, fields, msg) {
   var before = JSON.stringify(c), now = new Date();
   for (var k in fields) c[k] = fields[k];
   if (fields.statut === "Acompte payé") {
-    if (!c.encaisse) c.encaisse = AG.avance; if (!c.acompteLe) c.acompteLe = now.toISOString();
-    if (!c.livraison) { var l = new Date(now); l.setDate(l.getDate() + 2); l.setHours(0, 0, 0, 0); c.livraison = l.toISOString(); }
+    if (!c.encaisse) c.encaisse = agAvance(c); if (!c.acompteLe) c.acompteLe = now.toISOString();
+    if (!c.livraison) c.livraison = fields.livraison = livDans(agOff(c).jours);
   }
   if (fields.statut === "Pub lancée" && !c.pubLe) c.pubLe = now.toISOString();
   c.maj = now.toISOString();
   if ($("sheet").classList.contains("on")) openAg(sid);
   render(); if (msg) toast(msg);
-  try { await api("agUpdate", { sid: sid, fields: fields, avance: AG.avance }); ls("aca_cache", JSON.stringify(D)); }
+  try { await api("agUpdate", { sid: sid, fields: fields, avance: agAvance(c) }); ls("aca_cache", JSON.stringify(D)); }
   catch (e) { var o = JSON.parse(before); for (var j in o) c[j] = o[j]; render(); toast(e.net ? "Pas de connexion : rien n'a été enregistré" : e.message === "Action inconnue" ? "Le serveur n'est pas encore à jour" : e.message); }
 }
 function agAddForm() {
   openSheet('<div style="font:700 20px var(--serif)">Nouveau client</div><p class="sub">Pour quelqu\'un qui vient hors du tunnel (WhatsApp, bouche-à-oreille…).</p>' +
     '<label class="field">Prénom<input id="an" autocomplete="off"></label><label class="field">Nom du commerce<input id="ac"></label>' +
     '<label class="field">Numéro WhatsApp<input id="at" type="tel" inputmode="tel" placeholder="70 00 00 00"></label>' +
-    '<label class="field">Rendez-vous (facultatif, ex : Jeudi 19 nov. à 15 h)<input id="aq"></label>' +
+    '<label class="field">Offre<select id="aof">' + AG_OFFRES.map(function (o) { return "<option>" + o.nom + "</option>"; }).join("") + '</select></label><label class="field">Rendez-vous (facultatif, ex : Jeudi 19 nov. à 15 h)<input id="aq"></label>' +
     '<label class="field">Note<textarea id="ao"></textarea></label><div class="row" style="margin-top:12px"><button class="btn pri" id="ab" onclick="agAddC()">Ajouter</button><button class="btn ghost" onclick="closeSheet()">Annuler</button></div>');
 }
 async function agAddC() {
   var n = $("an").value.trim(), t = $("at").value.trim();
   if (!n || t.replace(/\D/g, "").length < 8) return toast("Mets un prénom et un numéro valide");
   $("ab").disabled = true;
-  try { await api("agAdd", { nom: n, ent: $("ac").value.trim(), tel: t, quand: $("aq").value.trim(), note: $("ao").value }); closeSheet(); toast("Client ajouté"); agSeg = "clients"; agF = "tous"; await load(true); }
+  try { await api("agAdd", { offre: $("aof").value, nom: n, ent: $("ac").value.trim(), tel: t, quand: $("aq").value.trim(), note: $("ao").value }); closeSheet(); toast("Client ajouté"); agSeg = "clients"; agF = "tous"; await load(true); }
   catch (e) { $("ab").disabled = false; toast(e.net ? "Pas de connexion" : e.message === "Action inconnue" ? "Le serveur n'est pas encore à jour" : e.message); }
+}
+
+/* ---------- Prospection : entreprises à contacter (onglet « Prospection » du Sheet WillShop) ---------- */
+var PR_ST = ["À contacter", "Contacté", "A répondu", "Prototype envoyé", "Appel", "Client", "Perdu"];
+var PR_NEXT = { "Contacté": "A répondu", "A répondu": "Prototype envoyé", "Prototype envoyé": "Appel" };
+var PR_NEXT_TXT = { "A répondu": "💬 Il a répondu", "Prototype envoyé": "📱 Prototype envoyé", "Appel": "📞 Appel fait" };
+var PR_REL = "Bonjour, c'est Wilfried. Je peux préparer votre exemple aujourd'hui, ça prend 1 minute à regarder. Je le fais ?";
+var prF = "faire", prAll = false;
+function PRL() { return (D && D.prospection) || []; }
+function prFind(id) { return PRL().filter(function (p) { return p.id === id; })[0]; }
+function prFresh() { return PRL().filter(function (p) { return p.statut === "À contacter"; }); }
+function prIsDue(p) { return p.statut === "Contacté" && p.relanceLe && dd(p.relanceLe) <= 0; }
+function prDue() { return PRL().filter(prIsDue); }
+function prMsg(p) { return p.statut === "À contacter" ? String(p.message || "") : p.statut === "Contacté" ? String(p.relance || PR_REL) : ""; }
+function prInfo(p) {
+  if (p.statut === "Contacté") return p.relanceLe ? (dd(p.relanceLe) <= 0 ? "relance à faire" : "relance " + dLabel(p.relanceLe).toLowerCase()) : Number(p.relances) ? "déjà relancé" : "contacté " + when(p.contacteLe);
+  return p.statut === "À contacter" ? "" : when(p.maj);
+}
+var PR_FILTERS = [["faire", "À faire", function (p) { return p.statut === "À contacter" || prIsDue(p); }], ["cours", "En cours", function (p) { return /^(Contacté|A répondu|Prototype envoyé|Appel)$/.test(p.statut); }],
+  ["clients", "Clients", function (p) { return p.statut === "Client"; }], ["perdus", "Perdus", function (p) { return p.statut === "Perdu"; }], ["tous", "Tous", function () { return true; }]];
+function setPrF(f) { prF = f; prAll = false; render(); }
+function prView() {
+  if (!D.prospection) return '<div class="empty" style="margin-top:14px">Le serveur n\'est pas encore à jour pour la prospection.</div>';
+  var h = '<h1>Prospection</h1><p class="sub">Touche « Envoyer » : WhatsApp s\'ouvre avec le message prêt. La relance se note toute seule, 2 jours après.</p>';
+  h += '<div class="seg" role="group">' + PR_FILTERS.map(function (f) { return '<button aria-pressed="' + (prF === f[0]) + '" onclick="setPrF(\'' + f[0] + '\')">' + f[1] + "<em>" + PRL().filter(f[2]).length + "</em></button>"; }).join("") + "</div>";
+  if (prF === "faire") {
+    var due = prDue(), fr = prFresh(), fait = PRL().filter(function (p) { return isToday(p.contacteLe); }).length, n = prAll ? fr.length : Math.min(fr.length, Math.max(0, AG.parJour - fait));
+    if (due.length) h += '<h2>🔁 À relancer <span class="count">' + due.length + '</span></h2><div class="list grid2">' + due.map(prCard).join("") + "</div>";
+    h += '<h2>✉️ À contacter <span class="count">' + fait + " / " + AG.parJour + " aujourd'hui</span></h2>";
+    if (n) h += '<div class="list grid2">' + fr.slice(0, n).map(prCard).join("") + "</div>";
+    else h += '<div class="empty">' + (fait >= AG.parJour ? "Objectif du jour atteint 👏" : "Plus personne à contacter. Demande une nouvelle liste à Claude, ou touche + pour en ajouter.") + "</div>";
+    if (fr.length > n) h += '<div class="row" style="margin-top:12px"><button class="btn" onclick="prAll=true;render()">Voir les ' + (fr.length - n) + " autres</button></div>";
+    return h;
+  }
+  var L = PRL().filter(PR_FILTERS.filter(function (x) { return x[0] === prF; })[0][2]).sort(function (a, b) { return new Date(b.maj || b.date) - new Date(a.maj || a.date); });
+  return h + (L.length ? '<div class="list">' + L.map(function (p) {
+    return '<button class="item' + (prIsDue(p) ? " hot" : "") + '" onclick="openPr(\'' + esc(p.id) + '\')"><div class="av">' + esc(initials(p)) + '</div><div class="m"><div class="n">' + esc(p.nom) + '</div><div class="d">' + esc([p.produit, prInfo(p)].filter(Boolean).join(" · ")) + "</div></div>" + prChip(p.statut) + "</button>";
+  }).join("") + "</div>" : '<div class="empty" style="margin-top:12px">Personne ici pour le moment.</div>');
+}
+var PR_CLS = { "À contacter": "Prospect", "Contacté": "En", "A répondu": "RDV", "Prototype envoyé": "RDV", "Appel": "RDV", "Client": "Payé", "Perdu": "Perdu" };
+function prChip(s) { return '<span class="chip c-' + (PR_CLS[s] || "") + '">' + esc(s) + "</span>"; }
+function prCard(p) {
+  var id = esc(p.id), m = prMsg(p);
+  return '<div class="rel"><div class="top"><div class="av">' + esc(initials(p)) + '</div><div class="who"><b>' + esc(p.nom) + "</b><small>" + esc([p.produit, p.lieu].filter(Boolean).join(" · ")) + "</small></div></div>" +
+    (m ? '<div class="msg">' + esc(m) + "</div>" : '<div class="warnline">⚠️ Pas de message : ouvre la fiche pour l\'écrire.</div>') +
+    '<div class="row">' + (m ? '<a class="btn wa" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + id + '\')">' + WAI + "Envoyer</a>" : "") +
+    '<button class="btn" onclick="openPr(\'' + id + '\')">Fiche</button></div></div>';
+}
+/* Le lien WhatsApp s'ouvre d'abord ; la fiche se met à jour juste après. */
+function prSent(id) {
+  var p = prFind(id), t = $("prm") && $("sheet").classList.contains("on") ? $("prm").value : null; if (!p) return;
+  var f = {};
+  if (p.statut === "À contacter") { f.statut = "Contacté"; if (t !== null) f.message = t; setTimeout(function () { prUpd(id, f, false, "Noté : contacté. Relance dans 2 jours"); }, 400); }
+  else if (prIsDue(p)) { if (t !== null) f.relance = t; setTimeout(function () { prUpd(id, f, true, "Relance notée"); }, 400); }
+}
+function openPr(id) {
+  var p = prFind(id); if (!p) return;
+  var s = esc(id), m = prMsg(p), nx = PR_NEXT[p.statut], cli = p.statut === "Client";
+  var h = '<div style="display:flex;align-items:center;gap:12px"><div class="av" style="width:48px;height:48px;font-size:18px">' + esc(initials(p)) + '</div><div style="flex:1;min-width:0"><div style="font:700 20px var(--serif)">' + esc(p.nom) + "</div>" + prChip(p.statut) + "</div></div>";
+  h += '<div class="kv"><span>Produit</span><b>' + esc(p.produit || "—") + "</b><span>WhatsApp</span><b>" + esc(p.tel || "—") + "</b><span>Lieu</span><b>" + esc(p.lieu || "—") + "</b><span>Pub</span><b>" +
+    (/^https:\/\//.test(p.lien) ? '<a href="' + esc(p.lien) + '" target="_blank" rel="noopener" style="color:var(--bx)">Voir ses pubs</a>' : "—") + "</b><span>Contacté</span><b>" + esc(p.contacteLe ? when(p.contacteLe) : "pas encore") + "</b><span>Relance</span><b>" + esc(p.relanceLe ? dLabel(p.relanceLe) : Number(p.relances) ? "faite" : "—") + "</b></div>";
+  if (m) h += '<label class="field">' + (p.statut === "À contacter" ? "Message" : "Message de relance") + '<textarea id="prm" style="min-height:150px" oninput="$(\'prw\').href=waLink(prFind(\'' + s + '\'),this.value)">' + esc(m) + "</textarea></label>";
+  if (hasTel(p)) h += '<div class="row" style="margin-top:10px"><a class="btn wa" id="prw" href="' + esc(waLink(p, m)) + '" target="_blank" rel="noopener" onclick="prSent(\'' + s + '\')">' + WAI + (m ? "Envoyer" : "Écrire sur WhatsApp") + "</a></div>";
+  if (cli) h += '<div class="row" style="margin-top:16px"><button class="btn pri" onclick="openAg(\'' + esc(p.client) + '\')">Ouvrir la fiche client</button></div>';
+  else {
+    h += '<h2 style="margin-top:20px">Avancer</h2><div class="row">' + (nx ? '<button class="btn pri" onclick="prUpd(\'' + s + "',{statut:'" + nx + "'},false,'Statut : " + nx + "')\">" + PR_NEXT_TXT[nx] + "</button>" : "") +
+      '<button class="btn ok" onclick="prCliForm(\'' + s + '\')">💰 Avance reçue</button>' + (p.statut !== "Perdu" ? '<button class="btn" onclick="prUpd(\'' + s + "',{statut:'Perdu'},false,'Statut : Perdu')\">Perdu</button>" : "") + "</div>";
+    h += '<label class="field">Changer le statut<select id="pst">' + PR_ST.filter(function (x) { return x !== "Client"; }).map(function (x) { return "<option" + (x === p.statut ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></label>" +
+      '<label class="field">Relancer le<input id="prl" type="date" value="' + dInput(p.relanceLe) + '"></label>';
+  }
+  h += '<label class="field">Nom du contact<input id="pct" value="' + esc(p.contact) + '"></label><label class="field">Numéro WhatsApp<input id="ptl" type="tel" inputmode="tel" value="' + esc(p.tel) + '"></label>' +
+    (p.message || p.statut !== "À contacter" ? "" : '<label class="field">Message<textarea id="pms"></textarea></label>') +
+    '<label class="field">Note<textarea id="pno" placeholder="Ce qu\'il a répondu…">' + esc(p.note) + '</textarea></label><div class="row" style="margin-top:10px"><button class="btn pri" onclick="prSave(\'' + s + '\')">Enregistrer</button><button class="btn ghost" onclick="closeSheet()">Fermer</button></div>';
+  openSheet(h);
+}
+function prSave(id) {
+  var p = prFind(id), f = {}; if (!p) return;
+  function put(k, el, old) { if ($(el) && $(el).value !== String(old == null ? "" : old)) f[k] = $(el).value; }
+  put("statut", "pst", p.statut); put("contact", "pct", p.contact); put("tel", "ptl", p.tel); put("note", "pno", p.note); put("message", "pms", p.message);
+  if ($("prm")) put(p.statut === "À contacter" ? "message" : "relance", "prm", prMsg(p));
+  if ($("prl") && $("prl").value !== dInput(p.relanceLe)) f.relanceLe = $("prl").value ? $("prl").value + "T00:00:00" : "";
+  if (f.tel !== undefined && f.tel.replace(/\D/g, "").length < 8) return toast("Numéro pas valide");
+  if (!Object.keys(f).length) return closeSheet();
+  prUpd(id, f, false, "Enregistré");
+}
+async function prUpd(id, f, relancer, msg) {
+  var p = prFind(id); if (!p) return;
+  var before = JSON.stringify(p), now = new Date().toISOString();
+  for (var k in f) p[k] = f[k];
+  if (f.statut === "Contacté") { if (!p.contacteLe) p.contacteLe = now; if (!p.relanceLe && !Number(p.relances)) p.relanceLe = livDans(2); }
+  else if (f.statut !== undefined && f.relanceLe === undefined) p.relanceLe = "";
+  if (f.statut === "À contacter") { p.contacteLe = ""; p.relances = 0; }
+  if (relancer) { p.relances = (Number(p.relances) || 0) + 1; p.relanceLe = ""; }
+  p.maj = now; if ($("sheet").classList.contains("on")) openPr(id); render(); toast(msg);
+  try { await api("prUpdate", { id: id, fields: f, relancer: relancer }); ls("aca_cache", JSON.stringify(D)); }
+  catch (e) { var i = PRL().indexOf(p); if (i >= 0) D.prospection[i] = JSON.parse(before); render(); toast(e.net ? "Pas de connexion : rien n'a été enregistré" : e.message); }
+}
+function prCliForm(id) {
+  var p = prFind(id), o = AG_OFFRES[0]; if (!p) return;
+  openSheet('<div style="font:700 20px var(--serif)">' + esc(p.nom) + ' devient client 🎉</div><p class="sub">Sa fiche se crée dans « Clients », avec la date de livraison.</p>' +
+    '<label class="field">Offre<select id="cof" onchange="prCliCalc()">' + AG_OFFRES.map(function (x) { return "<option>" + x.nom + "</option>"; }).join("") + '</select></label><label class="field">Avance reçue (F)<input id="cmt" type="number" inputmode="numeric" value="' + offPrix(o.nom) / 2 + '"></label>' +
+    '<label class="field">Livraison prévue<input id="cli" type="date" value="' + dInput(livDans(o.jours)) + '"></label><div class="row" style="margin-top:14px"><button class="btn ok" id="cb" onclick="prClient(\'' + esc(id) + '\')">Créer la fiche client</button><button class="btn ghost" onclick="openPr(\'' + esc(id) + '\')">Retour</button></div>');
+}
+function prCliCalc() { var o = AG_OFFRES[$("cof").selectedIndex]; $("cmt").value = offPrix(o.nom) / 2; $("cli").value = dInput(livDans(o.jours)); }
+async function prClient(id) {
+  var m = Number($("cmt").value) || 0; if (m <= 0) return toast("Mets le montant reçu");
+  $("cb").disabled = true;
+  try { var sid = await api("prClient", { id: id, offre: $("cof").value, montant: m, livraison: $("cli").value ? $("cli").value + "T00:00:00" : "" }); agSeg = "clients"; agF = "cours"; ls("ag_seg", agSeg); D = await api("data"); ls("aca_cache", JSON.stringify(D)); render(); openAg(sid); toast("Nouveau client 🎉"); }
+  catch (e) { if ($("cb")) $("cb").disabled = false; toast(e.net ? "Pas de connexion" : e.message); }
+}
+function prForm() {
+  openSheet('<div style="font:700 20px var(--serif)">Nouvelle entreprise</div><label class="field">Nom<input id="xn" autocomplete="off"></label><label class="field">Numéro WhatsApp<input id="xt" type="tel" inputmode="tel" placeholder="70 00 00 00"></label>' +
+    '<label class="field">Produit<input id="xp"></label><label class="field">Lieu<input id="xl"></label><label class="field">Message<textarea id="xm" style="min-height:120px"></textarea></label>' +
+    '<div class="row" style="margin-top:12px"><button class="btn pri" id="xb" onclick="prAddC()">Ajouter</button><button class="btn ghost" onclick="closeSheet()">Annuler</button></div>');
+}
+async function prAddC() {
+  var n = $("xn").value.trim(), t = $("xt").value.trim();
+  if (!n || t.replace(/\D/g, "").length < 8) return toast("Mets un nom et un numéro valide");
+  $("xb").disabled = true;
+  try { await api("prAdd", { nom: n, tel: t, produit: $("xp").value.trim(), lieu: $("xl").value.trim(), message: $("xm").value }); closeSheet(); toast("Ajouté"); prF = "faire"; await load(true); }
+  catch (e) { $("xb").disabled = false; toast(e.net ? "Pas de connexion" : e.message); }
 }
 
 /* ---------- Navigation, connexion ---------- */
@@ -729,7 +861,7 @@ function go(t) { tab = t; closeSheet(); render(); window.scrollTo(0, 0); }
 function setF(f) { filter = f; render(); }
 document.querySelectorAll("nav.tabs button").forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
 $("scrim").onclick = closeSheet;
-$("fab").onclick = function () { if (tab === "ag") agAddForm(); else addForm(); };
+$("fab").onclick = function () { if (tab === "ag") { if (agSeg === "prosp") prForm(); else agAddForm(); } else addForm(); };
 $("refresh").onclick = function () { load(); };
 $("theme").onclick = function () { var r = document.documentElement, t = r.dataset.theme === "dark" ? "light" : "dark"; r.dataset.theme = t; ls("aca_theme", t); tc(); };
 function tc() { $("tc").content = document.documentElement.dataset.theme === "dark" ? "#14100F" : "#FFFFFF"; } tc();

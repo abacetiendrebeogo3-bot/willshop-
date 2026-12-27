@@ -146,6 +146,75 @@ function upsertAgence(d) {
   sh.getRange(r, 1, 1, 20).setValues([row]);
 }
 
+// ===================== PROSPECTION (Willy Tiendre) =====================
+// Onglet « Prospection » du Sheet WillShop : les entreprises à contacter. Les messages partent à la main depuis WhatsApp, jamais d'ici.
+var PR_HEAD = ["Date", "ID", "Entreprise", "Contact", "Produit", "WhatsApp", "Lieu", "Lien pub", "Message", "Message de relance", "Statut", "Contacté le", "Relance le", "Relances", "Note", "Mise à jour", "Fiche client"];
+var PR_KEYS = ["date", "id", "nom", "contact", "produit", "tel", "lieu", "lien", "message", "relance", "statut", "contacteLe", "relanceLe", "relances", "note", "maj", "client"];
+var PR_STATUTS = ["À contacter", "Contacté", "A répondu", "Prototype envoyé", "Appel", "Client", "Perdu"];
+var PR_TXT = { nom: 80, contact: 60, produit: 120, tel: 25, lieu: 80, lien: 300, message: 1500, relance: 800, note: 800 };
+function prSheet_() {
+  var ss = SpreadsheetApp.openById(SHEET_ID), sh = ss.getSheetByName("Prospection");
+  if (sh) return sh;
+  sh = ss.insertSheet("Prospection");
+  sh.appendRow(PR_HEAD); sh.setFrozenRows(1); sh.getRange(1, 1, 1, PR_HEAD.length).setFontWeight("bold").setBackground("#0B4A36").setFontColor("#FFFFFF");
+  return sh;
+}
+function prCell_(k, v) { // texte seulement : jamais lu comme une formule par le Sheet
+  v = String(v == null ? "" : v).slice(0, PR_TXT[k]);
+  return k === "tel" ? (v ? "'" + v.replace(/[^\d+ ]/g, "") : "") : (/^[=+\-@']/.test(v) ? "'" + v : v);
+}
+function prTel_(t) { return String(t || "").replace(/\D/g, "").slice(-8); }
+function prData_() {
+  var sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName("Prospection"), out = [];
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, PR_KEYS.length).getValues().forEach(function (r) {
+    var o = {}; PR_KEYS.forEach(function (k, j) { o[k] = acaIso(r[j]); });
+    o.tel = String(o.tel || "").replace(/^'/, ""); if (o.id) out.push(o);
+  });
+  return out;
+}
+function prUpdate_(p) {
+  var sh = prSheet_(), r = findRow(sh, 2, p.id);
+  if (!r) throw new Error("Prospect introuvable");
+  var row = sh.getRange(r, 1, 1, PR_KEYS.length).getValues()[0], f = p.fields || {}, now = new Date(), ix = function (k) { return PR_KEYS.indexOf(k); };
+  Object.keys(PR_TXT).forEach(function (k) { row[ix(k)] = prCell_(k, f[k] !== undefined ? f[k] : row[ix(k)]); });
+  if (f.statut !== undefined) {
+    if (PR_STATUTS.indexOf(String(f.statut)) < 0) throw new Error("Statut inconnu");
+    row[ix("statut")] = String(f.statut);
+    if (f.statut === "Contacté") {
+      if (!row[ix("contacteLe")]) row[ix("contacteLe")] = now;
+      if (!row[ix("relanceLe")] && !Number(row[ix("relances")])) { var d = new Date(now); d.setDate(d.getDate() + 2); d.setHours(0, 0, 0, 0); row[ix("relanceLe")] = d; }
+    } else row[ix("relanceLe")] = "";
+    if (f.statut === "À contacter") { row[ix("contacteLe")] = ""; row[ix("relances")] = 0; }
+  }
+  if (f.relanceLe !== undefined) row[ix("relanceLe")] = f.relanceLe ? new Date(f.relanceLe) : "";
+  if (p.relancer) { row[ix("relances")] = (Number(row[ix("relances")]) || 0) + 1; row[ix("relanceLe")] = ""; }
+  row[ix("maj")] = now;
+  sh.getRange(r, 1, 1, PR_KEYS.length).setValues([row]);
+  return true;
+}
+function prAdd_(p) {
+  var sh = prSheet_(), now = new Date(), t = prTel_(p.tel), id = "p" + now.getTime().toString(36);
+  if (!String(p.nom || "").trim() || t.length < 8) throw new Error("Il faut un nom et un numéro valide");
+  if (prData_().some(function (x) { return prTel_(x.tel) === t; })) throw new Error("Ce numéro est déjà dans la liste");
+  sh.appendRow(PR_KEYS.map(function (k) { return PR_TXT[k] ? prCell_(k, p[k]) : k === "date" || k === "maj" ? now : k === "id" ? id : k === "statut" ? "À contacter" : k === "relances" ? 0 : ""; }));
+  return id;
+}
+// L'avance est reçue : crée la fiche dans « Clients Pub » et ferme le prospect. Deux clics ne créent qu'une seule fiche.
+function prClient_(p) {
+  var sh = prSheet_(), r = findRow(sh, 2, p.id);
+  if (!r) throw new Error("Prospect introuvable");
+  var o = {}, row = sh.getRange(r, 1, 1, PR_KEYS.length).getValues()[0]; PR_KEYS.forEach(function (k, j) { o[k] = row[j]; });
+  if (o.client) return o.client;
+  var montant = Number(p.montant) || 0; if (montant <= 0) throw new Error("Mets le montant reçu");
+  var now = new Date(), sid = "m" + now.getTime().toString(36), liv = p.livraison ? new Date(p.livraison) : "";
+  agSheet_().appendRow([now, txt(p.offre, 60), sid, prCell_("contact", o.contact || o.nom), o.contact ? prCell_("nom", o.nom) : "", "'" + String(o.tel).replace(/^'/, ""), prCell_("produit", o.produit),
+    "", "", "", "", "", "", "Prospection", "Acompte payé", montant, liv, "", prCell_("note", (o.lieu ? "Lieu : " + o.lieu + "\n" : "") + (o.note || "")), now, "", now]);
+  sh.getRange(r, PR_KEYS.indexOf("client") + 1).setValue(sid);
+  prUpdate_({ id: p.id, fields: { statut: "Client" } });
+  return sid;
+}
+
 // ===================== AGENDA (tunnel Starter Pack) =====================
 // Le tunnel ne propose que les créneaux libres du Google Agenda principal du propriétaire du script.
 // Tout événement de l'agenda bloque le créneau (production, autre client, perso…). Un événement « toute la journée » bloque la journée,
@@ -270,7 +339,8 @@ function acaData(ss) {
       reinjecter: Number(r[7]) || 0, epargner: Number(r[8]) || 0, parJour: Number(r[9]) || 0 });
   });
   var agence = []; try { agence = agData_(); } catch (e) {}
-  return { prospects: rows, sequence: seq, config: cfg, agence: agence,
+  var prospection = prData_();
+  return { prospects: rows, sequence: seq, config: cfg, agence: agence, prospection: prospection,
     params: { budget: tb[0], prix: tb[1], bonus: tb[2], reinjection: tb[3], coutMax: tb[4], objectif: tb[5] }, pub: pub, blocs: blocs,
     now: new Date().toISOString() };
 }
@@ -325,6 +395,9 @@ function acaApi(d) {
     if (d.action === "pin") return acaJson({ ok: true, data: acaPin(ss, d.p || {}) });
     if (d.action === "agUpdate") return acaJson({ ok: true, data: agUpdate_(d.p || {}) });
     if (d.action === "agAdd") return acaJson({ ok: true, data: agAdd_(d.p || {}) });
+    if (d.action === "prUpdate") return acaJson({ ok: true, data: prUpdate_(d.p || {}) });
+    if (d.action === "prAdd") return acaJson({ ok: true, data: prAdd_(d.p || {}) });
+    if (d.action === "prClient") return acaJson({ ok: true, data: prClient_(d.p || {}) });
     return acaJson({ ok: false, error: "Action inconnue" });
   } catch (err) {
     return acaJson({ ok: false, error: String(err.message || err) });
