@@ -31,7 +31,6 @@
   ],
   "functions": {
     "api/demo.js": {
-      "includeFiles": "demo-page.html",
       "maxDuration": 15
     }
   }
