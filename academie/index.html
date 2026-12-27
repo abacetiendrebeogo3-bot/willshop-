@@ -746,19 +746,36 @@ var PR_LAB = { "Prototype envoyé": "Vidéo envoyée" };
 function prNom(p) { try { return JSON.parse(p.demo).nom || p.nom; } catch (e) { return p.nom; } }
 function prLien(p) { return p.slug ? "https://will-academy.vercel.app/demo/" + p.slug : ""; }
 function prRel(p) { return p.slug ? "Bonjour 👋 C'est Wilfried. J'ai fait une petite vidéo de 20 secondes pour " + prNom(p) + ". Je peux vous l'envoyer ici ?" : "Bonjour 👋 C'est Wilfried. Vous avez vu mon message ? C'est au sujet de vos commandes sur WhatsApp."; }
-function prM2(p) { return p.slug ? "Merci 🙏 J'ai fait cette petite vidéo pour " + prNom(p) + ". On voit comment vos clients peuvent commander, et comment la commande arrive chez vous. Vous en pensez quoi ?" : "Merci 🙏 J'ai créé un système qui range vos commandes et vous dit qui relancer. Je peux vous montrer un exemple ?"; }
+/* Avant / après, 15 mots maximum (choix de Willy, 27/12) */
+var PR_M2 = "Avant : des heures à répondre aux mêmes questions. Après : vos commandes arrivent déjà prêtes.";
+function prM2() { return PR_M2; }
 /* Vidéo : chargée d'avance, puis partagée comme un vrai fichier (pas de lien). */
 var prBlobs = {};
 function prLoad(p) { if (p.slug && !prBlobs[p.slug]) prBlobs[p.slug] = fetch("/media/demos/" + p.slug + ".mp4").then(function (r) { if (!r.ok) throw new Error("x"); return r.blob(); }).then(function (b) { return new File([b], "exemple-" + p.slug + ".mp4", { type: "video/mp4" }); }).catch(function () { prBlobs[p.slug] = null; return null; }); return prBlobs[p.slug]; }
 async function prShare(id) {
   var p = prFind(id); if (!p) return; var t = $("prm") && $("sheet").classList.contains("on") ? $("prm").value : prM2(p);
   try { navigator.clipboard.writeText(t).catch(function () {}); } catch (e) {}
-  toast("Message copié. Choisis WhatsApp, puis " + p.nom);
   var f = await prLoad(p); if (!f) return toast("La vidéo de cette entreprise n'est pas encore prête");
-  if (navigator.canShare && navigator.canShare({ files: [f] })) {
-    try { await navigator.share({ files: [f], text: t }); prUpd(id, { statut: "Prototype envoyé" }, false, "Noté : vidéo envoyée"); }
-    catch (e) { if (e.name === "NotAllowedError") toast("La vidéo est prête : touche encore une fois"); }
-  } else { var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); toast("Vidéo téléchargée. Glisse-la dans WhatsApp, puis touche « Vidéo envoyée »"); }
+  /* Sur ordinateur, la fenêtre de partage ne propose que mail, etc. : on télécharge et on ouvre la bonne conversation. */
+  if (/Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) {
+    toast("Message copié. Choisis WhatsApp, puis " + p.nom);
+    try { await navigator.share({ files: [f], text: t }); prUpd(id, { statut: "Prototype envoyé" }, false, "Noté : vidéo envoyée"); return; }
+    catch (e) { if (e.name === "NotAllowedError") return toast("La vidéo est prête : touche encore une fois"); if (e.name === "AbortError") return prManuel(id, t, f); }
+  }
+  prManuel(id, t, f);
+}
+/* Envoi à la main : marche partout, même si WhatsApp n'est pas dans la fenêtre de partage. */
+var prFile = null, prTxt = "";
+function prSave2() { var a = document.createElement("a"); a.href = URL.createObjectURL(prFile); a.download = prFile.name; a.click(); toast("Vidéo téléchargée"); }
+function prManuel(id, t, f) {
+  var p = prFind(id), s = esc(id); prFile = f; prTxt = t;
+  openSheet('<div style="font:700 20px var(--serif)">Envoyer la vidéo à ' + esc(p.nom) + '</div><p class="sub">3 gestes, dans l\'ordre :</p>' +
+    '<div class="row" style="margin-top:14px"><button class="btn pri" style="flex:1" onclick="prSave2()">1. Télécharger la vidéo</button></div>' +
+    '<div class="row" style="margin-top:8px"><a class="btn wa" href="' + esc(waLink(p, "")) + '" target="_blank" rel="noopener">' + WAI + '2. Ouvrir sa conversation</a></div>' +
+    '<p class="sub" style="margin-top:12px">Dans WhatsApp, touche + ou 📎, choisis « Photos et vidéos », prends la vidéo <b>' + esc(f.name) + '</b>, puis colle ce texte :</p><div class="msg" style="margin-top:8px">' + esc(t) + '</div>' +
+    '<div class="row" style="margin-top:8px"><button class="btn" style="flex:1" onclick="navigator.clipboard.writeText(prTxt).then(function(){toast(\'Texte copié\')},function(){toast(\'Copie le texte à la main\')})">Copier le texte</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="btn ok" style="flex:1" onclick="prUpd(\'' + s + "',{statut:'Prototype envoyé'},false,'Noté : vidéo envoyée')\">3. C\'est envoyé</button></div>" +
+    '<div class="row" style="margin-top:8px"><button class="btn ghost" onclick="openPr(\'' + s + '\')">Retour</button></div>');
 }
 function prVu(p) { return p.vueEtape ? '<div class="warnline" style="color:var(--ok)">👀 ' + ({ "Ouverte": "Démo ouverte", "Commande testée": "Démo testée jusqu'au bout", "Veut en parler": "A touché « Je veux ça pour ma boutique »" }[p.vueEtape] || "") + " " + esc(when(p.vueLe)) + "</div>" : ""; }
 function prChaud(p) { return /^(Contacté|Prototype envoyé)$/.test(p.statut) && p.vueEtape && !prIsDue(p); }
