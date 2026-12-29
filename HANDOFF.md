@@ -559,3 +559,8 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ## 26/12 — « Les 7 prochains jours » (Commandes, Direction, sw v203, Apps Script inchangé)
 - Bouton en haut de Commandes → `renderSemaine` (`semVue`) : de demain à J+7, nombre de personnes par jour et la liste (toucher = fiche commande).
 - Jour = `deliveryDate`. Sans livrées, annulées, promesses, prospects. Un numéro = une personne par jour (les doublons ne sont pas additionnés). Vert = confirmée, orange = à confirmer.
+
+## 29/12/2026 — « J'ai retiré mon argent » (app v204)
+- Écran Argent : la carte « Moi » a un bouton « ✅ J'ai retiré mon argent » (montant confirmé, action `caisseMove` sortie de Moi). Ligne « Argent WillShop (tout sauf Moi) » = ce qui va sur l'Orange Money WillShop.
+- « Mes enveloppes » et « Argent perso » sont cachés (données gardées, code encore là). Une dépense perso (bouton +) sort directement de Moi.
+- Pas de changement de `Code.gs`. Feuille de route : rien d'autre prévu ici.
