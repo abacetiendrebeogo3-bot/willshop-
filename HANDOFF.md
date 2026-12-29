@@ -24,6 +24,12 @@
 - Ne jamais afficher publiquement le numéro de téléphone d'un client (avis, captures).
 - Toujours prévenir Wilfried avant un gros chantier, et lui montrer un prototype quand c'est visuel.
 
+## 29/12 — Objectifs par étapes (sw v205, Code.gs à recoller)
+- Écran Argent : l'objectif actif (1er pas fini) en haut, avec étapes, barre, « il manque X F », achats datés. Les suivants avec cadenas. En dessous les 6 caisses.
+- Onglet Sheet « Objectifs » (créé seul avec 3 objectifs : Kit Barbe, Kit Minceur, commerciale). Actions : objSave, objDel, objMove, objDone, objBuy, objUndo.
+- Un achat noté sort de la caisse choisie (ou « argent hors app ») ; des kits entrent dans le stock.
+- Défi 30 jours, boîte à idées et question « combien de jours de pub » : cachés, rien effacé. Bilan 21 h sans la ligne défi.
+
 ## 2 bis. Les 4 caisses (18/12, sw v142)
 - Écran **Argent** (nouveau design 4 écrans) : 4 caisses **Stock, Pub, Moi, Dettes**. Chaque commande « Livrée » (après la date de départ `CAIS_DEBUT`, propriété du script) ouvre une fenêtre « Range l'argent comme ça » → « C'est fait » = action `caisseRep` (le serveur recalcule les parts depuis Réglages et refuse un 2e rangement).
 - Annulée/retournée après rangement → fenêtre « On retire ses parts » → `caisseRetour` (mouvements inverses, rien n'est supprimé).

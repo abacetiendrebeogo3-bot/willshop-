@@ -3066,7 +3066,8 @@ function caisData_() {
   try { env = envData_(); } catch (e) {}
   try { defi = defiData_(reg, mv, so); } catch (e) { defi = null; }
   var livDette = {}; try { livDette = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_DETTE") || "{}"); } catch (e) {}
-  return { livDette: livDette, reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, avance: caisAvance_(mv), defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
+  var obj = null; try { obj = objList_(); } catch (e) {}
+  return { obj: obj, livDette: livDette, reg: reg, cfg: caisCfg_(), mv: mv.slice(-300), soldes: so, avance: caisAvance_(mv), defi: defi, env: env, debut: PropertiesService.getScriptProperties().getProperty("CAIS_DEBUT") || "",
     faites: mv.reduce(function (o, x) { if (x.id) o[x.id] = (o[x.id] || 0) + x.m; return o; }, {}) };
 }
 function caisId_(row, tel) { return "L" + row + "-" + String(tel || "").replace(/\D/g, "").slice(-8); }
@@ -3172,6 +3173,82 @@ function pubJours_(mv, deb) {
   });
   return { jours: jours, sans: sans.slice(-5), fin: fin };
 }
+// ---------- Objectifs par étapes (29/12) ----------
+// Onglet « Objectifs » : ID | Ordre | Nom | Statut | Etapes (JSON) | Fini le. Un seul objectif actif : le premier pas fini.
+var OBJ_HEAD_ = ["ID", "Ordre", "Nom", "Statut", "Etapes", "Fini le"];
+function objSheet_() {
+  var sh = ss_().getSheetByName("Objectifs"); if (sh) return sh;
+  sh = defiSheet_("Objectifs", OBJ_HEAD_);
+  var kit = function (e, n, prod, q, pu, k) { return { e: e, n: n, type: "kits", prod: prod, q: q, pu: pu, m: 0, k: k, fait: [] }; };
+  var som = function (e, n, m, k) { return { e: e, n: n, type: "somme", prod: "", q: 1, pu: 0, m: m, k: k, fait: [] }; };
+  [["Positionner le Kit Barbe", [kit("a", "10 Kit Barbe en stock", "Kit Barbe", 10, 1900, "Stock"), som("b", "Pub 20 $", 11500, "Pub")]],
+   ["Lancer le Kit Minceur", [kit("a", "10 Kit Minceur en stock", "Kit Minceur", 10, 2500, "Croissance"), som("b", "Pub", 20000, "Pub")]],
+   ["Embaucher une commerciale", [som("a", "Wifi", 0, "Croissance"), som("b", "Changer la serrure", 0, "Croissance"), som("c", "Arranger le téléphone", 0, "Croissance")]]
+  ].forEach(function (o, i) { sh.appendRow(["O" + (i + 1), i + 1, o[0], "", JSON.stringify(o[1]), ""]); });
+  return sh;
+}
+function objList_() {
+  var sh = objSheet_(), n = sh.getLastRow(); if (n < 2) return [];
+  return sh.getRange(2, 1, n - 1, 6).getValues().map(function (r, i) {
+    var et = []; try { et = JSON.parse(r[4] || "[]"); } catch (e) {}
+    return { row: i + 2, id: String(r[0]), ordre: Number(r[1]) || 0, nom: String(r[2]), fini: String(r[3]) === "fini", etapes: et };
+  }).filter(function (o) { return o.id; }).sort(function (a, b) { return a.ordre - b.ordre; });
+}
+function objAction_(action, p, me) {
+  var sh = objSheet_(), L = objList_(), o = L.filter(function (x) { return x.id === String(p.id || ""); })[0];
+  var N0 = function (v) { return Math.max(0, Math.min(50000000, Math.round(Number(v) || 0))); };
+  var ecrire = function (x) { sh.getRange(x.row, 5).setValue(JSON.stringify(x.etapes)); };
+  if (action === "objSave") {
+    var nom = String(p.nom || "").trim().slice(0, 80); if (!nom) throw new Error("Écris le nom de l'objectif");
+    var anc = {}; (o ? o.etapes : []).forEach(function (x) { anc[x.e] = x; });
+    var et = (p.etapes || []).slice(0, 15).map(function (x, i) {
+      var kits = x.type === "kits", prod = String(x.prod || "").trim().slice(0, 60), a = anc[x.e];
+      var nomE = String(x.n || "").trim().slice(0, 80) || (kits && prod ? N0(x.q) + " " + prod + " en stock" : "");
+      if (!nomE) return null;
+      if (kits && !prod) throw new Error("Écris le nom du produit : " + nomE);
+      return { e: a ? a.e : "e" + Date.now().toString(36) + i, n: nomE, type: kits ? "kits" : "somme", prod: kits ? prod : "", q: kits ? Math.max(1, N0(x.q)) : 1, pu: kits ? N0(x.pu) : 0, m: kits ? 0 : N0(x.m),
+        k: CAISSES_.indexOf(x.k) >= 0 ? x.k : "Croissance", fait: a ? a.fait : [] };
+    }).filter(Boolean);
+    if (!et.length) throw new Error("Ajoute au moins une étape");
+    if (o) { sh.getRange(o.row, 3).setValue(nom); sh.getRange(o.row, 5).setValue(JSON.stringify(et)); }
+    else sh.appendRow(["O" + Date.now().toString(36), L.reduce(function (m, x) { return Math.max(m, x.ordre); }, 0) + 1, nom, "", JSON.stringify(et), ""]);
+    return;
+  }
+  if (!o) throw new Error("Objectif introuvable");
+  if (action === "objDel") { sh.deleteRow(o.row); return; }
+  if (action === "objMove") {
+    var ouv = L.filter(function (x) { return !x.fini; }), i = ouv.map(function (x) { return x.id; }).indexOf(o.id), v = ouv[i + (Number(p.sens) < 0 ? -1 : 1)];
+    if (v) { sh.getRange(o.row, 2).setValue(v.ordre); sh.getRange(v.row, 2).setValue(o.ordre); }
+    return;
+  }
+  if (action === "objDone") { sh.getRange(o.row, 4).setValue("fini"); sh.getRange(o.row, 6).setValue("'" + jourStr_(new Date())); journal_(me.nom, "Objectif atteint : " + o.nom, "", "", ""); return; }
+  var e = o.etapes.filter(function (x) { return x.e === p.e; })[0]; if (!e) throw new Error("Étape introuvable");
+  var kits = e.type === "kits";
+  var item = function () { return stockRows_().filter(function (x) { return x.produit.toLowerCase() === e.prod.toLowerCase(); })[0]; };
+  if (action === "objBuy") {
+    var q = kits ? Math.round(Number(p.qte) || 0) : 1, mt = Math.round(Number(p.montant) || 0), k = p.k === "hors" || CAISSES_.indexOf(p.k) >= 0 ? p.k : e.k;
+    if (!(q > 0) || q > 10000) throw new Error("Quantité invalide");
+    if (!(mt > 0) || mt > 50000000) throw new Error("Écris le montant payé");
+    if (kits && e.fait.reduce(function (a, f) { return a + f.q; }, 0) >= e.q) throw new Error("Cette étape est déjà finie");
+    if (!kits && e.fait.length) throw new Error("Cette étape est déjà finie");
+    var motif = "Objectif · " + (kits ? q + " " + e.prod : e.n);
+    if (k !== "hors") { var sol = caisSoldes_(caisMv_())[k]; if (mt > sol) throw new Error("La caisse " + k + " n'a que " + sol + " F"); }
+    if (kits) {
+      var it = item();
+      if (!it) { var pa = Math.round(mt / q); ss_().getSheetByName("Stock").appendRow([e.prod, 0, 1, pa, "", stamp_(), ""]); try { caisRegAuto_(e.prod, pa, 0); } catch (x) {} it = item(); }
+      moveStock_(it, q, "Achat", me.nom, motif + " (" + mt + " F)");
+    }
+    if (k !== "hors") caisMvSheet_().appendRow([stamp_(), "", kits ? e.prod : "", k, "Sortie", mt, motif, me.nom]);
+    e.fait.push({ d: jourStr_(new Date()), q: q, m: mt, k: k }); ecrire(o); return;
+  }
+  if (action === "objUndo") {
+    var f = e.fait[e.fait.length - 1]; if (!f) throw new Error("Rien à annuler");
+    if (kits) { var it2 = item(); if (!it2 || it2.stock < f.q) throw new Error("Le stock est déjà plus bas : corrige dans l'écran Stock"); moveStock_(it2, -f.q, "Achat annulé", me.nom, "Objectif " + o.nom); }
+    if (f.k !== "hors") caisMvSheet_().appendRow([stamp_(), "", kits ? e.prod : "", f.k, "Entrée", f.m, "Correction · achat annulé (" + e.n + ")", me.nom]);
+    e.fait.pop(); ecrire(o); return;
+  }
+  throw new Error("Action inconnue");
+}
 // ---------- Bilan automatique de 21 h (18/12, lot 3) ----------
 // Une fois par jour, entre 21 h et 22 h (déclencheur agentTunnel, toutes les 5 min) : notification + message dans le fil Cédric de l'app.
 // Rien à remplir. Pas de WhatsApp (numéros restreints depuis le 16/12).
@@ -3192,15 +3269,12 @@ function bilan21Texte_() {
   var t = "📊 *Bilan du " + today + "*\n\n🛒 Commandes reçues : " + recues + " · livrées : " + livrees + " · annulées : " + annulees +
     "\n📣 Pub dépensée : " + (pub ? f(pub) : "pas notée") + (pub && livrees ? " · " + f(Math.round(pub / livrees)) + " par vente livrée" : pub ? " · aucune vente livrée" : "") +
     "\n\n💰 Caisses : 📦 Stock " + f(s.Stock) + " · 📣 Pub " + f(s.Pub) + " · 🏠 Charges " + f(s.Charges) + " · 🌱 Croissance " + f(s.Croissance) + " · 🙋 Moi " + f(s.Moi) + " · 🧾 Dettes " + f(s.Dettes);
-  if (d) t += "\n\n🎯 Défi : jour " + Math.min(30, d.serie) + "/30 · fonds " + f(d.fonds) + " / 50 000 F · " + String(d.moy).replace(".", ",") + " kits/jour" +
-    "";
   try {
     var dp = depPersoJour_(today);
     t += "\n\n🧾 Dépenses perso : " + (dp.tot ? f(dp.tot) + " (" + dp.n + ")" : "aucune notée") + (dp.hors.length ? "\n🔴 Sorties d'une autre caisse que Moi : " + dp.hors.join(", ") : "");
-    if (d) t += "\n📝 Jours où tout a été noté : " + d.note + "/30" + (d.noteAuj ? "" : " (pas encore aujourd'hui)");
   } catch (e) {}
   if (enLiv + ouvertes) t += "\n\n⚠️ Pas encore marquées « livrée » ou « annulée » : " + (enLiv ? enLiv + " en livraison" : "") + (enLiv && ouvertes ? " · " : "") + (ouvertes ? ouvertes + " reçue" + (ouvertes > 1 ? "s" : "") + " aujourd'hui pas traitée" + (ouvertes > 1 ? "s" : "") : "") + ".";
-  return { t: t, court: recues + " reçues · " + livrees + " livrées · Pub " + (pub ? f(pub) : "pas notée") + " · Fonds " + f(d ? d.fonds : s.Stock + s.Pub) + (enLiv + ouvertes ? " · ⚠️ " + (enLiv + ouvertes) + " à mettre à jour" : "") };
+  return { t: t, court: recues + " reçues · " + livrees + " livrées · Pub " + (pub ? f(pub) : "pas notée") + " · Stock + Pub " + f(s.Stock + s.Pub) + (enLiv + ouvertes ? " · ⚠️ " + (enLiv + ouvertes) + " à mettre à jour" : "") };
 }
 function bilan21_() {
   if (AGENT_DRY_) return;
@@ -3933,6 +4007,11 @@ function api(action, cred, p) {
       }
       return caisData_();
     } finally { lkn.releaseLock(); }
+  }
+  if (/^obj(Save|Del|Move|Done|Buy|Undo)$/.test(action)) {
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var lko = LockService.getScriptLock(); lko.waitLock(10000);
+    try { objAction_(action, p, me); return caisData_(); } finally { lko.releaseLock(); }
   }
   if (action === "taskAdd") {
     if (role !== "ceo") throw new Error("Réservé à la direction");

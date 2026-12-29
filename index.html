@@ -546,6 +546,7 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .v2-mid small{font-size:15px;color:var(--mut)}
 .v2-num{font:800 clamp(38px,12vw,46px)/1.05 var(--sans);letter-spacing:-1.5px;margin-top:6px;white-space:nowrap}
 .v2-num small{font-size:18px;color:var(--mut);letter-spacing:0}
+.cv-f select{width:100%;padding:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;background:#fff;color:#111}
 .v2-jauge{height:10px;background:#eef1ed;border-radius:99px;overflow:hidden;margin-top:10px}.v2-jauge i{display:block;height:100%;background:#2f7d3a;border-radius:99px}
 .v2-mini{font-size:12px;color:var(--mut);font-weight:600;margin-top:6px}
 .v2-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #e5e8e4;font-size:15px}
@@ -3901,7 +3902,7 @@ function renderToday() {
     : `<section class="v2-card v2-task"><span class="v2-pill">Bravo 🎉</span><p>Tout est fait pour le moment. Cédric te prévient s'il y a du nouveau.</p><button class="v2-big" data-tabgo="ced">💬 Parler à Cédric</button></section>`}
   <div class="v2-row"><button class="v2-card" data-tabgo="argent"><div class="v2-lab">Bénéfice du jour</div><div class="v2-mid" style="color:${m.reste < 0 ? "#d63a2f" : "#111"}">${nN(m.reste)}</div><div class="v2-jauge"><i style="width:${Math.max(0, Math.min(100, m.reste / 1000))}%"></i></div><div class="v2-mini">objectif 100 000 F</div></button>
   <button class="v2-card" data-tabgo="orders"><div class="v2-lab">Livrées</div><div class="v2-mid">${liv}<small> / 15</small></div><div class="v2-jauge"><i style="width:${Math.min(100, liv / 15 * 100)}%;background:#d99a00"></i></div><div class="v2-mini">${chez} en livraison</div></button></div>
-  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Défi « tout noter »</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<button class="v2-card" style="width:100%;margin-top:12px;text-align:left;font-weight:800" data-tabgo="argent">💰 Tes 6 caisses → écran Argent</button>` : ""}
+  ${caisses && (realRole || role) === "ceo" ? `${new Date().getHours() >= 20 && caisses.defi && !caisses.defi.noteAuj ? `<section class="v2-card"><div class="v2-lab">📝 Tout noter</div><p style="font-weight:700;margin-top:6px">Dépenses perso, achats stock, livraisons : tout est noté ?</p><div class="cv-on"><button data-tn="fin">✅ Tout est noté</button><button data-tn="menu">＋ Noter encore</button></div></section>` : ""}<button class="v2-card" style="width:100%;margin-top:12px;text-align:left;font-weight:800" data-tabgo="argent">💰 Tes 6 caisses → écran Argent</button>` : ""}
   ${T.length > 1 ? `<section class="v2-card" style="padding:4px 16px">${T.slice(1, 5).map((y, i) => `<div class="v2-line" style="justify-content:flex-start"><span class="v2-n">${i + 2}</span><span>${y.l || y.t}</span></div>`).join("")}${T.length > 5 ? `<div class="v2-line v2-mini">et ${T.length - 5} autre${T.length > 6 ? "s" : ""}…</div>` : ""}</section>` : ""}
   `;
 }
@@ -3958,7 +3959,7 @@ function remisBoss(n) {
 function renderArgent() {
   if (!svData && !svLoading && !svErr) setTimeout(() => loadSv(true).then(() => { if (tab === "argent") render(); }), 0);
   const m = dayMoney(), c = svData && svData.caisse, ok = c && !c.old;
-  return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Tes 6 caisses</p>${cvSection()}
+  return `${tnFab()}<p class="v2-hi">Argent</p><p class="v2-sub">Ton objectif et tes 6 caisses</p>${objSection()}${cvSection()}
   <section class="v2-card"><div class="v2-lab">Argent que tu dois avoir en main</div><div class="v2-num">${caisses ? nN(Object.values(caisses.soldes).reduce((a, b) => a + (b || 0), 0) - chezLiv().reduce((a, x) => a + x.m, 0)) : "?"} <small>F</small></div>
     ${chezLiv().map(x => x.m < 0 ? `<div class="cv-al" style="color:#8a5a00;margin-top:6px">${esc(x.n)} doit retirer <b>${F(-x.m)}</b> (expédition) sur ton prochain argent.</div>` : `${x.exp ? `<div class="v2-mini" style="color:#8a5a00">${esc(x.n)} a retiré ${F(x.exp)} pour une expédition.</div>` : ""}<div class="cv-al" style="color:#8a5a00;margin-top:6px">+ <b>${F(x.m)}</b> encore chez ${esc(x.n)} (${x.rows.length} livraison${x.rows.length > 1 ? "s" : ""}, ses frais déjà retirés)</div>${x.dette ? `<div class="v2-mini" style="color:#8a5a00">dont ${F(x.dette)} ${x.dette > 0 ? "qu'il te doit d'une remise d'avant" : "remis en trop"}${x.verif ? " · ⚠️ à vérifier" : ""}</div>` : ""}<button class="cv-sort" style="background:#2f7d3a;color:#fff" data-remisb="${esc(x.n)}">💵 ${esc(x.n)} m'a remis de l'argent</button>`).join("")}
     <div class="v2-mini">= le total de tes 6 caisses${chezLiv().length ? ", moins l'argent encore chez le livreur" : ""}. Compte ton argent pour vérifier.${ok && c.base !== undefined && String(c.j || "").startsWith(String(new Date().getDate()).padStart(2, "0") + "/") ? ` Dernier comptage ${esc(c.j)} : ${nF(c.base)}.` : ""}</div>
@@ -4002,7 +4003,7 @@ function cvSection() {
   return `${n ? `<section class="v2-card cv-ran"><div class="v2-lab">Produit pas reconnu : dis ce qui a été vendu</div><div class="v2-mid">${n} vente${n > 1 ? "s" : ""}</div><button class="v2-big" style="background:#fff;color:#111" data-cv="ranger">Choisir le produit</button></section>` : ""}
   ${cvGrid()}
   <div class="v2-card" style="cursor:default;margin-top:10px"><div class="v2-lab">📱 Argent WillShop (tout sauf Moi)</div><div class="v2-mid">${nN(CV.reduce((a, [k]) => a + (k === "Moi" ? 0 : caisses.soldes[k] || 0), 0))}<small> F</small></div></div>
-  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-tn="split">💰 Répartir de l'argent</button><button class="linkbtn" data-cv="entree">＋ Entrée</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>${cvDefi()}`;
+  <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="linkbtn" data-tn="split">💰 Répartir de l'argent</button><button class="linkbtn" data-cv="entree">＋ Entrée</button><button class="linkbtn" data-cv="reg">⚙️ Réglages</button></div>`;
 }
 function cvGrid() {
   if (!caisses) return "";
@@ -4059,7 +4060,6 @@ function cvMove(k, type) {
     <label>Montant</label><input id="cvMt" class="cv-mt" inputmode="numeric" autocomplete="off" placeholder="ex : 3 000">
     <label>Motif</label><div class="cv-ch">${(type === "entree" ? ["Départ", "Apport perso"] : CVMOT[k]).map(m => `<button data-cvm="${esc(m)}">${esc(m)}</button>`).join("")}</div>
     <input id="cvMo" style="margin-top:8px" autocomplete="off" placeholder="ou écris le motif" maxlength="120">
-    ${k === "Pub" && type !== "entree" ? `<label style="margin-top:10px">C'est pour combien de jours de pub ?</label><div class="cv-ch">${[1, 2, 3, 4, 5, 7].map(n => `<button class="${n === 1 ? "on" : ""}" data-cvjr="${n}">${n} j</button>`).join("")}</div>` : ""}
     <button class="v2-big" data-cv="okmove">Enregistrer</button><button class="cv-x" data-cv="close">Annuler</button>`);
   setTimeout(() => { const i = document.getElementById("cvMt"); if (i) i.focus(); }, 50);
 }
@@ -4113,6 +4113,7 @@ async function cvClick(e) {
   if (b.dataset.cvtrd) { cvCtx.de = b.dataset.cvtrd; if (cvCtx.vers === cvCtx.de) cvCtx.vers = ""; return cvTr(); }
   if (b.dataset.cvtrv) { cvCtx.vers = b.dataset.cvtrv; return cvTr(); }
   if (b.dataset.tn) return tnClick(b);
+  if (b.dataset.ob) return objClick(b);
   if (b.dataset.ev || b.dataset.evreg || b.dataset.tnm2 || b.dataset.evm || b.dataset.evc || b.dataset.evf || b.dataset.evok || b.dataset.evregok) return envClick(b);
   if (b.dataset.rsr) { const o = orders.find(x => x.row === +b.dataset.rsr); cvClose(); if (o) { rsRes(o, b.dataset.k); window.scrollTo(0, 0); } return; }
   if (b.dataset.rsday) { const o = orders.find(x => x.row === cvCtx.rs); cvClose(); if (o) { const d = new Date(b.dataset.rsday + "T12:00:00");
@@ -4141,14 +4142,97 @@ async function cvClick(e) {
     const v = parseInt(String(document.getElementById("cvMt").value).replace(/\D/g, ""), 10), mo = document.getElementById("cvMo").value.trim(), k = cvCtx.k;
     if (!v) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris le motif");
     if (cvCtx.type !== "entree" && v > (caisses.soldes[k] || 0)) return toast("❌ Refusé : la caisse " + k + " n'a que " + F(caisses.soldes[k] || 0));
-    cvFast("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo + (k === "Pub" && cvCtx.type !== "entree" ? " · " + cvCtx.jr + (cvCtx.jr > 1 ? " jours" : " jour") : "") }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée");
+    cvFast("caisseMove", { caisse: k, type: cvCtx.type, montant: v, motif: mo }, (cvCtx.type === "entree" ? "Entrée de " : "Sortie de ") + F(v) + " enregistrée");
     return;
   }
   if (a === "okidee") { const t = document.getElementById("cvIdt").value.trim(); if (!t) return toast("Écris ton idée"); cvFast("ideeAdd", { t }, "🔒 Idée rangée. On en reparle au jour 30"); return; }
   if (a === "addp") { cvRegRead(); cvCtx.reg.push({ n: "", prix: 0, st: 0, pub: 0, moi: 50, pj: 0 }); return cvRegDraw(); }
   if (a === "okreg") { cvRegRead(); const ex = document.getElementById("cfgExp"), ql = document.getElementById("cfgQl"); if (await cvSave("caisseReg", { prod: cvCtx.reg, cfg: { exp: +String(ex.value).replace(/\D/g, "") || 0, ql: ql.value } }, "Réglages enregistrés")) { cvClose(); render(); } return; }
 }
-/* Défi 30 jours + boîte à idées (18/12, lot 2) */
+/* ---------- Objectifs par étapes (29/12) ---------- */
+const objFait = e => (e.fait || []).reduce((a, f) => a + f.q, 0);
+const objOk = e => e.type === "kits" ? objFait(e) >= e.q : !!(e.fait || []).length;
+const objReste = e => objOk(e) ? 0 : e.type === "kits" ? (e.q - objFait(e)) * e.pu : e.m;
+function objCalc(o) { // l'argent de chaque caisse est donné aux étapes dans l'ordre
+  const dispo = Object.assign({}, caisses.soldes); let total = 0, pret = 0;
+  const L = o.etapes.map(e => { const paye = (e.fait || []).reduce((a, f) => a + f.m, 0), r = objReste(e), a = Math.min(r, Math.max(0, dispo[e.k] || 0)); dispo[e.k] = (dispo[e.k] || 0) - a; total += paye + r; pret += paye + a; return { e, r, manque: r - a }; });
+  return { L, total, pret };
+}
+function objSection() {
+  if (!caisses) return "";
+  if (!caisses.obj) return `<section class="v2-card"><div class="v2-lab">🎯 Objectifs</div><div class="v2-mini">Bientôt là : il faut recoller le nouveau Code.gs dans Apps Script (Déployer → Nouvelle version).</div></section>`;
+  const ouv = caisses.obj.filter(o => !o.fini), finis = caisses.obj.filter(o => o.fini), o = ouv[0];
+  let h = "";
+  if (o) {
+    const c = objCalc(o), tout = o.etapes.every(objOk), sansPrix = o.etapes.some(e => !objOk(e) && !objReste(e));
+    h += `<section class="v2-card"><div class="v2-lab">🎯 Objectif en cours</div><div class="v2-mid" style="font-size:22px">${esc(o.nom)}</div>
+      <div class="v2-jauge"><i style="width:${tout ? 100 : c.total ? Math.round(c.pret / c.total * 100) : 0}%"></i></div><div class="v2-mini">${nN(c.pret)} F sur ${nN(c.total)} F${sansPrix ? " · il reste des prix à mettre" : ""}</div>
+      ${c.L.map(({ e, r, manque }) => `<div class="cv-bx" style="margin-top:10px"><b>${objOk(e) ? "✅ " : ""}${esc(e.n)}</b>
+        <div class="v2-mini" style="margin:2px 0 0">${e.type === "kits" ? `${objFait(e)} sur ${e.q} achetés · ${F(e.pu)} l'un` : e.m ? F(e.m) : "prix pas encore mis"} · caisse ${e.k}</div>
+        ${(e.fait || []).map(f => `<div class="v2-mini" style="margin:2px 0 0;color:#2f7d3a">✓ ${esc(f.d.slice(0, 5))} : ${e.type === "kits" ? f.q + " kit" + (f.q > 1 ? "s" : "") + ", " : ""}${F(f.m)}${f.k === "hors" ? " (argent hors app)" : ""}</div>`).join("")}
+        ${objOk(e) ? "" : !r ? `<button class="cv-sort" data-ob="edit" data-id="${o.id}">✏️ Mettre le prix</button>` : `<div class="cv-al" style="margin-top:6px;color:${manque ? "#8a5a00" : "#2f7d3a"}">${manque ? `Il manque ${F(manque)} dans ${e.k}` : "L'argent est là ✓"}</div><button class="cv-sort" style="background:#111;color:#fff" data-ob="buy" data-id="${o.id}" data-e="${e.e}">${e.type === "kits" ? "＋ J'ai acheté un kit" : "✅ J'ai payé"}</button>`}
+        ${(e.fait || []).length ? `<button class="linkbtn" data-ob="undo" data-id="${o.id}" data-e="${e.e}">↩ Annuler le dernier achat</button>` : ""}</div>`).join("")}
+      ${tout ? `<button class="v2-big" style="background:#2f7d3a;color:#fff" data-ob="done" data-id="${o.id}">🚀 C'est prêt : Lancer</button>` : ""}
+      <button class="linkbtn" data-ob="edit" data-id="${o.id}">✏️ Modifier cet objectif</button></section>`;
+  }
+  h += `<section class="v2-card" style="padding:8px 18px">${ouv.slice(1).map((x, i) => `<div class="v2-line" style="align-items:center"><span style="flex:1;min-width:0">🔒 ${esc(x.nom)}</span><button class="linkbtn" data-ob="up" data-id="${x.id}" aria-label="Monter">⬆️</button>${i < ouv.length - 2 ? `<button class="linkbtn" data-ob="down" data-id="${x.id}" aria-label="Descendre">⬇️</button>` : ""}<button class="linkbtn" data-ob="edit" data-id="${x.id}" aria-label="Modifier">✏️</button></div>`).join("")}
+    ${finis.map(x => `<div class="v2-mini">✅ ${esc(x.nom)}</div>`).join("")}<button class="cv-sort" data-ob="new">＋ Nouvel objectif</button></section>`;
+  return h;
+}
+const objNum = v => Math.round(+String(v).replace(/\D/g, "") || 0);
+const objBy = id => caisses.obj.find(o => o.id === id);
+function objClick(b) {
+  const a = b.dataset.ob, id = b.dataset.id, o = id && objBy(id), e = o && o.etapes.find(x => x.e === b.dataset.e);
+  if (a === "new") { cvCtx = { ob: { id: "", nom: "", etapes: [{ type: "somme", n: "", m: 0, k: "Croissance" }] } }; return objForm(); }
+  if (a === "edit") { cvCtx = { ob: JSON.parse(JSON.stringify(o)) }; return objForm(); }
+  if (a === "up" || a === "down") return cvFast("objMove", { id, sens: a === "up" ? -1 : 1 }, "Ordre changé");
+  if (a === "done") return cvFast("objDone", { id }, "🚀 Bravo ! Objectif atteint");
+  if (a === "undo") { if (confirm("Annuler le dernier achat ? L'argent revient dans la caisse.")) cvFast("objUndo", { id, e: e.e }, "↩ Achat annulé", () => load(true)); return; }
+  if (a === "buy") { cvCtx = { buy: { id, e: e.e }, k: e.k }; return objBuyForm(e, 1); }
+  if (a === "bq") { const x = objBy(cvCtx.buy.id).etapes.find(x => x.e === cvCtx.buy.e); return objBuyForm(x, +b.dataset.q); }
+  if (a === "bk") { cvCtx.k = b.dataset.k; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
+  if (a === "okbuy") {
+    const x = objBy(cvCtx.buy.id).etapes.find(x => x.e === cvCtx.buy.e), q = x.type === "kits" ? objNum(document.getElementById("obQ").value) : 1, m = objNum(document.getElementById("obM").value);
+    if (!q) return toast("Écris la quantité"); if (!m) return toast("Écris le montant payé");
+    if (cvCtx.k !== "hors" && m > (caisses.soldes[cvCtx.k] || 0)) return toast("❌ La caisse " + cvCtx.k + " n'a que " + F(caisses.soldes[cvCtx.k] || 0));
+    return cvFast("objBuy", { id: cvCtx.buy.id, e: x.e, qte: q, montant: m, k: cvCtx.k }, "✅ Noté : " + F(m), () => load(true));
+  }
+  objRead();
+  if (a === "add") { cvCtx.ob.etapes.push({ type: "somme", n: "", m: 0, k: "Croissance" }); return objForm(); }
+  if (a === "rm") { cvCtx.ob.etapes.splice(+b.dataset.i, 1); return objForm(); }
+  if (a === "type") { cvCtx.ob.etapes[+b.dataset.i].type = b.dataset.v; return objForm(); }
+  if (a === "del") { if (confirm("Supprimer cet objectif ? Les achats déjà faits restent dans les caisses et le stock.")) cvFast("objDel", { id: cvCtx.ob.id }, "Objectif supprimé"); return; }
+  if (a === "save") {
+    const d = cvCtx.ob; if (!d.nom) return toast("Écris le nom de l'objectif");
+    if (d.etapes.some(x => x.type === "kits" && !x.prod)) return toast("Écris le nom du produit");
+    if (!d.etapes.some(x => x.n || x.prod)) return toast("Ajoute au moins une étape");
+    return cvFast("objSave", { id: d.id, nom: d.nom, etapes: d.etapes }, "✅ Objectif enregistré");
+  }
+}
+function objBuyForm(e, q) {
+  const kits = e.type === "kits", reste = e.q - objFait(e);
+  cvOpen(`<h2>${esc(e.n)}</h2>${kits ? `<div class="cv-ch"><button class="${q === 1 ? "on" : ""}" data-ob="bq" data-q="1">1 kit</button>${reste > 1 ? `<button class="${q === reste ? "on" : ""}" data-ob="bq" data-q="${reste}">Les ${reste} restants</button>` : ""}</div><label>Quantité</label><input id="obQ" inputmode="numeric" value="${q}">` : ""}
+    <label>Montant payé</label><input id="obM" class="cv-mt" inputmode="numeric" value="${(kits ? q * e.pu : e.m) || ""}">
+    <label>L'argent sort d'où ?</label><div class="cv-ch">${CV.map(([k, i]) => `<button class="${cvCtx.k === k ? "on" : ""}" data-ob="bk" data-k="${k}">${i} ${k} (${nN(caisses.soldes[k] || 0)})</button>`).join("")}<button class="${cvCtx.k === "hors" ? "on" : ""}" data-ob="bk" data-k="hors">💵 Argent hors app</button></div>
+    <button class="v2-big" data-ob="okbuy">Noter</button><button class="cv-x" data-cv="close">Annuler</button>`);
+  if (kits) { const i = document.getElementById("obQ"); i.oninput = () => { document.getElementById("obM").value = objNum(i.value) * e.pu || ""; }; }
+}
+function objRead() {
+  const d = cvCtx.ob, n = document.getElementById("obN"); if (!d || !n) return; d.nom = n.value.trim();
+  document.querySelectorAll("#cvVoile [data-of]").forEach(el => { const x = d.etapes[+el.dataset.i], f = el.dataset.of; if (x) x[f] = /^(q|pu|m)$/.test(f) ? objNum(el.value) : el.value.trim(); });
+}
+function objForm() {
+  const d = cvCtx.ob, f = document.querySelector("#cvVoile .cv-f"), top = f ? f.scrollTop : 0;
+  const inp = (i, k, l, v, num, ph) => `<label>${l}</label><input data-i="${i}" data-of="${k}" ${num ? 'inputmode="numeric"' : ""} autocomplete="off" maxlength="80" placeholder="${ph || ""}" value="${esc(v || "")}">`;
+  cvOpen(`<h2>${d.id ? "Modifier l'objectif" : "Nouvel objectif"}</h2><label>Nom de l'objectif</label><input id="obN" autocomplete="off" maxlength="80" placeholder="ex : Ouvrir un 2e produit" value="${esc(d.nom)}">
+    ${d.etapes.map((x, i) => `<div class="cv-bx" style="margin-top:10px"><b>Étape ${i + 1}</b><div class="cv-ch"><button class="${x.type !== "kits" ? "on" : ""}" data-ob="type" data-i="${i}" data-v="somme">💰 Une somme</button><button class="${x.type === "kits" ? "on" : ""}" data-ob="type" data-i="${i}" data-v="kits">📦 Des kits</button></div>
+      ${x.type === "kits" ? inp(i, "prod", "Produit", x.prod, 0, "ex : Kit Minceur") + inp(i, "q", "Combien de kits", x.q > 1 ? x.q : "", 1, "10") + inp(i, "pu", "Prix d'un kit (F)", x.pu, 1, "2 500") : inp(i, "n", "Quoi", x.n, 0, "ex : Wifi") + inp(i, "m", "Prix (F)", x.m, 1, "ex : 15 000")}
+      <label>Payé par la caisse</label><select data-i="${i}" data-of="k">${CV.map(([k]) => `<option${x.k === k ? " selected" : ""}>${k}</option>`).join("")}</select>
+      <button class="linkbtn" data-ob="rm" data-i="${i}">✕ Retirer cette étape</button></div>`).join("")}
+    <button class="cv-sort" data-ob="add">＋ Ajouter une étape</button><button class="v2-big" data-ob="save">Enregistrer</button>${d.id ? `<button class="linkbtn" data-ob="del">🗑️ Supprimer l'objectif</button>` : ""}<button class="cv-x" data-cv="close">Annuler</button>`);
+  document.querySelector("#cvVoile .cv-f").scrollTop = top;
+}
+/* Défi 30 jours + boîte à idées (18/12, lot 2) : caché depuis le 29/12, remplacé par les objectifs */
 function cvDefi() {
   const d = caisses && caisses.defi; if (!d) return "";
   const c1 = d.serie >= 30, c2 = d.fonds >= 50000, c3 = d.moy >= 5, j = Math.min(30, d.serie), choisie = d.idees.some(x => x.s === "choisie");
@@ -4367,7 +4451,7 @@ async function tnClick(b) {
     const m = Math.round(+String(document.getElementById("rvM").value).replace(/\D/g, "") || 0), mo = document.getElementById("rvMo").value.trim();
     if (!m) return toast("Écris le montant"); if (!mo) return toast("Choisis ou écris d'où vient l'argent");
     cvFast("caisseMove", { caisse: "Moi", type: "entree", montant: m, motif: "Revenu perso · " + mo }, "✅ +" + F(m) + " partagés dans tes enveloppes", () => { if (caisses.env) envOpen(); }); return; } if (a === "perso") return tnPerso(); if (a === "achat") return tnAchat(); if (a === "livr") return tnLivr();
-  if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté : " + ((caisses.defi && caisses.defi.note) || 0) + "/30"); } return; }
+  if (a === "fin") { b.disabled = true; if (await cvSave("toutNote", {}, "✅ Journée notée")) { cvClose(); render(); toast("✅ Tout est noté"); } return; }
   if (a === "okperso") {
     const p = tnParse(document.getElementById("tnT").value); if (!p.m) return toast("Écris le montant, ex : 1 500 repas");
     if (!p.motif) return toast("Ajoute le motif (repas, essence…)");
@@ -4385,6 +4469,7 @@ async function tnClick(b) {
 }
 function bindCv() {
   bindCvDefi();
+  view.querySelectorAll("[data-ob]").forEach(b => b.onclick = () => objClick(b));
   view.querySelectorAll("[data-tn]").forEach(b => b.onclick = () => tnClick(b));
   view.querySelectorAll("[data-drvrem]").forEach(el => { const r = el.dataset.drvrem, a = document.getElementById("drvAmt" + r), f = document.getElementById("drvFr" + r); const up = () => { const v = Math.round(+a.value || 0) - Math.round(+f.value || 0); el.innerHTML = "Tu remets à Wilfried : <b>" + F(v) + "</b>"; }; if (a) a.oninput = up; if (f) f.oninput = up; });
   view.querySelectorAll("[data-remisb]").forEach(b => b.onclick = () => remisBoss(b.dataset.remisb));
@@ -4521,7 +4606,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 199; // même numéro que willshop-vN dans sw.js
+const APP_V = 205; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
@@ -4654,8 +4739,8 @@ function iaHtml() { // commandes créées par l'IA, à vérifier (en haut de Com
 }
 function caissesForAI() { // 18/12 : l'assistant voit les 6 caisses et le défi (remplace l'ancien « Mon argent » du téléphone)
   if (realRole !== "ceo" || !caisses) return "";
-  const s = caisses.soldes, d = caisses.defi;
-  return `\n\nCaisses de WillShop : Stock ${F(s.Stock)}, Pub ${F(s.Pub)}, Charges ${F(s.Charges || 0)}, Croissance ${F(s.Croissance || 0)}, Moi ${F(s.Moi)}, Dettes ${F(s.Dettes)}.` + (d ? ` Défi 30 jours : jour ${Math.min(30, d.serie)}/30, fonds ${F(d.fonds)} / 50 000 F, ${d.moy} kits/jour (objectif 5).` : "");
+  const s = caisses.soldes;
+  return `\n\nCaisses de WillShop : Stock ${F(s.Stock)}, Pub ${F(s.Pub)}, Charges ${F(s.Charges || 0)}, Croissance ${F(s.Croissance || 0)}, Moi ${F(s.Moi)}, Dettes ${F(s.Dettes)}.` + (((caisses.obj || []).find(o => !o.fini)) ? ` Objectif en cours : ${caisses.obj.find(o => !o.fini).nom}.` : "");
 }
 function bindDaily() {
   const find = r => orders.find(o => o.row === Number(r));
