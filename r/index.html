@@ -8,6 +8,7 @@
 function ouvrir(url) {
   var u = new URL(url), wa = "whatsapp://send?phone=" + u.searchParams.get("phone") + "&text=" + encodeURIComponent(u.searchParams.get("text") || "");
   var app = window.matchMedia && matchMedia("(display-mode: standalone)").matches;
+  if (/Android/i.test(navigator.userAgent)) { wa = "intent://send?" + wa.split("?")[1] + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(url) + ";end"; app = true; } // Android : WhatsApp Business
   var b = document.getElementById("b"); b.href = app ? wa : url; b.style.display = "block";
   document.getElementById("m").textContent = "Touche le bouton 👇";
   try { location.replace(app ? wa : url); } catch (e) {}

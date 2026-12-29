@@ -14,9 +14,9 @@ module.exports = async function handler(req, res) {
     url = j && j.ok && j.data && j.data.url;
   } catch (e) { return page("Pas de connexion. Réessaie."); }
   if (!url) return page("Lien expiré.");
-  // Android : on ouvre WhatsApp directement (intent), sinon la page api.whatsapp.com.
+  // Android : on ouvre WhatsApp Business directement (intent), sinon la page api.whatsapp.com.
   const u = new URL(url), ua = String(req.headers["user-agent"] || "");
   let dest = url;
-  if (/Android/i.test(ua)) dest = "intent://send?phone=" + u.searchParams.get("phone") + "&text=" + encodeURIComponent(u.searchParams.get("text") || "") + "#Intent;scheme=whatsapp;S.browser_fallback_url=" + encodeURIComponent(url) + ";end";
+  if (/Android/i.test(ua)) dest = "intent://send?phone=" + u.searchParams.get("phone") + "&text=" + encodeURIComponent(u.searchParams.get("text") || "") + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(url) + ";end";
   res.statusCode = 302; res.setHeader("Location", dest); res.setHeader("Cache-Control", "no-store"); res.end();
 };

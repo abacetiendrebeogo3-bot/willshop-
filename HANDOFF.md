@@ -572,3 +572,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Écran Argent : la carte « Moi » a un bouton « ✅ J'ai retiré mon argent » (montant confirmé, action `caisseMove` sortie de Moi). Ligne « Argent WillShop (tout sauf Moi) » = ce qui va sur l'Orange Money WillShop.
 - « Mes enveloppes » et « Argent perso » sont cachés (données gardées, code encore là). Une dépense perso (bouton +) sort directement de Moi.
 - Pas de changement de `Code.gs`. Feuille de route : rien d'autre prévu ici.
+
+## 29/12 — Messages clients dans WhatsApp Business (sw v207, Apps Script inchangé)
+- Android : les boutons WhatsApp de l'app et les liens courts (`api/r.js`, `r/`) ouvrent WhatsApp Business (`package=com.whatsapp.w4b`). S'il n'est pas installé : WhatsApp normal.
+- iPhone / ordinateur : c'est l'appareil qui choisit. Les tunnels (messages des clients vers nous) n'ont pas changé.

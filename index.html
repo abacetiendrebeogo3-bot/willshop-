@@ -721,6 +721,16 @@ function waNumber(t) {
   return d;
 }
 const waLink = (tel, text) => "https://api.whatsapp.com/send?phone=" + waNumber(tel) + (text ? "&text=" + encodeURIComponent(text) : "");
+// Android : les messages aux clients s'ouvrent dans WhatsApp Business (s'il manque, WhatsApp normal).
+function waBusiness(url) {
+  const u = new URL(url), phone = u.searchParams.get("phone") || u.pathname.replace(/\D/g, "");
+  if (!phone) return url;
+  return "intent://send?phone=" + phone + "&text=" + encodeURIComponent(u.searchParams.get("text") || "") + "#Intent;scheme=whatsapp;package=com.whatsapp.w4b;S.browser_fallback_url=" + encodeURIComponent(url) + ";end";
+}
+if (/Android/i.test(navigator.userAgent)) document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest('a[href^="https://api.whatsapp.com/send"]');
+  if (a) { a.href = waBusiness(a.href); a.removeAttribute("target"); }
+}, true);
 const telLink = t => "tel:+" + waNumber(t);
 const mapLink = o => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent((o.lieu || "") + ", " + (/ouaga/i.test(o.zone) ? "Ouagadougou" : "Burkina Faso"));
 const is = (o, re) => re.test(o.statut || "");
