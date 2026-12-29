@@ -3327,8 +3327,11 @@ function caisAuto_() {
         var d0 = stampDate_(r[16]) || stampDate_(r[18]) || stampDate_(String(r[17]).split("·").pop());
         if (!d0 || new Date() - d0 > 3 * 86400000) return;
         var neuf = caisVenteRows_(reg, r, id, now); if (!neuf.length) return;
-        var vu = {}, diff = false; neuf.forEach(function (x) { var kk = id + "|" + x[3] + "|" + x[2]; vu[kk] = 1; if ((netKP[kk] || 0) !== x[5]) diff = true; });
-        Object.keys(netKP).forEach(function (kk) { if (kk.indexOf(id + "|") === 0 && !vu[kk] && netKP[kk]) diff = true; });
+        // 29/12 : changer les parts dans les Réglages ne réécrit plus les ventes déjà rangées.
+        // On refait seulement si le total rangé ou le produit a changé (prix payé, frais, livreur, produit corrigé).
+        var tot = 0, pn = {}, pa = {}; neuf.forEach(function (x) { tot += x[5]; if (x[5]) pn[x[2]] = 1; });
+        Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk]) pa[a[2]] = 1; });
+        var diff = tot !== net[id] || Object.keys(pn).sort().join("|") !== Object.keys(pa).sort().join("|");
         if (!diff) return;
         Object.keys(netKP).forEach(function (kk) { var a = kk.split("|"); if (a[0] === id && netKP[kk] > 0) out.push([now, id, a[2], a[1], "Sortie", netKP[kk], "Refait : prix, livreur ou frais changés (auto)", "App"]); });
       }

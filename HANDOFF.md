@@ -30,6 +30,8 @@
 - v206 : l'argent des objectifs = caisse Croissance seulement (ou « argent hors app » à l'achat) ; des kits entrent dans le stock.
 - Défi 30 jours, boîte à idées et question « combien de jours de pub » : cachés, rien effacé. Bilan 21 h sans la ligne défi.
 
+- 29/12 : Kit Barbe → Croissance 1 000 F par vente (au lieu de 500). Changer les Réglages ne réécrit plus les ventes déjà rangées (caisAuto_).
+
 ## 2 bis. Les 4 caisses (18/12, sw v142)
 - Écran **Argent** (nouveau design 4 écrans) : 4 caisses **Stock, Pub, Moi, Dettes**. Chaque commande « Livrée » (après la date de départ `CAIS_DEBUT`, propriété du script) ouvre une fenêtre « Range l'argent comme ça » → « C'est fait » = action `caisseRep` (le serveur recalcule les parts depuis Réglages et refuse un 2e rangement).
 - Annulée/retournée après rangement → fenêtre « On retire ses parts » → `caisseRetour` (mouvements inverses, rien n'est supprimé).
