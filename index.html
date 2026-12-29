@@ -4153,9 +4153,10 @@ async function cvClick(e) {
 const objFait = e => (e.fait || []).reduce((a, f) => a + f.q, 0);
 const objOk = e => e.type === "kits" ? objFait(e) >= e.q : !!(e.fait || []).length;
 const objReste = e => objOk(e) ? 0 : e.type === "kits" ? (e.q - objFait(e)) * e.pu : e.m;
-function objCalc(o) { // l'argent de chaque caisse est donné aux étapes dans l'ordre
-  const dispo = Object.assign({}, caisses.soldes); let total = 0, pret = 0;
-  const L = o.etapes.map(e => { const paye = (e.fait || []).reduce((a, f) => a + f.m, 0), r = objReste(e), a = Math.min(r, Math.max(0, dispo[e.k] || 0)); dispo[e.k] = (dispo[e.k] || 0) - a; total += paye + r; pret += paye + a; return { e, r, manque: r - a }; });
+const OBJ_K = "Croissance"; // 29/12 : l'argent des objectifs = la caisse Croissance, remplie toute seule par les ventes (jamais Stock ni Pub)
+function objCalc(o) { // l'argent de Croissance est donné aux étapes dans l'ordre
+  let dispo = Math.max(0, caisses.soldes[OBJ_K] || 0), total = 0, pret = 0;
+  const L = o.etapes.map(e => { const paye = (e.fait || []).reduce((a, f) => a + f.m, 0), r = objReste(e), a = Math.min(r, dispo); dispo -= a; total += paye + r; pret += paye + a; return { e, r, manque: r - a }; });
   return { L, total, pret };
 }
 function objSection() {
@@ -4166,11 +4167,11 @@ function objSection() {
   if (o) {
     const c = objCalc(o), tout = o.etapes.every(objOk), sansPrix = o.etapes.some(e => !objOk(e) && !objReste(e));
     h += `<section class="v2-card"><div class="v2-lab">🎯 Objectif en cours</div><div class="v2-mid" style="font-size:22px">${esc(o.nom)}</div>
-      <div class="v2-jauge"><i style="width:${tout ? 100 : c.total ? Math.round(c.pret / c.total * 100) : 0}%"></i></div><div class="v2-mini">${nN(c.pret)} F sur ${nN(c.total)} F${sansPrix ? " · il reste des prix à mettre" : ""}</div>
+      <div class="v2-jauge"><i style="width:${tout ? 100 : c.total ? Math.round(c.pret / c.total * 100) : 0}%"></i></div><div class="v2-mini">${nN(c.pret)} F sur ${nN(c.total)} F${sansPrix ? " · il reste des prix à mettre" : ""}<br>Argent de l'objectif = caisse 🌱 Croissance (${F(caisses.soldes[OBJ_K] || 0)}). Elle se remplit avec tes ventes.</div>
       ${c.L.map(({ e, r, manque }) => `<div class="cv-bx" style="margin-top:10px"><b>${objOk(e) ? "✅ " : ""}${esc(e.n)}</b>
-        <div class="v2-mini" style="margin:2px 0 0">${e.type === "kits" ? `${objFait(e)} sur ${e.q} achetés · ${F(e.pu)} l'un` : e.m ? F(e.m) : "prix pas encore mis"} · caisse ${e.k}</div>
+        <div class="v2-mini" style="margin:2px 0 0">${e.type === "kits" ? `${objFait(e)} sur ${e.q} achetés · ${F(e.pu)} l'un` : e.m ? F(e.m) : "prix pas encore mis"}</div>
         ${(e.fait || []).map(f => `<div class="v2-mini" style="margin:2px 0 0;color:#2f7d3a">✓ ${esc(f.d.slice(0, 5))} : ${e.type === "kits" ? f.q + " kit" + (f.q > 1 ? "s" : "") + ", " : ""}${F(f.m)}${f.k === "hors" ? " (argent hors app)" : ""}</div>`).join("")}
-        ${objOk(e) ? "" : !r ? `<button class="cv-sort" data-ob="edit" data-id="${o.id}">✏️ Mettre le prix</button>` : `<div class="cv-al" style="margin-top:6px;color:${manque ? "#8a5a00" : "#2f7d3a"}">${manque ? `Il manque ${F(manque)} dans ${e.k}` : "L'argent est là ✓"}</div><button class="cv-sort" style="background:#111;color:#fff" data-ob="buy" data-id="${o.id}" data-e="${e.e}">${e.type === "kits" ? "＋ J'ai acheté un kit" : "✅ J'ai payé"}</button>`}
+        ${objOk(e) ? "" : !r ? `<button class="cv-sort" data-ob="edit" data-id="${o.id}">✏️ Mettre le prix</button>` : `<div class="cv-al" style="margin-top:6px;color:${manque ? "#8a5a00" : "#2f7d3a"}">${manque ? `Il manque ${F(manque)} dans Croissance` : "L'argent est là ✓"}</div><button class="cv-sort" style="background:#111;color:#fff" data-ob="buy" data-id="${o.id}" data-e="${e.e}">${e.type === "kits" ? "＋ J'ai acheté un kit" : "✅ J'ai payé"}</button>`}
         ${(e.fait || []).length ? `<button class="linkbtn" data-ob="undo" data-id="${o.id}" data-e="${e.e}">↩ Annuler le dernier achat</button>` : ""}</div>`).join("")}
       ${tout ? `<button class="v2-big" style="background:#2f7d3a;color:#fff" data-ob="done" data-id="${o.id}">🚀 C'est prêt : Lancer</button>` : ""}
       <button class="linkbtn" data-ob="edit" data-id="${o.id}">✏️ Modifier cet objectif</button></section>`;
@@ -4188,7 +4189,7 @@ function objClick(b) {
   if (a === "up" || a === "down") return cvFast("objMove", { id, sens: a === "up" ? -1 : 1 }, "Ordre changé");
   if (a === "done") return cvFast("objDone", { id }, "🚀 Bravo ! Objectif atteint");
   if (a === "undo") { if (confirm("Annuler le dernier achat ? L'argent revient dans la caisse.")) cvFast("objUndo", { id, e: e.e }, "↩ Achat annulé", () => load(true)); return; }
-  if (a === "buy") { cvCtx = { buy: { id, e: e.e }, k: e.k }; return objBuyForm(e, 1); }
+  if (a === "buy") { cvCtx = { buy: { id, e: e.e }, k: OBJ_K }; return objBuyForm(e, 1); }
   if (a === "bq") { const x = objBy(cvCtx.buy.id).etapes.find(x => x.e === cvCtx.buy.e); return objBuyForm(x, +b.dataset.q); }
   if (a === "bk") { cvCtx.k = b.dataset.k; b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); return; }
   if (a === "okbuy") {
@@ -4206,14 +4207,14 @@ function objClick(b) {
     const d = cvCtx.ob; if (!d.nom) return toast("Écris le nom de l'objectif");
     if (d.etapes.some(x => x.type === "kits" && !x.prod)) return toast("Écris le nom du produit");
     if (!d.etapes.some(x => x.n || x.prod)) return toast("Ajoute au moins une étape");
-    return cvFast("objSave", { id: d.id, nom: d.nom, etapes: d.etapes }, "✅ Objectif enregistré");
+    return cvFast("objSave", { id: d.id, nom: d.nom, etapes: d.etapes.map(x => Object.assign({}, x, { k: OBJ_K })) }, "✅ Objectif enregistré");
   }
 }
 function objBuyForm(e, q) {
   const kits = e.type === "kits", reste = e.q - objFait(e);
   cvOpen(`<h2>${esc(e.n)}</h2>${kits ? `<div class="cv-ch"><button class="${q === 1 ? "on" : ""}" data-ob="bq" data-q="1">1 kit</button>${reste > 1 ? `<button class="${q === reste ? "on" : ""}" data-ob="bq" data-q="${reste}">Les ${reste} restants</button>` : ""}</div><label>Quantité</label><input id="obQ" inputmode="numeric" value="${q}">` : ""}
     <label>Montant payé</label><input id="obM" class="cv-mt" inputmode="numeric" value="${(kits ? q * e.pu : e.m) || ""}">
-    <label>L'argent sort d'où ?</label><div class="cv-ch">${CV.map(([k, i]) => `<button class="${cvCtx.k === k ? "on" : ""}" data-ob="bk" data-k="${k}">${i} ${k} (${nN(caisses.soldes[k] || 0)})</button>`).join("")}<button class="${cvCtx.k === "hors" ? "on" : ""}" data-ob="bk" data-k="hors">💵 Argent hors app</button></div>
+    <label>L'argent sort d'où ?</label><div class="cv-ch"><button class="${cvCtx.k === OBJ_K ? "on" : ""}" data-ob="bk" data-k="${OBJ_K}">🌱 Croissance (${nN(caisses.soldes[OBJ_K] || 0)})</button><button class="${cvCtx.k === "hors" ? "on" : ""}" data-ob="bk" data-k="hors">💵 Argent hors app</button></div>
     <button class="v2-big" data-ob="okbuy">Noter</button><button class="cv-x" data-cv="close">Annuler</button>`);
   if (kits) { const i = document.getElementById("obQ"); i.oninput = () => { document.getElementById("obM").value = objNum(i.value) * e.pu || ""; }; }
 }
@@ -4227,7 +4228,6 @@ function objForm() {
   cvOpen(`<h2>${d.id ? "Modifier l'objectif" : "Nouvel objectif"}</h2><label>Nom de l'objectif</label><input id="obN" autocomplete="off" maxlength="80" placeholder="ex : Ouvrir un 2e produit" value="${esc(d.nom)}">
     ${d.etapes.map((x, i) => `<div class="cv-bx" style="margin-top:10px"><b>Étape ${i + 1}</b><div class="cv-ch"><button class="${x.type !== "kits" ? "on" : ""}" data-ob="type" data-i="${i}" data-v="somme">💰 Une somme</button><button class="${x.type === "kits" ? "on" : ""}" data-ob="type" data-i="${i}" data-v="kits">📦 Des kits</button></div>
       ${x.type === "kits" ? inp(i, "prod", "Produit", x.prod, 0, "ex : Kit Minceur") + inp(i, "q", "Combien de kits", x.q > 1 ? x.q : "", 1, "10") + inp(i, "pu", "Prix d'un kit (F)", x.pu, 1, "2 500") : inp(i, "n", "Quoi", x.n, 0, "ex : Wifi") + inp(i, "m", "Prix (F)", x.m, 1, "ex : 15 000")}
-      <label>Payé par la caisse</label><select data-i="${i}" data-of="k">${CV.map(([k]) => `<option${x.k === k ? " selected" : ""}>${k}</option>`).join("")}</select>
       <button class="linkbtn" data-ob="rm" data-i="${i}">✕ Retirer cette étape</button></div>`).join("")}
     <button class="cv-sort" data-ob="add">＋ Ajouter une étape</button><button class="v2-big" data-ob="save">Enregistrer</button>${d.id ? `<button class="linkbtn" data-ob="del">🗑️ Supprimer l'objectif</button>` : ""}<button class="cv-x" data-cv="close">Annuler</button>`);
   document.querySelector("#cvVoile .cv-f").scrollTop = top;
@@ -4606,7 +4606,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 205; // même numéro que willshop-vN dans sw.js
+const APP_V = 206; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
