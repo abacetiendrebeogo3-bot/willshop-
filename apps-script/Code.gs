@@ -3809,7 +3809,7 @@ function api(action, cred, p) {
       }
       var exists = tasks_(1).some(function (x) { return x.qui === me.nom && x.type === type && x.cle === cle; });
       if (!exists) tsh.appendRow(["'" + day_(), me.nom, type, "'" + cle, stamp_(), note, ""]);
-      var lbl = type === "statuts" ? "Statuts WhatsApp postés" : type === "cr" ? "Compte-rendu de " + cle + " h posté" : "Contact enregistré";
+      var lbl = type === "statuts" ? (note ? "Tâche faite : " + note : "Statuts WhatsApp postés") : type === "cr" ? "Compte-rendu de " + cle + " h posté" : "Contact enregistré";
       journal_(me.nom, lbl, "", type === "contact" ? "'" + cle : "", "");
       return { ok: true };
     } finally { lk4.releaseLock(); }

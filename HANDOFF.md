@@ -3,6 +3,14 @@
 > Donne ce fichier en premier à l'outil : « Lis HANDOFF.md, puis fais [ta demande] ».
 > Langue de travail : français. Le patron s'appelle Wilfried. La boutique est à Ouagadougou (Burkina Faso).
 
+## 31/12 : écran commerciale simplifié (v208)
+- Barre du bas : Aujourd'hui + Commandes (WhatsApp, Clients, Assistant retirés pour ce rôle).
+- `renderDay` : 5 cases (Confirmer, Relancer, Envoyer au livreur, Suivre les clients, Mes tâches), puis un client à la fois (`comCarte`, `bindCom`). Croquis : artifact dcacc0fe-301d-41ec-bab6-0d1bc4e3dabc.
+- « Envoyer au livreur » ouvre WhatsApp (elle choisit le contact et envoie) et attribue les commandes sans livreur. « Envoyé » gardé sur le téléphone (ws_leo).
+- Direction : Plus → « Voir comme la commerciale » (`renderVueCom`, rien n'est enregistré).
+- Code.gs : le journal écrit le nom de la tâche (à recoller, pas urgent : sinon « Statuts WhatsApp postés »).
+- Cela remplace l'ancienne routine par étapes et le rappel toutes les 2 h sur cet écran.
+
 ## 1. Vue d'ensemble
 
 | Élément | Où | Rôle |

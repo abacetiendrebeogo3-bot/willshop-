@@ -492,6 +492,19 @@ body.v2 .fab{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
  body.v2 nav.tabs button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 @media (max-width:374px){body.v2 nav.tabs button{font-size:9.5px;letter-spacing:-.2px}body.v2 nav.tabs svg{width:20px;height:20px}}
+.com-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border:0;cursor:pointer;color:#111;font:inherit}
+.com-row.next{background:#2f5a2a;color:#fff}.com-ic{width:44px;height:44px;border-radius:14px;background:#eef1ed;display:grid;place-items:center;font-size:22px;flex:none}
+.com-t{flex:1;min-width:0}.com-t b{display:block;font-size:17px}.com-t small{opacity:.7;font-size:13px}
+.com-n{min-width:32px;height:32px;padding:0 8px;border-radius:99px;background:#111;color:#fff;display:grid;place-items:center;font-weight:800}.com-row.next .com-n{background:#fff;color:#111}.com-n.ok{background:#e6f0e3;color:#2f7d3a}
+.com-bar{height:8px;background:#dfe4de;border-radius:99px;overflow:hidden;margin-top:12px}.com-bar i{display:block;height:100%;background:#2f7d3a}
+.com-back{background:none;border:0;font:700 15px var(--sans);color:#111;padding:10px 0 0;cursor:pointer}.com-skip{display:block;margin:6px auto;color:#6b726c}
+.com-num{font-size:26px;font-weight:800;margin:10px 0 4px;overflow-wrap:anywhere}.com-px{font-size:20px;font-weight:800}
+.com-msg{background:#e6f0e3;border-radius:16px;padding:12px;margin-top:10px;white-space:pre-line;font-size:14px;overflow-wrap:anywhere}
+.com-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.com-2 .v2-big{font-size:16px;padding:0 6px;text-decoration:none}
+a.v2-big{text-decoration:none;text-align:center}.v2-big.com-gris{background:#eef1ed;color:#111}.v2-big.com-dit{background:#fff;color:#111;border:2px solid #111}
+.com-task{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:700 16px var(--sans);color:#111;border:0;cursor:pointer}
+.com-box{width:28px;height:28px;border-radius:9px;border:2px solid #111;display:grid;place-items:center;flex:none}.com-task.on{color:#6b726c}.com-task.on .com-box{background:#2f7d3a;border-color:#2f7d3a;color:#fff}
+.com-line{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #e3e7e2}.com-line:last-child{border:0}.com-line small{display:block;color:#6b726c;font-size:13px}.com-line>span:last-child{text-align:right;white-space:nowrap}
 .v2-hi{font:800 27px/1.1 var(--sans);letter-spacing:-.5px;margin:14px 0 2px}
 .v2-sub{color:var(--mut);font-size:14px;margin:0 0 4px}
 .v2-card{background:#fff;border-radius:26px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,.05);margin-top:12px}
@@ -652,7 +665,7 @@ const ICONS = {
 };
 const ROLES = {
   ceo:    [["s", "Aujourd'hui"], ["orders", "Commandes"], ["argent", "Argent"], ["ced", "Cédric"], ["plus", "Plus"]],
-  sales:  [["day", "Aujourd'hui"], ["orders", "Commandes"], ["wa", "WhatsApp"], ["clients", "Clients"], ["ai", "Assistant"]],
+  sales:  [["day", "Aujourd'hui"], ["orders", "Commandes"]],
   driver: [["runs", "Livraisons"], ["history", "Historique"]]
 };
 const I_WA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
@@ -1108,7 +1121,7 @@ function renderLogin(msg) {
     catch (err) { cred = null; renderLogin(err.net ? "Pas de connexion internet. Vérifie ta connexion et réessaie." : /PIN/i.test(err.message) ? "Nom ou PIN incorrect." : /essais/i.test(err.message) ? err.message : "Pas de connexion. Réessaie."); }
   };
 }
-function logout(msg) { vueLiv = null; lvClose(); store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
+function logout(msg) { vueLiv = null; vueCom = false; comCase = null; lvClose(); store("ws_pin", null); store("ws_profile", null); store("ws_cache", null); cred = null; loaded = false; orders = []; renderLogin(msg); }
 function startTab(r) {
   const tabs = ROLES[r].map(x => x[0]), saved = String(store("ws_tab") || "").split("|");
   return tabs[0]; // 18/12 : chacun ouvre sur son premier écran (Direction : Aujourd'hui)
@@ -1973,23 +1986,86 @@ function renderTeam() {
 }
 
 /* ---------- Commercial ---------- */
+/* 31/12 : écran simple de la commerciale (croquis validé) : 5 cases, puis un client à la fois. */
+let comCase = null, comPos = 0, vueCom = false, vueComTab = "day";
+const COM = [["conf", "📞", "Confirmer", "Nouvelles commandes et livraisons"], ["rel", "🔁", "Relancer", "Ceux qui hésitent"], ["leo", "🛵", "Envoyer au livreur", "Commandes confirmées"], ["suivi", "💚", "Suivre les clients", "Déjà livrés"], ["tach", "✅", "Mes tâches", "Statut, groupes, ménage"]];
+const COM_TACHES = [["matin", "📱 Publier le statut du matin"], ["groupes", "👥 Poster dans les groupes WhatsApp"], ["soir", "📱 Publier le statut du soir"], ["menage", "🧹 Ménage de la boutique"]];
+function comListes() {
+  const b = salesBuckets(), L = { conf: [], rel: [], suivi: [] };
+  ["jour", "call", "veille", "problem"].forEach(k => (b[k] || []).forEach(x => L.conf.push(x)));
+  ["promesse", "relance", "hot"].forEach(k => (b[k] || []).forEach(x => L.rel.push(x)));
+  (b.fid || []).forEach(x => L.suivi.push(x));
+  b.env.forEach(x => { const t = taskFor(x.o), ty = rsType(x.o, t); L[ty === "fid" ? "suivi" : ty === "cmd" ? "conf" : "rel"].push({ o: x.o, t }); }); // envoyé, réponse pas encore notée
+  return L;
+}
+const comPartis = () => { const [d, l] = String(store("ws_leo") || "").split("|"); return d === stampLabel() ? (l || "").split(",").filter(Boolean).map(Number) : []; };
+const comLivraisons = () => orders.filter(o => isToDeliver(o) && !isPromise(o) && !isProspect(o) && chezLivreur(o) && (!o.livreur || drivers.includes(o.livreur)));
+const comFaite = k => tasks.some(t => t.qui === myName && t.date === TODAY_STR() && t.type === "statuts" && t.cle === k);
+const comLibres = () => tasks.filter(t => t.qui === myName && t.type === "libre" && (t.date === TODAY_STR() || !t.faite));
+const comMsgLiv = l => "Bonjour 👋 livraisons à faire :\n" + l.map(o => "• " + (o.tel || "?") + ", " + (o.lieu || o.zone || "quartier ?") + ", " + o.produit + ", " + F(o.prix) + (o.expe ? " (expédition)" : "")).join("\n");
+function comCarte(x) {
+  const o = x.o, t = x.t, s = rsSent(o), w = waNumber(o.tel), msg = isPromise(o) ? msgForPromesse(o) : t && t.msg ? msgFor(o, t) : "";
+  const ou = [o.lieu, o.zone && !/^ouaga/i.test(o.zone) && o.zone !== o.lieu ? o.zone : ""].filter(Boolean).join(", ");
+  return `<section class="v2-card"><span class="v2-pill">${s ? "✓ Envoyé à " + esc(s.h) + " : dis sa réponse" : esc((t && t.label) || "À faire")}</span>
+    <p class="com-num">${esc(o.tel || nomCli(o))}</p><p>${o.nom ? esc(o.nom) + " · " : ""}${esc(ou || "Quartier ?")}</p><p>${esc(o.produit)}${o.jour && !is(o, /^livr/i) ? " · " + esc(o.jour.toLowerCase()) : ""}</p><p class="com-px">${nF(o.prix)}</p>
+    <div class="com-2"><a class="v2-big com-gris" href="${w ? "tel:+" + w : "tel:" + esc(o.tel)}">📞 Appeler</a><a class="v2-big" style="background:#1e8e4e" href="${esc(waLink(o.tel, msg))}" target="_blank" rel="noopener" data-rsw="${o.row}">💬 WhatsApp</a></div>
+    <button class="v2-big com-dit" data-rsask="${o.row}">Qu'est-ce qu'il a dit ?</button>
+    ${msg ? `<p class="com-msg">${esc(msg)}</p>` : ""}
+    ${is(o, /^livr/i) ? `<a class="v2-big com-gris" href="https://wa.me/?text=${encodeURIComponent("⚠️ Un client livré a un problème : " + (o.tel || nomCli(o)) + " · " + o.produit + (o.lieu ? " · " + o.lieu : ""))}" target="_blank" rel="noopener" data-cpb="${o.row}">⚠️ Il a un problème : prévenir Wilfried</a>` : ""}</section>`;
+}
 function renderDay() {
-  const b = salesBuckets();
-  const total = SALES_STEPS.reduce((n, s) => n + b[s.k].length, 0);
-  const cur = SALES_STEPS[salesStep];
-  const done = salesStep >= SALES_STEPS.length;
-  const left = done ? 0 : SALES_STEPS.slice(salesStep).reduce((n, s) => n + b[s.k].length, 0);
-  const pct = total ? Math.round((1 - left / total) * 100) : 100;
-  const fg = forgotten(), h = new Date().getHours(), nx = h + (h % 2 ? 1 : 2);
-  return `<h1>Aujourd'hui</h1><p class="sub">${total ? total + " client" + (total > 1 ? "s" : "") + " à traiter, étape par étape." : "Rien à traiter pour le moment."}</p>
-    ${fg.length ? `<section class="remind" aria-label="Rappel"><span class="eyebrow">Rappel de ${h} h</span><b>Ces clients attendent encore</b><ul>${fg.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="meta">Prochain point à ${nx % 24} h.</span></section>` : ""}
-    <div class="steps" role="list">${SALES_STEPS.map((s, i) => `<button class="stp ${b[s.k].length ? "" : "done"}" role="listitem" data-step-go="${i}" ${i === salesStep ? 'aria-current="step"' : ""}>${s.t}<b>${b[s.k].length || "✓"}</b></button>`).join("")}</div>
-    <div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    ${done ? `<div class="step-head"><span class="eyebrow">Fin de routine</span><h2 style="margin:4px 0">Bravo, ta routine est faite 👏</h2><p class="sub">Les compteurs se mettent à jour à chaque nouvelle commande. Reviens dans quelques heures.</p></div>
-      <div class="next"><button class="btn pri" data-tabgo="home">Aller à mon accueil →</button><button class="btn ghost" data-step-go="0">Recommencer</button></div>`
-    : `<div class="step-head"><span class="eyebrow">Étape ${salesStep + 1} sur ${SALES_STEPS.length}</span><h2 style="margin:4px 0">${cur.t} <span class="count">${b[cur.k].length}</span></h2><p class="sub">${cur.d}</p></div>
-      <div class="list" style="margin-top:12px">${b[cur.k].length ? b[cur.k].map(x => orderCard(x.o, { task: x.t })).join("") : empty("Rien dans cette étape. 👍")}</div>
-      <div class="next"><button class="btn pri" data-step-go="${salesStep + 1}">${salesStep + 1 < SALES_STEPS.length ? "Étape suivante · " + SALES_STEPS[salesStep + 1].t : "Terminer"} →</button></div>`}`;
+  const L = comListes(), liv = comLivraisons(), partis = comPartis(), aPartir = liv.filter(o => !partis.includes(o.row)), libres = comLibres();
+  const n = { conf: L.conf.length, rel: L.rel.length, leo: aPartir.length, suivi: L.suivi.length, tach: COM_TACHES.filter(([k]) => !comFaite(k)).length + libres.filter(t => !t.faite).length };
+  const c = COM.find(x => x[0] === comCase), back = `<button class="com-back" data-com="">← Retour</button>`;
+  if (!c) {
+    const reste = COM.reduce((s, [k]) => s + n[k], 0), nx = COM.find(([k]) => n[k]);
+    const fait = orders.filter(rsToday).length + COM_TACHES.filter(([k]) => comFaite(k)).length;
+    return `<p class="v2-hi">${hello()} 👋</p><p class="v2-sub">${reste ? "Fais dans l'ordre, de haut en bas." : "Tout est fait. Bravo 🎉"}</p>
+      <div class="com-bar"><i style="width:${fait + reste ? Math.round(fait / (fait + reste) * 100) : 100}%"></i></div>
+      ${COM.map(([k, ic, t, d]) => `<button class="v2-card com-row${nx && nx[0] === k ? " next" : ""}" data-com="${k}"><span class="com-ic">${ic}</span><span class="com-t"><b>${t}</b><small>${d}</small></span><span class="com-n${n[k] ? "" : " ok"}">${n[k] || "✓"}</span></button>`).join("")}`;
+  }
+  const tete = `${back}<p class="v2-hi">${c[1]} ${c[2]}</p>`;
+  if (comCase === "tach") return `${tete}<p class="v2-sub">Touche quand c'est fait</p>
+    ${COM_TACHES.map(([k, l]) => `<button class="v2-card com-task${comFaite(k) ? " on" : ""}" ${comFaite(k) ? "disabled" : `data-ctask="${k}"`}><span class="com-box">${comFaite(k) ? "✓" : ""}</span><span>${l}</span></button>`).join("")}
+    ${libres.map(t => `<button class="v2-card com-task${t.faite ? " on" : ""}" ${t.faite ? "disabled" : `data-libre="${t.id}"`}><span class="com-box">${t.faite ? "✓" : ""}</span><span>📌 ${esc(t.note)}</span></button>`).join("")}`;
+  if (comCase === "leo") {
+    const noms = drivers.length ? drivers : [""];
+    return `${tete}<p class="v2-sub">${aPartir.length ? aPartir.length + " à envoyer" : "Rien de nouveau à envoyer"}</p>
+      ${liv.length ? `<section class="v2-card">${liv.map(o => `<div class="com-line"><span><b>${esc(o.tel || nomCli(o))}</b><small>${esc(o.lieu || "Quartier ?")} · ${esc(o.produit)}</small></span><span><b>${nF(o.prix)}</b><small>${partis.includes(o.row) ? "✓ envoyé" : esc(o.livreur || "")}</small></span></div>`).join("")}</section>` : ""}
+      ${aPartir.length ? noms.map((nom, i) => { const l = aPartir.filter(o => o.livreur ? o.livreur === nom : i === 0); return l.length ? `<p class="com-msg">${esc(comMsgLiv(l))}</p><a class="v2-big" style="background:#1e8e4e" href="https://wa.me/?text=${encodeURIComponent(comMsgLiv(l))}" target="_blank" rel="noopener" data-cliv="${l.map(o => o.row).join(",")}" data-nom="${esc(nom)}">💬 Envoyer à ${esc(nom || "ton livreur")}</a>` : ""; }).join("") : ""}`;
+  }
+  const l = L[comCase];
+  if (!l.length) return `${tete}<section class="v2-card" style="text-align:center"><p class="com-num">Bravo 🎉</p><p>C'est fini pour cette case.</p><button class="v2-big" data-com="">Étape suivante</button></section>`;
+  return `${tete}<p class="v2-sub">Encore ${l.length}</p>${comCarte(l[comPos % l.length])}${l.length > 1 ? `<button class="com-back com-skip" data-comnext="1">Passer au suivant →</button>` : ""}`;
+}
+function bindCom() {
+  view.querySelectorAll("[data-com]").forEach(b => b.onclick = () => { comCase = b.dataset.com || null; comPos = 0; window.scrollTo(0, 0); render(); });
+  view.querySelectorAll("[data-comnext]").forEach(b => b.onclick = () => { comPos++; window.scrollTo(0, 0); render(); });
+  view.querySelectorAll("[data-ctask]").forEach(b => b.onclick = () => { const k = b.dataset.ctask; b.disabled = true; taskDone("statuts", k, COM_TACHES.find(x => x[0] === k)[1], "Noté ✓"); });
+  view.querySelectorAll("[data-cliv]").forEach(a => a.addEventListener("click", () => setTimeout(async () => {
+    const rows = a.dataset.cliv.split(",").map(Number), nom = a.dataset.nom;
+    store("ws_leo", stampLabel() + "|" + comPartis().concat(rows).join(",")); render();
+    for (const r of rows) { const o = orders.find(x => x.row === r); if (o && nom && !o.livreur) await setLivreur(o, nom); }
+  }, 400)));
+  view.querySelectorAll("[data-cpb]").forEach(a => a.addEventListener("click", () => setTimeout(async () => {
+    const o = orders.find(x => x.row === +a.dataset.cpb); if (!o) return;
+    const note = ("[Tags: " + [...new Set([...tagsOf(o), "Problème"])].join(", ") + "] " + noteText(o)).trim();
+    await rsRes(o, "rep"); await change(o, { note }, { note }, "Problème noté ⚠️");
+  }, 400)));
+}
+// « Voir comme la commerciale » (Direction) : on peut se promener dans les cases, rien n'est enregistré
+function renderVueCom() {
+  document.getElementById("nav").hidden = true; const fab = document.getElementById("fabAdd"); if (fab) fab.hidden = true;
+  const av = { role, realRole }; let html;
+  role = realRole = "sales";
+  try { html = vueComTab === "orders" ? renderOrders() : renderDay(); } finally { ({ role, realRole } = av); }
+  view.innerHTML = `<div class="vl-bar"><span>👁 Écran de la <b>commerciale</b><small>Tu regardes seulement</small></span><button data-vc="x">← Revenir</button></div>
+    <div class="vl-tabs">${ROLES.sales.map(([k, l]) => `<button data-vc="${k}" aria-pressed="${vueComTab === k}">${l}</button>`).join("")}</div>
+    <div id="vcEcran">${html}</div>`;
+  view.querySelectorAll("[data-vc]").forEach(b => b.onclick = () => { if (b.dataset.vc === "x") vueCom = false; else { vueComTab = b.dataset.vc; comCase = null; } window.scrollTo(0, 0); render(); });
+  const e = document.getElementById("vcEcran");
+  e.addEventListener("click", ev => { if (ev.target.closest("[data-com],[data-comnext]")) return; if (ev.target.closest("a,button,input,select,summary,[data-open]")) { ev.preventDefault(); ev.stopPropagation(); toast("Tu regardes seulement"); } }, true);
+  bindCom();
 }
 
 /* ---------- Commerciale : accueil, tâches du jour, comptes-rendus ---------- */
@@ -3525,10 +3601,11 @@ function renderTabs() {
   const badge = { wa: svData ? svBadge() : 0, day: due ? Object.values(due).reduce((n, l) => n + l.length, 0) : 0, runs: loaded ? driverOrders().filter(o => isToDeliver(o) && (deliveryDate(o) || 0) < today().getTime() + DAY).length : 0 };
   document.getElementById("tabs").classList.toggle("n7", ROLES[role].length > 6);
   document.getElementById("tabs").innerHTML = ROLES[role].map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${tab === k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${l}${badge[k] ? `<span class="badge">${badge[k]}</span>` : ""}</button>`).join("");
-  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; semVue = false; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; window.scrollTo(0, 0); render(); });
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; semVue = false; store("ws_tab", tab + "|" + dayKey()); query = ""; panel = null; sh = null; comCase = null; window.scrollTo(0, 0); render(); });
 }
 function render() {
   if (vueLiv && cred && loaded && (realRole || role) === "ceo") return renderVueLiv();
+  if (vueCom && cred && loaded && (realRole || role) === "ceo") return renderVueCom();
   if (micOn && tab !== "ai") micStop(false);
   renderTabs();
   const fab = document.getElementById("fabAdd");
@@ -3553,6 +3630,7 @@ function render() {
 const findO = el => orders.find(x => x.row === +el.closest("[data-row]").dataset.row);
 function bind() {
   bindSheet();
+  bindCom();
   if (tab === "ced") bindCed();
   if (tab === "wa") bindSv();
   bindDaily();
@@ -4489,11 +4567,12 @@ function bindCv() {
 }
 function renderPlus() {
   const L = [["wa", "💬 WhatsApp"], ["stock", "📦 Stock"], ["clients", "👥 Clients"], ["team", "🛵 Équipe"], ["ai", "🤖 Assistant"]];
-  return `<p class="v2-hi">Plus</p><p class="v2-sub">Tout le reste de l'app</p><div class="v2-grid">${L.map(([k, l]) => `<button data-tabgo="${k}">${l}</button>`).join("")}${drivers.filter(n => n !== myName).map(n => `<button data-voirliv="${esc(n)}">👁 Voir comme ${esc(n)}</button>`).join("")}</div>`;
+  return `<p class="v2-hi">Plus</p><p class="v2-sub">Tout le reste de l'app</p><div class="v2-grid">${L.map(([k, l]) => `<button data-tabgo="${k}">${l}</button>`).join("")}${drivers.filter(n => n !== myName).map(n => `<button data-voirliv="${esc(n)}">👁 Voir comme ${esc(n)}</button>`).join("")}<button data-voircom>👁 Voir comme la commerciale</button></div>`;
 }
 function bindV2() {
   bindCv();
   view.querySelectorAll("[data-cok]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.cok); if (o) change(o, { conv: o.frais }, { conv: o.frais }, "Accepté ✓"); });
+  view.querySelectorAll("[data-voircom]").forEach(b => b.onclick = () => { vueCom = true; vueComTab = "day"; comCase = null; sh = null; window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-voirliv]").forEach(b => b.onclick = () => { vueLiv = b.dataset.voirliv; vueTab = "runs"; sh = null; window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-tdone]").forEach(b => b.onclick = () => { tDoneAdd(b.dataset.tdone); window.scrollTo(0, 0); render(); });
   view.querySelectorAll("[data-tconf]").forEach(b => b.onclick = () => { const o = orders.find(x => x.row === +b.dataset.tconf); if (o) setStatut(o, "Confirmée"); });
@@ -4616,7 +4695,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 206; // même numéro que willshop-vN dans sw.js
+const APP_V = 208; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
