@@ -363,7 +363,7 @@ function agentCartes_() {
 // C. Chiffres du tunnel du jour dans les points 12 h / 15 h / 17 h / 20 h (agentTunnelChiffres_).
 // Vérifié à chaque message WhatsApp reçu (le client écrit juste après sa commande) et toutes les 5 min (déclencheur agentTunnel).
 var TUN_ATTENTE_MIN_ = 2; // minutes avant d'alerter pour un numéro laissé sans commander
-function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} try { bilan21_(); } catch (e) {} try { toutNoterTick_(); } catch (e) {} }
+function agentTunnel() { try { agentTunnelChk_(true); } catch (e) {} try { jourJ_(); } catch (e) {} try { suiviJour_(); } catch (e) {} try { livTick_(); } catch (e) {} try { pushInsist_(); } catch (e) {} try { comTick_(); } catch (e) {} try { bilan21_(); } catch (e) {} try { toutNoterTick_(); } catch (e) {} }
 function installerTunnel() { // à lancer UNE fois depuis l'éditeur (ou tout seul au premier tour)
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "agentTunnel"; })) return "déjà installé";
   ScriptApp.newTrigger("agentTunnel").timeBased().everyMinutes(5).create(); return "installé : toutes les 5 min";
@@ -432,6 +432,7 @@ function agentTunnelChk_(force) {
           (tunConfEnvoi_(r, tel, conf) ? "\n\n✅ Je lui ai envoyé le message de confirmation depuis mon numéro. Je te transmets sa réponse." : (TUN_NOWA_[tel] ? "\n\n⚠️ *Ce numéro n'a pas WhatsApp* : appelle-le directement." : "\n\n✍️ *1er message (pas pu l'envoyer, envoie-le toi) :*\n" + conf + "\n👉 " + lienCourt_(tel, conf))) +
           (agentWaitOn_() ? "\n\n📞 Appelle si besoin, puis dis-moi : *confirmée*, *injoignable* ou *annulée*." : "\n\n📞 Appelle si besoin, puis réponds au sondage 👇");
         pushBoss_("🛒 Nouvelle commande du tunnel !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row, "/?row=" + r.row); // 19/12 : le clic ouvre la commande
+        try { pushCom_("🛒 Nouvelle commande !", nm(r) + " · " + info(r).replace(/\n/g, " · "), "tun" + r.row, "/?row=" + r.row); } catch (e) {}
         agentReply0_(txt); envoye++; o.c[r.row] = [now, 1]; o.p[r.row] = 1; agentSkip_("call" + r.row); // la question « Tu as eu … ? » ferait doublon : c'est le rappel du tunnel qui s'en charge
         if (!agentWaitOn_()) { var pq = agentPending_(), q = { key: "tun" + r.row, row: r.row, at: now, cli: { t: tel, who: nm(r) }, t: txt,
           o: [{ l: "Confirmée", a: { row: r.row, statut: "Confirmée" } }, { l: "Injoignable", a: { row: r.row, statut: "Injoignable" } }, { l: "Annulée", a: { row: r.row, statut: "Annulée" } }, { l: "Pas encore appelé", a: { say: "👌 Je te la rappelle dans 1 h." } }, { l: "Autre : j'écris une note ✍️", a: { wait: "note", x: { row: r.row, who: nm(r) }, say: "✍️ Écris ta note pour la commande de " + nm(r) + ". Je l'ajoute sur la commande." } }] };
@@ -1548,13 +1549,45 @@ function pushSubs_() { try { return JSON.parse(PropertiesService.getScriptProper
 function pushOn_() { return pushSubs_().length > 0; }
 // 18/12 : chaque abonnement porte r = "driver" pour un livreur (sinon = Direction). Le boss et le livreur ne reçoivent que LEURS alertes.
 function pushBoss_(title, body, tag, url, fait) {
-  var ps = pushSubs_().filter(function (x) { return x.r !== "driver"; }); if (!ps.length || AGENT_DRY_) return false;
+  var ps = pushSubs_().filter(function (x) { return x.r !== "driver" && x.r !== "sales"; }); if (!ps.length || AGENT_DRY_) return false;
   PUSH_QUIET_ = Date.now(); // les messages de Cédric qui suivent tout de suite vont dans le fil sans re-sonner
   return pushSend_(ps, title, body, tag, url, fait);
 }
 function pushTo_(nom, title, body, tag, url) {
   var ps = pushSubs_().filter(function (x) { return x.r === "driver" && x.nom === nom; }); if (!ps.length || AGENT_DRY_) return false;
   return pushSend_(ps, title, body, tag, url, false);
+}
+// 31/12 : alertes de la commerciale (abonnements r = "sales", seulement les membres encore actifs)
+function pushComSubs_() {
+  var ok = {}; team_().forEach(function (m) { if (m.actif && roleOf_(m.role) === "sales") ok[m.nom] = 1; });
+  return pushSubs_().filter(function (x) { return x.r === "sales" && ok[x.nom]; });
+}
+function pushCom_(title, body, tag, url) { var ps = pushComSubs_(); if (!ps.length || AGENT_DRY_) return false; return pushSend_(ps, title, body, tag, url, false); }
+// Toutes les 5 min (agentTunnel) : rappel des nouvelles commandes pas contactées (toutes les 10 min, 2 h max), puis points de 8 h, 13 h, 17 h.
+function comTick_() {
+  if (AGENT_DRY_) return;
+  var h = Number(Utilities.formatDate(new Date(), "GMT", "H")); if (h < 7 || h >= 21 || !pushComSubs_().length) return;
+  var now = Date.now(), M = 60000, jour = Utilities.formatDate(new Date(), "GMT", "dd/MM"), c = CacheService.getScriptCache(), pr = PropertiesService.getScriptProperties();
+  var repondu = function (r) { return String(r[10]).indexOf("Rép " + jour) >= 0; }, envoye = function (r) { return String(r[10]).indexOf("Envoyé " + jour) >= 0; };
+  if (!c.get("com_rap")) {
+    var att = agentTunnelRows_(80).filter(function (r) { return /^nouv/i.test(String(r[8])) && now - r.at >= 10 * M && now - r.at <= 120 * M && !repondu(r) && !envoye(r); });
+    if (att.length) { c.put("com_rap", "1", 540); att.slice(-2).forEach(function (r) {
+      pushCom_("⏰ Appelle ce client", (cli_(r) || "Client") + " · " + r[1] + " · il attend depuis " + Math.round((now - r.at) / M) + " min", "tun" + r.row, "/?row=" + r.row); }); }
+  }
+  var rdv = h === 8 ? 8 : h === 13 ? 13 : h === 17 ? 17 : 0, cle = agentToday_() + "-" + rdv;
+  if (!rdv || pr.getProperty("COM_RDV") === cle) return;
+  pr.setProperty("COM_RDV", cle);
+  var n0 = new Date(), t0 = Date.UTC(n0.getUTCFullYear(), n0.getUTCMonth(), n0.getUTCDate()), J = 86400000, liv = 0, appel = 0, attend = 0;
+  agentRows_().forEach(function (r) {
+    var st = String(r[8]), t = cmdJourTs_(r);
+    if (/^(confirm|en livr|reprog|report)/i.test(st)) { if (t === t0) liv++; }
+    else if (/^(nouv|injoig)/i.test(st) && !iaWait_(r) && (!t || (t <= t0 && t >= t0 - 4 * J))) {
+      if (envoye(r) || /Rép \d\d\/\d\d( \d\dh\d\d)? (rien|hors)/.test(String(r[10]))) attend++; else if (!repondu(r)) appel++; }
+  });
+  var s = function (n, t) { return n + " " + t + (n > 1 ? "s" : ""); }, L = [];
+  if (rdv === 8) { if (liv) L.push(s(liv, "livraison") + " aujourd'hui"); if (appel) L.push(s(appel, "client") + " à appeler"); if (attend) L.push(s(attend, "client") + " à relancer"); L.push("Publie ton statut du matin"); }
+  else { if (appel) L.push(s(appel, "client") + " à appeler"); if (attend) L.push(s(attend, "client") + " sans réponse"); if (rdv === 17) L.push("Vérifie « Mes tâches »"); }
+  if (L.length) pushCom_(rdv === 8 ? "☀️ Ta journée" : rdv === 13 ? "📞 Ils n'ont pas répondu" : "✅ Ce qui reste à faire", L.join(" · "), "com" + rdv, "/");
 }
 function pushSend_(ps, title, body, tag, url, fait) {
   try {
@@ -3490,13 +3523,13 @@ function api(action, cred, p) {
   if (action === "pushDone") { if (role !== "ceo") throw new Error("Réservé à la Direction"); pushDoneSet_(String(p && p.k || "")); return { ok: true }; }
   if (action === "pushVu") { if (role === "driver") { var vu = {}; try { vu = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_VU") || "{}"); } catch (e) {} vu[me.nom] = Date.now(); PropertiesService.getScriptProperties().setProperty("LIV_VU", JSON.stringify(vu)); } return { ok: true }; }
   if (action === "pushSub" || action === "pushOff" || action === "pushTest") {
-    if (role !== "ceo" && role !== "driver") throw new Error("Réservé à la Direction et au livreur");
+    if (action === "pushTest" && role === "sales") return { ok: pushCom_("🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque nouvelle commande.", "test", "/") };
     if (action === "pushTest" && role === "driver") return { ok: pushTo_(me.nom, "🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque commande à livrer.", "test") };
     if (action === "pushTest") return { ok: pushBoss_("🔔 Test WillShop", "Ça marche ! Ton téléphone sonnera comme ça pour chaque nouvelle commande.", "test") };
     var ps = pushSubs_(), ep = String(p && (p.endpoint || p.sub && p.sub.endpoint) || "");
     ps = ps.filter(function (x) { return x.endpoint !== ep; });
     if (action === "pushSub") { var sb = p.sub || {}; if (!/^https:\/\//.test(ep) || !sb.keys || !sb.keys.p256dh || !sb.keys.auth) throw new Error("Abonnement invalide");
-      ps.push({ endpoint: ep, keys: { p256dh: String(sb.keys.p256dh), auth: String(sb.keys.auth) }, nom: me.nom, r: role === "driver" ? "driver" : "", at: Date.now() }); ps = ps.slice(-5); }
+      ps.push({ endpoint: ep, keys: { p256dh: String(sb.keys.p256dh), auth: String(sb.keys.auth) }, nom: me.nom, r: role === "ceo" ? "" : role, at: Date.now() }); ps = ps.slice(-10); }
     PropertiesService.getScriptProperties().setProperty("PUSH_SUBS", JSON.stringify(ps));
     return { ok: true, n: ps.length };
   }

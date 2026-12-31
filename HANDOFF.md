@@ -3,6 +3,11 @@
 > Donne ce fichier en premier à l'outil : « Lis HANDOFF.md, puis fais [ta demande] ».
 > Langue de travail : français. Le patron s'appelle Wilfried. La boutique est à Ouagadougou (Burkina Faso).
 
+## 31/12 : alertes de la commerciale (v211)
+- Abonnements `r = "sales"` (bouton « Active les alertes » sur son écran Aujourd'hui).
+- `pushCom_` : nouvelle commande du tunnel tout de suite ; `comTick_` : rappel toutes les 10 min (2 h max) tant qu'elle n'a ni envoyé ni noté de réponse ; points à 8 h, 13 h, 17 h.
+- **Code.gs à recoller + nouvelle version**. Le déclencheur `agentTunnel` (5 min) doit exister.
+
 ## 31/12 : Commandes commerciale comme la Direction (v210)
 - `renderOrders` → `renderCases` pour tous ; la commerciale ne voit pas « si tout est livré » ni « Argent qui dort ».
 

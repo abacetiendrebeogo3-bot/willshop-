@@ -2052,7 +2052,7 @@ function renderDay() {
   if (!c) {
     const reste = COM.reduce((s, [k]) => s + n[k], 0), nx = COM.find(([k]) => n[k]);
     const fait = orders.filter(rsToday).length + COM_TACHES.filter(([k]) => comFaite(k)).length;
-    return `<p class="v2-hi">${hello()} 👋</p><p class="v2-sub">${reste ? "Fais dans l'ordre, de haut en bas." : "Tout est fait. Bravo 🎉"}</p>
+    return `${vueCom ? "" : pushBanner()}<p class="v2-hi">${hello()} 👋</p><p class="v2-sub">${reste ? "Fais dans l'ordre, de haut en bas." : "Tout est fait. Bravo 🎉"}</p>
       <div class="com-bar"><i style="width:${fait + reste ? Math.round(fait / (fait + reste) * 100) : 100}%"></i></div>
       ${COM.map(([k, ic, t, d]) => `<button class="v2-card com-row${nx && nx[0] === k ? " next" : ""}" data-com="${k}"><span class="com-ic">${ic}</span><span class="com-t"><b>${t}</b><small>${d}</small></span><span class="com-n${n[k] ? "" : " ok"}">${n[k] || "✓"}</span></button>`).join("")}`;
   }
@@ -4687,7 +4687,7 @@ async function pushCheck() {
     pushState = sub && granted ? "on" : "off";
     // 21/12 : Google peut déclarer l'abonnement expiré (410) alors que le téléphone le garde. À l'ouverture (au plus toutes les 6 h),
     // on refait un abonnement NEUF et on l'envoie au Sheet. Permission déjà donnée sans abonnement : on se réinscrit sans rien demander.
-    if (granted && /^(ceo|driver)$/.test(realRole || role)) {
+    if (granted && /^(ceo|driver|sales)$/.test(realRole || role)) {
       const last = +(localStorage.getItem("ws_pushfresh") || 0);
       if (!sub || Date.now() - last > 6 * 3600000) { if (await pushFresh(reg)) { pushState = "on"; try { localStorage.setItem("ws_pushfresh", String(Date.now())); } catch (e) {} } }
       else api("pushSub", { sub: sub.toJSON() }).catch(() => {});
@@ -4730,7 +4730,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 210; // même numéro que willshop-vN dans sw.js
+const APP_V = 211; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
