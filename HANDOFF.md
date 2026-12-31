@@ -3,6 +3,9 @@
 > Donne ce fichier en premier à l'outil : « Lis HANDOFF.md, puis fais [ta demande] ».
 > Langue de travail : français. Le patron s'appelle Wilfried. La boutique est à Ouagadougou (Burkina Faso).
 
+## 31/12 : Commandes commerciale comme la Direction (v210)
+- `renderOrders` → `renderCases` pour tous ; la commerciale ne voit pas « si tout est livré » ni « Argent qui dort ».
+
 ## 31/12 : Équipe, Modifier et Supprimer (v209)
 - Fiche Équipe : « ✏️ Modifier » (prénom, numéro, code) et « 🗑 Supprimer » (deux touches). Actions Code.gs `setMember` (newNom, tel) et `delMember`.
 - Nom d'un livreur non modifiable ; livreur avec livraisons ou argent en attente non supprimable ; Direction protégée.

@@ -1835,9 +1835,9 @@ function renderCases() {
   const uniq = l => { const vu = new Set(); return l.filter(o => { const k = tel8(o) || "r" + o.row; if (vu.has(k)) return false; vu.add(k); return true; }); }; // un numéro = une carte
   const srt = l => l.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
   const net = uniq(by.liv || []).reduce((n, o) => n + (Number(o.prix) || 0) - (o.livreur && !/wilfried|moi|boss/i.test(o.livreur) ? fraisDef(o) : 0), 0);
-  const card = o => orderCard(o, { task: taskFor(o) });
+  const card = o => orderCard(o, { task: taskFor(o) }), boss = (realRole || role) === "ceo";
   const tile = ([k, ic, t, d, c], i) => { const n = uniq(by[k] || []).length;
-    return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
+    return `<button class="oc-t${i === 0 ? " w" : ""}${k === oCase ? " on" : ""}" style="--c:${c}" data-ocase="${k}"><span><b>${n}</b><span>${ic} ${t}<small>${d}</small></span></span>${i === 0 && boss ? `<span class="oc-m">si tout est livré<strong>${nF(net)}</strong></span>` : ""}</button>`; };
   const cur = O_CASES.find(x => x[0] === oCase) || O_CASES.find(x => x[0] === "conf");
   let liste;
   if (LV[oCase]) { const [t, l] = LV[oCase], ls = l.slice().sort((a, b) => b.livreeLe - a.livreeLe); liste = `<div class="oc-lt" style="color:#2f7d3a">${t} (${ls.length})</div><div class="list grid">${ls.length ? ls.map(card).join("") : empty("Aucune livraison pour le moment.")}</div>`; }
@@ -1846,7 +1846,7 @@ function renderCases() {
   return `<h1>Commandes</h1><div class="oc-s"><input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="🔍 Chercher : numéro, nom, quartier" value="${esc(query)}" aria-label="Chercher un client"></div><div id="ocRes"></div><div id="ocDef"><button class="sm-go" data-sem="1">📅 Voir les 7 prochains jours</button>${blocVerif()}${iaHtml()}
     <div class="oc-ban"><button data-ocase="lj"${oCase === "lj" ? ' class="on"' : ""}><b>${livJ}</b><span>livrée${livJ > 1 ? "s" : ""} aujourd'hui</span></button><button data-ocase="ls"${oCase === "ls" ? ' class="on"' : ""}><b>${livS}</b><span>livrée${livS > 1 ? "s" : ""} cette semaine</span></button></div>
     <div class="oc-g">${O_CASES.map(tile).join("")}</div>
-    ${dortCard()}
+    ${boss ? dortCard() : ""}
     ${liste}<div style="margin-top:18px">${fold}</div></div>`;
 }
 /* 24/12 : recherche de Commandes (Direction), toujours en haut : numéro (même avec des espaces), nom, quartier, produit, livreur, sans les accents.
@@ -1883,7 +1883,7 @@ function rqBind() {
   rqFill(); liens(); return true;
 }
 function renderOrders() {
-  if ((realRole || role) === "ceo") return renderCases();
+  return renderCases(); // 31/12 : la commerciale a le même rangement que la Direction (sans les montants d'argent)
   if (ordersMode !== "all") return renderTodo();
   const q = query.trim().toLowerCase();
   const list = orders.filter(FILTERS[filter][1]).filter(o => !q || [o.tel, o.lieu, o.produit, o.zone, o.livreur].join(" ").toLowerCase().includes(q)).sort((a, b) => (b.date || 0) - (a.date || 0));
@@ -2096,8 +2096,10 @@ function renderVueCom() {
     <div id="vcEcran">${html}</div>`;
   view.querySelectorAll("[data-vc]").forEach(b => b.onclick = () => { if (b.dataset.vc === "x") vueCom = false; else { vueComTab = b.dataset.vc; comCase = null; } window.scrollTo(0, 0); render(); });
   const e = document.getElementById("vcEcran");
-  e.addEventListener("click", ev => { if (ev.target.closest("[data-com],[data-comnext]")) return; if (ev.target.closest("a,button,input,select,summary,[data-open]")) { ev.preventDefault(); ev.stopPropagation(); toast("Tu regardes seulement"); } }, true);
+  e.addEventListener("click", ev => { if (ev.target.closest("[data-com],[data-comnext],[data-ocase],[data-sem],[data-semo],#q")) return; if (ev.target.closest("a,button,input,select,summary,[data-open]")) { ev.preventDefault(); ev.stopPropagation(); toast("Tu regardes seulement"); } }, true);
   bindCom();
+  e.querySelectorAll("[data-ocase]").forEach(b => b.onclick = () => { oCase = b.dataset.ocase; query = ""; render(); });
+  bindSemaine(); rqBind();
 }
 
 /* ---------- Commerciale : accueil, tâches du jour, comptes-rendus ---------- */
@@ -4728,7 +4730,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 209; // même numéro que willshop-vN dans sw.js
+const APP_V = 210; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {
