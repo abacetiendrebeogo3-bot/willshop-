@@ -1,8 +1,8 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kit Barbe complet · WillShop</title>
-<meta name="description" content="Ta barbe ne pousse pas ? Kit Barbe complet (shampoing + huile + baume) à 6 500 F. Livraison offerte à Ouaga, tu paies à la réception.">
-<meta property="og:title" content="Kit Barbe complet · 6 500 F">
+<meta name="description" content="Ta barbe ne pousse pas ? Kit Barbe complet (shampoing + huile + baume) à 8 000 F. Livraison offerte à Ouaga, tu paies à la réception.">
+<meta property="og:title" content="Kit Barbe complet · 8 000 F">
 <meta property="og:description" content="Barbe pleine en 3 semaines. Livraison offerte à Ouaga, tu paies à la réception.">
 <meta property="og:image" content="https://willshop-app.vercel.app/media/kit-barbe/kit.jpg">
 <script>
@@ -366,6 +366,45 @@ body.drb-on{background:#EFEADD!important}
 #drb .kbh .p2,#drb .kbh .p4{animation-name:kglideR!important}
 @keyframes kglideR{0%{opacity:0;transform:translateX(115vw) skewX(8deg)}60%{opacity:1}82%{transform:translateX(-8px) skewX(-2deg)}100%{opacity:1;transform:none}}
 @keyframes kglide{0%{opacity:0;transform:translateX(-115vw) skewX(-8deg)}60%{opacity:1}82%{transform:translateX(8px) skewX(2deg)}100%{opacity:1;transform:none}}
+#drb .otag{position:absolute;top:-10px;left:12px;background:var(--green);color:#fff;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:99px}
+#drb #dock.offres{display:block;max-height:86%;padding-top:14px}
+#drb .liste{display:flex;flex-direction:column;gap:12px;margin-bottom:10px}
+#drb .liste .of{position:relative;cursor:pointer;display:block;width:100%;background:#fff;border:2px solid var(--line);border-radius:16px;padding:9px 12px;text-align:left;font-family:'DM Sans',sans-serif;color:var(--ink)}
+#drb .liste .of.best{border-color:var(--green);padding-top:13px}
+#drb .liste .of.sel{background:var(--soft);border-color:var(--green);box-shadow:0 0 0 3px #FCD116}
+#drb .liste .pics{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+#drb .liste .pics img{width:46px;height:52px;object-fit:contain;border-radius:10px;background:#fff}
+#drb .liste .pics i{font-style:normal;font-size:18px}
+#drb .liste .best .pics img{height:62px;width:54px}
+#drb .bas{display:flex;align-items:center;gap:8px}#drb .bas .tx{flex:1}
+#drb .bas b{display:block;font-size:16px}#drb .bas small{display:block;font-size:12px;color:var(--mut)}
+#drb .bas em{font-style:normal;font:800 21px 'Bricolage Grotesque',sans-serif;color:var(--red);white-space:nowrap}
+#drb p.bot{margin:8px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
+@media (max-height:700px){#drb .liste{gap:10px}#drb .liste .of{padding:6px 10px}#drb .liste .of.best{padding-top:10px}#drb .liste .pics{margin-bottom:2px}#drb .liste .pics img{height:36px;width:36px}#drb .liste .best .pics img{height:42px;width:40px}#drb .bas small{font-size:11px}}
+#drb .bx{width:88%;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;text-align:center}
+#drb .bx h4{margin:0 0 8px;font-size:16px;color:var(--green)}
+#drb .bx .bar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden}
+#drb .bx .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),#2DB55D);border-radius:99px;transition:width .6s cubic-bezier(.2,1.4,.4,1)}
+#drb .bx.fini .bar i{background:#FCD116}
+#drb .bx .cnt{font-size:13px;color:var(--mut);margin-top:4px}#drb .bx .cnt b{color:var(--ink);font-size:15px}
+#drb .bx .scene{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-top:6px}#drb .bx.fini .colis{display:none}
+#drb .bx .colis{position:relative;width:104px;height:66px;border:0;background:none;padding:0;cursor:pointer;margin-top:4px}
+#drb .bx .corps{position:absolute;left:4px;right:4px;bottom:0;height:52px;border-radius:0 0 10px 10px;background:#C98F52;color:#fff;font:800 13px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 12px rgba(0,0,0,.18)}
+#drb .bx .lid{position:absolute;left:0;right:0;top:0;height:18px;border-radius:5px;background:#A8713A;transform-origin:left bottom;transition:transform .35s}
+#drb .bx .colis.open .lid{transform:translateY(12px) scaleY(.5);background:#7A4E22}
+#drb .bx .colis:not(.open){animation:secoue 1.4s ease-in-out infinite}
+#drb .bx .colis.go{animation:secoue .35s ease-in-out}
+#drb .bx .tap{font:800 14px 'DM Sans',sans-serif;margin:8px 0}
+#drb .bx .cf{position:absolute;top:70%;font-size:24px;--x:0px;animation:cfUp 1.3s ease-out forwards}
+@keyframes secoue{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-6deg)}80%{transform:rotate(6deg)}90%{transform:rotate(-3deg)}}
+#drb .bx .lst{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#drb .bx .lg{display:flex;align-items:center;gap:8px;text-align:left;background:var(--soft);border-radius:12px;padding:6px 8px;animation:gauche .6s cubic-bezier(.2,1.2,.4,1) both}
+#drb .bx .lg.l1{margin-left:8px}#drb .bx .lg.l2{margin-left:16px}
+#drb .bx .lg>i{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font:800 14px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center}
+#drb .bx .lg img{flex:none;width:36px;height:42px;object-fit:contain}
+#drb .bx .lg b{display:block;font-size:14px}#drb .bx .lg small{display:block;font-size:11.5px;color:var(--mut);line-height:1.3}
+@keyframes gauche{0%{opacity:0;transform:translateX(-120%)}100%{opacity:1;transform:none}}
+#drb .bx.use .lg b{font-size:17px}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -373,7 +412,6 @@ body.drb-on{background:#EFEADD!important}
 <div class="who" style="flex:1"><b>Moussa · WillShop</b><span><i class="dot"></i>Conseiller barbe · en ligne</span></div>
 <div class="prog" id="prog" style="width:0"></div>
 </header>
-<div class="urg" id="urg"><div class="tk fixe"><span>🔥 Promo finit aujourd’hui · ⚠️ Stock limité</span></div></div>
 <div id="chat"></div>
 <div id="dock"></div>
 </div></div>
@@ -505,10 +543,7 @@ if (f) f(custom ? "trackCustom" : "track", ev, data || {});
 } catch (e) {}
 }
 var S = { qty: 1 };
-var PRIX = { ouaga: [6500], ville: [7500] };
-var PROD_PRIX = [6500];
 function fmt(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " F"; }
-function total() { return PRIX[S.zone][S.qty - 1] + (S.zone === "ouaga" ? (S.fee || 0) : 0); }
 
 /* Étape 1 : intérêt */
 var M = "https://willshop-app.vercel.app/media/kit-barbe/";
@@ -516,7 +551,7 @@ var INTRO_ASK = null;
 function start() {
 S = { qty: 1 };
 track("Arrivée");
-px("ViewContent", { content_name: "Kit Barbe", value: 6500, currency: "XOF" });
+px("ViewContent", { content_name: "Kit Barbe", value: 8000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
 var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.4 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
@@ -614,23 +649,64 @@ goal.classList.add("open"); hint.textContent = HINT[3]; hint.style.animation = "
 try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 var pic = c.querySelector(".pic");
 ["🎉", "✨", "🔥", "👏", "✨", "🎉"].forEach(function (e, i) { var f = document.createElement("span"); f.className = "cf"; f.textContent = e; f.style.left = (15 + i * 14) + "%"; f.style.top = "60%"; f.style.setProperty("--x", ((i - 2.5) * 14) + "px"); f.style.animationDelay = (i * 0.06) + "s"; pic.appendChild(f); setTimeout(function () { f.remove(); }, 1600); });
-setTimeout(function () { bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); zone(); }); }, 1400);
+setTimeout(function () { bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); }, 1400);
 }
 rg.addEventListener("input", function () { set(+rg.value, true); });
 set(0);
 /* si le client ne touche pas en 15 s, on continue quand même */
-setTimeout(function () { if (!went) { went = true; bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); zone(); }); } }, 15000);
+setTimeout(function () { if (!went) { went = true; bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); } }, 15000);
 });
+}
+function contenu() {
+var P = [["huile", "Huile de pousse", "Elle aide ta barbe à pousser"], ["shampoing", "Shampoing", "Il lave ta barbe"], ["baume", "Baume", "Ta barbe devient douce"]];
+var h = '<div class="bx"><h4>📦 Voici ce que tu vas recevoir</h4><div class="bar"><i></i></div><div class="cnt">Ton kit se remplit : <b>0/3</b></div><div class="lst"></div><div class="scene"><button class="colis" aria-label="Ouvrir le colis"><span class="lid"></span><span class="corps">WillShop</span></button></div><div class="tap">👆 Touche le colis</div></div>';
+bot([{ card: h }], function () {
+var all = chat.querySelectorAll(".bx"), c = all[all.length - 1];
+var colis = c.querySelector(".colis"), lst = c.querySelector(".lst"), bar = c.querySelector(".bar i"), num = c.querySelector(".cnt b"), tap = c.querySelector(".tap");
+var n = 0, busy = false, auto;
+function arme() { clearTimeout(auto); auto = setTimeout(ouvrir, 12000); }
+function ouvrir() {
+if (busy || n >= 3 || !c.isConnected) return;
+busy = true; clearTimeout(auto);
+var p = P[n];
+colis.classList.remove("go"); void colis.offsetWidth; colis.classList.add("go", "open");
+lst.insertAdjacentHTML("beforeend", '<div class="lg l' + n + '"><i>' + (n + 1) + '</i><img src="' + M + p[0] + '.jpg" alt=""><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></div>');
+scroll();
+try { navigator.vibrate && navigator.vibrate(n === 2 ? [60, 60, 120] : 40); } catch (e) {}
+n++;
+bar.style.width = (n * 100 / 3) + "%"; num.textContent = n + "/3";
+if (n < 3) { tap.textContent = "👆 Touche encore"; setTimeout(function () { busy = false; }, 500); arme(); return; }
+c.classList.add("fini"); tap.textContent = "✅ Ton kit est complet";
+["🎉", "✨", "🔥", "👏", "✨", "🎉"].forEach(function (e, i) { var f = document.createElement("span"); f.className = "cf"; f.textContent = e; f.style.left = (8 + i * 16) + "%"; f.style.animationDelay = (i * 0.06) + "s"; c.querySelector(".scene").appendChild(f); setTimeout(function () { f.remove(); }, 1800); });
+setTimeout(utiliser, 2200);
+}
+colis.onclick = ouvrir; arme(); scroll();
+});
+}
+function utiliser() {
+var g = [["shampoing", "Lave", "avec le shampoing"], ["huile", "Masse", "avec l’huile"], ["baume", "Coiffe", "avec le baume"]];
+var h = '<div class="bx use"><h4>🪮 Comment l’utiliser</h4><div class="lst">' + g.map(function (x, i) { return '<div class="lg" style="animation-delay:' + (0.2 + i * 0.6) + 's"><i>' + (i + 1) + '</i><img src="' + M + x[0] + '.jpg" alt=""><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></div>'; }).join("") + '</div></div>';
+bot([{ card: h }], function () { setTimeout(function () { bot(["💬 Et on te suit sur WhatsApp."], function () { setTimeout(zone, 700); }); }, 2600); });
 }
 function zone() {
 prog(45);
-bot(["Tu es où ?"], function () {
-ask(["À Ouaga", "Autre ville"], function (a) {
+bot(["Tu es où ?"], ouOu);
+}
+var FAQ = [["Ça a des effets secondaires ?", "Teste d’abord un peu sur la peau. Si ça gratte ou rougit, arrête."], ["Je vois le résultat quand ?", "Ça dépend de chacun. Utilise chaque jour."], ["Je paie quand ?", "À Ouaga : quand tu reçois ton colis. Autre ville : après la vidéo de ton kit."], ["Et si un produit est cassé ?", "On te le remplace."]];
+function faq() {
+ask(FAQ.map(function (x) { return x[0]; }).concat(["↩ Continuer"]), function (q) {
+var r = FAQ.filter(function (x) { return x[0] === q; })[0];
+if (!r) return ouOu();
+bot([r[1]], ouOu);
+}, "faq");
+}
+function ouOu() {
+ask(["À Ouaga", "Autre ville", "❓ J’ai une question"], function (a) {
+if (/question/i.test(a)) return faq();
 S.zone = a === "À Ouaga" ? "ouaga" : "ville";
 px("VilleChoisie", { zone: S.zone }, true);
 track("Ville");
 lieuStep();
-});
 });
 }
 
@@ -666,19 +742,12 @@ S.day = a; track("Jour"); phoneStep();
 }, "");
 });
 }
-var JOUR_TXT = {};
 function jourOuaga() {
 var soir = new Date().getUTCHours() >= 18; /* heure de Ouaga */
-var A = soir ? "Demain matin 🎁 Livraison gratuite" : "Aujourd’hui 🎁 Livraison gratuite";
-var B = soir ? "Après-demain (+1 000 F)" : "Demain (+1 000 F)";
-JOUR_TXT[A] = soir ? "Demain matin" : "Aujourd’hui";
-JOUR_TXT[B] = soir ? "Après-demain" : "Demain";
-bot([soir ? "On te livre <b>demain matin</b>, à la première tournée 🚀<br>🎁 Livraison <b>gratuite</b> seulement pour la tournée de demain matin." : "On peut te livrer <b>aujourd’hui</b> 🚀<br>🎁 Livraison <b>gratuite</b> seulement si c’est aujourd’hui."], function () {
-ask([A, B], function (a) {
-S.day = JOUR_TXT[a]; S.fee = a === A ? 0 : 1000;
-track("Jour"); phoneStep();
-}, "jr");
-var b = dock.querySelectorAll(".opt"); if (b.length > 1) b[1].classList.add("ask");
+var A = soir ? "Demain matin" : "Aujourd’hui";
+var B = soir ? "Après-demain" : "Demain";
+bot(["On te livre quel jour ?<br>🎁 Livraison <b>offerte</b> à Ouaga.<br>✓ Tu paies quand tu reçois."], function () {
+ask([A, B], function (a) { S.day = a; track("Jour"); phoneStep(); }, "jr");
 });
 }
 function autreJour() {
@@ -690,68 +759,51 @@ ask(L, function (j) { S.day = j; track("Jour"); phoneStep(); }, "days");
 }
 
 /* Étape 3 */
+/* Les 3 offres : n = nom client, p = prix, sku = nom envoyé au Sheet (« Kit Barbe » dedans = le kit sort du stock) */
+var OF = [{ n: "Pack Premium (kit + tondeuse)", p: 10700, sku: "Kit Barbe + tondeuse" }, { n: "Kit Barbe complet", p: 8000, sku: "Kit Barbe" }, { n: "Huile de pousse seule", p: 5300, sku: "Huile barbe seule" }];
 function offre() {
 prog(80);
 var ouaga = S.zone === "ouaga";
-var msg = ouaga
-? "Parfait, on te livre à " + esc(S.lieu) + " " + S.day.toLowerCase() + ". " + (S.fee ? "Livraison : <b>1 000 F</b>." : "🎁 <b>Livraison gratuite</b>.") + " Tu paies à la livraison."
-: "Pas de souci, on t’expédie ton kit à " + esc(S.lieu) + " " + S.day.toLowerCase() + " (expédition <b>1 000 F</b>).<br>Pour ta confiance : on t’envoie d’abord une <b>vidéo de ton kit avec ton prénom</b>, tu paies par Mobile Money, puis on t’envoie la <b>photo du reçu</b> du transport.";
 px("OffreVue", { zone: S.zone }, true);
 track("Offre vue");
-bot([msg], function () {
-dock.className = "";
-dock.innerHTML = '<div class="form">' +
-'<div class="qty"><div class="qbtn sel one"><span class="pbadge">★ COMPLET</span><b>Kit Barbe complet</b><em>6 500 F</em><small>Huile de pousse + shampoing + baume barbe</small></div></div>' +
-'<div class="note">' + (ouaga
-? (S.fee ? "🚚 Livraison 1 000 F" : "🎁 <b>Livraison gratuite</b>") + "<br>✓ Tu paies à la livraison"
-: "📹 Vidéo de ton kit avant de payer<br>🧾 Reçu du transport envoyé sur WhatsApp") + '</div>' +
-'<div class="recu" id="recu">' + recu() + '</div>' +
-'<button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt">Commander · ' + fmt(total()) + '</span></button>' +
-'</div>';
+bot([ouaga ? "Choisis ton offre 👇" : "Choisis ton offre 👇<br><small>Expédition : 1 000 F</small>"], function () {
+var img = function (n) { return '<img src="' + M + n + '.jpg" alt="">'; };
+var ic = function (e) { return '<i>' + e + '</i>'; };
+var box = function (i, cls, tag, pics, titre, ligne) { return '<button class="of ' + cls + '" data-i="' + i + '">' + (tag ? '<span class="otag">' + tag + '</span>' : '') + '<span class="pics">' + pics + '</span><span class="bas"><span class="tx"><b>' + titre + '</b><small>' + ligne + '</small></span><em>' + fmt(OF[i].p) + '</em></span></button>'; };
+dock.className = "offres";
+dock.innerHTML = '<div class="liste">' +
+box(0, "", "", img("kit") + ic("➕") + ic("✂️"), "Pack Premium", "Kit complet + tondeuse") +
+box(1, "best", "⭐ CONSEILLÉ", img("huile") + img("shampoing") + img("baume"), "Kit complet", "Shampoing + huile + baume") +
+box(2, "", "", img("huile"), "Huile seule", "1 produit") +
+'</div><button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt"></span></button><p class="bot" id="bot"></p>';
+dock.querySelectorAll(".of").forEach(function (o) { o.onclick = function () { choisir(+o.dataset.i); }; });
+choisir(1);
 scroll();
 });
 }
-var PRODUIT = 6500; function prodPrix() { return PROD_PRIX[S.qty - 1]; }
-function kits() { return "Kit Barbe complet"; }
-function setQty(n) { S.qty = n; document.querySelectorAll('#drb .qty .qbtn').forEach(function (b, i) { b.classList.toggle('sel', i === n - 1); }); document.getElementById('recu').innerHTML = recu(); document.getElementById('gotxt').textContent = 'Commander · ' + fmt(total()); }
-function recu() {
-var liv = total() - prodPrix();
-return '<div><span>' + kits() + ' (3 produits)</span><span>' + fmt(prodPrix()) + '</span></div>' +
-'<div><span>' + (S.zone === "ouaga" ? "Livraison à " : "Expédition à ") + esc(S.lieu) + '</span><span>' + (liv ? "+ " + fmt(liv) : "🎁 Gratuite") + '</span></div>' +
-'<div class="tot"><span>Total à payer</span><span>' + fmt(total()) + '</span></div>';
+function choisir(i) {
+S.of = i;
+dock.querySelectorAll(".of").forEach(function (o) { o.classList.toggle("sel", +o.dataset.i === i); });
+document.getElementById("gotxt").textContent = "Commander · " + fmt(total());
+document.getElementById("bot").textContent = S.zone === "ouaga" ? "✓ Tu paies à la livraison" : "✓ Vidéo de ton kit avant de payer";
 }
+function off() { return OF[S.of] || OF[1]; }
+function kits() { return off().n; }
+function total() { return off().p + (S.zone === "ouaga" ? 0 : 1000); }
 function waOrder() {
 var j = S.day.toLowerCase();
-var pb = S.pb ? " " + S.pb + "." : "";
 var t = S.zone === "ouaga"
-? "Bonjour WillShop, je veux le Kit Barbe complet (" + fmt(total()) + (S.fee ? ", livraison 1 000 F comprise" : ", livraison offerte") + "), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "." + pb
-: "Bonjour WillShop, je veux le Kit Barbe complet (" + fmt(prodPrix()) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + ". Envoyez-moi la vidéo du kit pour que je paie." + pb;
+? "Bonjour WillShop, je veux : " + kits() + " (" + fmt(total()) + ", livraison offerte), livraison " + j + ". Je suis à Ouaga. Mon quartier : " + S.lieu + ". Mon numéro : " + S.tel + "."
+: "Bonjour WillShop, je veux : " + kits() + " (" + fmt(off().p) + " + 1 000 F expédition = " + fmt(total()) + "), envoi " + j + ". Je suis à " + S.lieu + ". Mon numéro : " + S.tel + ". Envoyez-moi la vidéo pour que je paie.";
 return "https://api.whatsapp.com/send?phone=" + WA + "&text=" + encodeURIComponent(t);
 }
 function goWA(url) { try { window.top.location.href = url; } catch (e) { window.location.href = url; } }
 var ESSAI = /\/essai\//.test(location.pathname) || /[?&]test/.test(location.search);
-/* Compte à rebours promo (heure de Ouaga = UTC) */
-var STOCK_OFFRES = 6; /* à mettre à jour quand le stock change */
-var PROMO_FIN = (function () { var n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 23, 59, 59); })();
-(function cd() {
-var els = document.querySelectorAll("#urg .cd");
-document.querySelectorAll("#urg .stk").forEach(function (x) { x.textContent = STOCK_OFFRES; });
-if (!els.length) return;
-function z(n) { return (n < 10 ? "0" : "") + n; }
-function tick() {
-var r = Math.floor((PROMO_FIN - Date.now()) / 1000);
-if (r <= 0) { PROMO_FIN += 86400000; r = Math.floor((PROMO_FIN - Date.now()) / 1000); }
-var j = Math.floor(r / 86400), h = Math.floor(r % 86400 / 3600), m = Math.floor(r % 3600 / 60), sec = r % 60;
-var t = (j ? j + "j " : "") + z(h) + ":" + z(m) + ":" + z(sec); els.forEach(function (x) { x.textContent = t; });
-setTimeout(tick, 1000);
-}
-tick();
-})();
 var SHEET = "https://script.google.com/macros/s/AKfycbxIaukPzsovSA39TKZa9FsETNUr4nGKl7N0KAHO2qWSqP1bmPygGyc98NEeLXJ06JEV/exec";
 function logSheet() {
 if (ESSAI) return;
 try {
-var d = JSON.stringify({ type: "order", sid: SID, produit: "Kit Barbe", qte: S.qty, prix: total(), zone: S.zone === "ouaga" ? "Ouaga" : "Autre ville", lieu: S.lieu, tel: S.tel, jour: S.day });
+var d = JSON.stringify({ type: "order", sid: SID, produit: off().sku, qte: S.qty, prix: total(), zone: S.zone === "ouaga" ? "Ouaga" : "Autre ville", lieu: S.lieu, tel: S.tel, jour: S.day });
 if (!(navigator.sendBeacon && navigator.sendBeacon(SHEET, d))) fetch(SHEET, { method: "POST", mode: "no-cors", body: d, keepalive: true });
 } catch (e) {}
 }

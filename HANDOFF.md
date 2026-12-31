@@ -597,3 +597,9 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 ## 29/12 — Messages clients dans WhatsApp Business (sw v207, Apps Script inchangé)
 - Android : les boutons WhatsApp de l'app et les liens courts (`api/r.js`, `r/`) ouvrent WhatsApp Business (`package=com.whatsapp.w4b`). S'il n'est pas installé : WhatsApp normal.
 - iPhone / ordinateur : c'est l'appareil qui choisit. Les tunnels (messages des clients vers nous) n'ont pas changé.
+
+## 31/12 — Tunnel Kit Barbe à 3 offres (kit-barbe/index.html)
+- Huile seule 5 300 F, Kit complet 8 000 F (conseillé), Pack Premium (kit + tondeuse) 10 700 F. Livraison offerte à Ouaga quel que soit le jour ; autre ville + 1 000 F.
+- Barre « Promo / stock limité » enlevée. Pas de peigne offert (pas en stock).
+- Noms envoyés au Sheet : « Kit Barbe », « Kit Barbe + tondeuse », « Huile barbe seule ». Le pack sort 1 Kit Barbe du stock, la tondeuse n'est pas comptée. L'huile seule n'est reliée ni au stock ni aux caisses tant qu'elle n'est pas ajoutée dans Stock et Reglages.
+- `build_kit_barbe.py` est dépassé : modifier la page directement.
