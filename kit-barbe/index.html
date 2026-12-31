@@ -397,14 +397,51 @@ body.drb-on{background:#EFEADD!important}
 #drb .bx .tap{font:800 14px 'DM Sans',sans-serif;margin:8px 0}
 #drb .bx .cf{position:absolute;top:70%;font-size:24px;--x:0px;animation:cfUp 1.3s ease-out forwards}
 @keyframes secoue{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-6deg)}80%{transform:rotate(6deg)}90%{transform:rotate(-3deg)}}
-#drb .bx .lst{display:flex;flex-direction:column;gap:6px;margin-top:8px}
-#drb .bx .lg{display:flex;align-items:center;gap:8px;text-align:left;background:var(--soft);border-radius:12px;padding:6px 8px;animation:gauche .6s cubic-bezier(.2,1.2,.4,1) both}
-#drb .bx .lg.l1{margin-left:8px}#drb .bx .lg.l2{margin-left:16px}
-#drb .bx .lg>i{font-style:normal;flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font:800 14px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center}
-#drb .bx .lg img{flex:none;width:36px;height:42px;object-fit:contain}
-#drb .bx .lg b{display:block;font-size:14px}#drb .bx .lg small{display:block;font-size:11.5px;color:var(--mut);line-height:1.3}
+#drb .row.rescen .bx{width:100%;padding:12px 8px}
+#drb .bx .lst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+#drb .bx .lg{text-align:center;background:var(--soft);border-radius:12px;padding:8px 5px 9px;animation:gauche .6s cubic-bezier(.2,1.2,.4,1) both}
+#drb .bx .lg .im{position:relative;margin-bottom:14px}
+#drb .bx .lg img{display:block;width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px;padding:2px}
+#drb .bx .lg i{position:absolute;left:50%;bottom:-11px;margin-left:-13px;font-style:normal;width:26px;height:26px;border-radius:50%;background:var(--green);border:2px solid #fff;color:#fff;font:800 13px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center}
+#drb .bx .lg b{display:block;font-size:14px;line-height:1.2;color:var(--deep)}#drb .bx .lg small{display:block;margin-top:2px;font-size:12px;color:var(--mut);line-height:1.25}
 @keyframes gauche{0%{opacity:0;transform:translateX(-120%)}100%{opacity:1;transform:none}}
-#drb .bx.use .lg b{font-size:17px}
+#drb .ug{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:#fff;border:1.5px solid var(--goldl);border-radius:18px;padding:8px;box-shadow:0 8px 20px rgba(19,34,26,.10);overflow:hidden}
+#drb .ug .g{text-align:center;animation:gauche .6s cubic-bezier(.2,1.2,.4,1) both}
+#drb .ug .im{position:relative;margin-bottom:12px}
+#drb .ug img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:80% 50%;border-radius:12px;cursor:zoom-in}
+#drb .ug i{position:absolute;left:50%;bottom:-11px;margin-left:-13px;width:26px;height:26px;border-radius:50%;background:var(--green);border:2px solid #fff;color:#fff;font:800 13px 'DM Sans',sans-serif;display:flex;align-items:center;justify-content:center}
+#drb .ug b{display:block;font-size:16px;color:var(--deep);line-height:1.2}#drb .ug span{display:block;font-size:12.5px;line-height:1.25;color:var(--mut)}
+#drb .ug small{grid-column:1/-1;text-align:center;font-size:11px;color:var(--mut)}
+
+/* ===== Tout à l'horizontale (31/12) ===== */
+#drb .sld .cap{min-height:0;text-align:center}#drb .sld .cap span{display:none}
+#zoom{flex-direction:column;gap:12px}#zoom::after{content:attr(data-cap);color:#fff;font:600 14px 'DM Sans',sans-serif;text-align:center}
+#drb .ben::after{content:"🔍 Touche pour voir";grid-column:1/-1;text-align:center;font-size:11.5px;color:var(--mut)}
+#drb .row.rescen .ben{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;max-width:100%;padding:8px}
+#drb .ben .bi:nth-child(3){grid-column:auto}
+#drb .ben .bi img,#drb .ben .bi:nth-child(3) img{height:auto;aspect-ratio:3/4;object-fit:cover;object-position:center}
+#drb .ben .bi span{font-size:13px;padding:8px 4px 10px}
+#drb .ben .bi .ill{left:4px;top:4px;font-size:8.5px;padding:1px 4px}
+#drb .ben .bi em{top:auto;bottom:auto;right:4px;top:4px;width:18px;height:18px;font-size:11px}
+#drb .ben .bi .im b{font-size:9px;padding:1px 5px;bottom:4px}
+#drb .ben .bi .im .av{left:4px;width:auto;height:auto;border-radius:5px}#drb .ben .bi .im .ap{right:4px}
+#drb .liste{flex-direction:row;align-items:stretch;gap:7px}
+#drb .liste .of,#drb .liste .of.best{flex:1 1 0;min-width:0;display:flex;flex-direction:column;padding:14px 5px 10px;text-align:center}
+#drb .liste .of.best{flex-grow:1.12}
+#drb .liste .pics{justify-content:center;gap:2px;height:62px;margin:0 0 6px}
+#drb .liste .pics img{width:44px;height:54px;border-radius:6px}
+#drb .liste .best .pics img{width:auto;flex:1 1 0;min-width:0;height:56px}
+#drb .liste .pics i{font-size:14px}
+#drb .liste .pics img[src*="tondeuse"]{width:24px;height:62px}#drb .liste .pics img[src$="/kit.jpg"]{flex:0 1 46px;min-width:0}
+#drb .liste .bas{flex:1;flex-direction:column;gap:6px}
+#drb .liste .bas b{font-size:14.5px;line-height:1.15}#drb .liste .bas small{font-size:11.5px;line-height:1.25;margin-top:3px}
+#drb .liste .bas em{font-size:18px}
+#drb .offres .otag{left:50%;transform:translateX(-50%);font-size:10px;padding:3px 8px;white-space:nowrap}
+#dock.jr .opt{flex:1 1 40%}
+#dock.trois{flex-wrap:nowrap;gap:7px}#dock.trois .yourturn{display:none}#dock.trois .opt{flex:1 1 0;min-width:0;font-size:14px;padding:8px 4px}#dock.trois .opt.main::after{right:4px}
+#drb .form.ligne{flex-direction:row;flex-wrap:wrap;gap:8px;padding:12px}
+#drb .form.ligne .fld{flex:1 1 0;min-width:0}#drb .form.ligne .cta{flex:none;width:auto;min-height:52px;padding:0 16px;font-size:16px}
+#drb .form.ligne .note{flex:1 1 100%}
 </style>
 <div id="drb"><div class="app">
 <header>
@@ -522,10 +559,10 @@ speak(m, row, function () { setTimeout(next, 250); });
 function me(text) { add('<div class="row me"><div class="bub">' + esc(text) + "</div></div>"); }
 function ask(opts, cb, cls) {
 dock.className = cls || "";
-dock.innerHTML = '<div class="yourturn"><span>👇</span> À toi de choisir</div>';
+dock.innerHTML = '<div class="yourturn"><span>👇</span> Choisis</div>';
 opts.forEach(function (o, i) {
 var b = document.createElement("button");
-b.className = "opt" + (/question/i.test(o) ? " ask" : (i === 0 && opts.length <= 3 && !cls ? " main" : ""));
+b.className = "opt" + (/question/i.test(o) ? " ask" : (i === 0 && opts.length <= 3 && (!cls || cls === "trois") ? " main" : ""));
 b.style.animationDelay = (0.15 + i * 0.12) + "s, " + (1.2 + i * 0.6) + "s";
 b.textContent = o;
 b.onclick = function () { dock.innerHTML = ""; me(o); setTimeout(function () { cb(o); }, 250); };
@@ -555,7 +592,7 @@ px("ViewContent", { content_name: "Kit Barbe", value: 8000, currency: "XOF" });
 chat.innerHTML = ""; dock.innerHTML = ""; prog(10);
 var ST = "https://willshop-app.vercel.app/media/kit-barbe/kit.jpg";
 var q = ["Tu", "es", "intéressé", "?"].map(function (w, i) { return '<span style="animation-delay:' + (2.4 + i * 0.08).toFixed(2) + 's">' + w + '</span>'; }).join(" ");
-add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div></div><i class="glass"></i></div><div class="hpr hval"><b>Ta barbe pleine en 3 produits</b><small>aide à pousser · remplit les trous</small><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
+add('<div class="row hrow"><div class="hero kbh"><div class="aft"><div class="vitre"><div class="drop"><div class="pd p1"><img src="' + M + 'shampoing.jpg" alt="Shampoing barbe"><span>Shampoing</span></div><div class="pd p3"><img src="' + M + 'baume.jpg" alt="Baume barbe"><span>Baume</span></div><div class="pd p2"><img src="' + M + 'huile.jpg" alt="Huile de pousse"><span>Huile</span></div></div><i class="glass"></i></div><div class="hpr hval"><b>Ta barbe pleine en 3 produits</b><i class="ln"></i></div><div class="hq">' + q + '</div></div></div></div>');
 INTRO_ASK = function () {
 ask(["Oui ✅", "Non"], function (a) {
 if (a === "Non") { track("Étape 1", { veut: "Non" }); return other(); }
@@ -572,14 +609,18 @@ setTimeout(INTRO_ASK, 1200);
 }
 /* Étape 2 : ce que fait le produit (4 points animés gauche / droite) */
 /* Résultats : mettre le nom de l’image envoyée par Wilfried (dans media/kit-barbe/) à la place de "" */
-var RES = [["res-pousse.jpg", "Ta barbe <b>pousse</b>"], ["res-trous.jpg", "Les <b>trous</b> se remplissent"], ["res-pleine.jpg", "Barbe <b>pleine</b> et <b>séduisante</b> 😍"]];
+var RES = [["res-pousse.jpg", "Ça <b>pousse</b>"], ["res-trous.jpg", "Trous <b>remplis</b>"], ["res-pleine.jpg", "Barbe <b>pleine</b> 😍"]];
+/* Toucher une photo = la voir en grand */
+function agrandir(imgs, cap) {
+imgs.forEach(function (m) { m.style.cursor = "zoom-in"; m.onclick = function () { var z = document.getElementById("zoom"); z.setAttribute("aria-label", m.alt); z.setAttribute("data-cap", cap); z.firstChild.src = m.src; z.firstChild.alt = m.alt; z.style.display = "flex"; }; });
+}
 function bienfaits() {
 prog(28);
 S.pb = "";
 var h = '<div class="ben">' + RES.map(function (x, i) { var d = (0.3 + i * 0.6).toFixed(2) + "s"; return '<div class="bi ' + (i % 2 ? "r" : "l") + '" style="animation-delay:' + d + '"><div class="im"><img src="' + M + x[0] + '" alt="Barbe avant et après"><b class="av">Avant</b><b class="ap">Après</b></div><small class="ill">Illustration</small><span>' + x[1] + '</span><em style="animation-delay:' + (0.7 + i * 0.6).toFixed(2) + 's">✔</em></div>'; }).join("") + "</div>";
 bot(["Résultat en 3 semaines 👇", { card: h }], function () {
-var rr = chat.querySelectorAll(".ben"); if (rr.length) rr[rr.length - 1].parentNode.classList.add("rescen");
-setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(34); semaines(); }, 2300);
+var rr = chat.querySelectorAll(".ben"); if (rr.length) { var der = rr[rr.length - 1]; der.parentNode.classList.add("rescen"); agrandir(der.querySelectorAll("img"), "Avant à gauche, après à droite · Illustration"); }
+setTimeout(function () { track("Veut le produit", { veut: "Oui" }); prog(34); semaines(); }, 3500);
 });
 }
 
@@ -598,9 +639,9 @@ send({ type: "visit", step: step, veut: (data && data.veut) || "", zone: S.zone 
 }
 function phoneStep() {
 prog(72);
-bot([S.zone === "ouaga" ? "Écris ton numéro 👇" : "Écris ton numéro WhatsApp 👇"], function () {
+bot([S.zone === "ouaga" ? "Ton numéro ?" : "Ton numéro WhatsApp ?"], function () {
 dock.className = "";
-dock.innerHTML = '<div class="form"><input class="fld" id="ftel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ton numéro (ex : 70 12 34 56)" aria-label="Ton numéro WhatsApp"><button class="cta" id="telok" onclick="telOk()">Continuer</button><div class="note" style="text-align:center">🔒 Seulement pour la livraison. Pas de pub.</div></div>';
+dock.innerHTML = '<div class="form ligne"><input class="fld" id="ftel" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Ex : 70 12 34 56" aria-label="Ton numéro WhatsApp"><button class="cta" id="telok" onclick="telOk()">OK</button><div class="note" style="text-align:center">🔒 Juste pour la livraison</div></div>';
 var t = document.getElementById("ftel");
 t.addEventListener("keydown", function (e) { if (e.key === "Enter") telOk(); });
 t.addEventListener("focus", function () { setTimeout(function () { t.scrollIntoView({ block: "center" }); }, 300); });
@@ -623,18 +664,18 @@ setTimeout(offre, 250);
 /* Comment le kit travaille : curseur Semaine 0 -> Semaine 3 */
 var SEMIMG = [M + "sem0.jpg", M + "sem1.jpg", M + "sem2.jpg", M + "sem3.jpg"];
 var SEMTX = [
-["Avant le kit", "La barbe pousse en trous, les joues restent vides."],
-["Semaine 1 – On nettoie et on nourrit", "La peau est propre, la barbe devient plus douce."],
-["Semaine 2 – Les racines se réveillent", "Des petits poils fins sortent dans les zones vides."],
-["Semaine 3 – Les trous se remplissent", "La barbe paraît plus fournie. Tu continues chaque jour."]
+["Avant", ""],
+["On nettoie", ""],
+["Ça commence", ""],
+["Les trous se remplissent", ""]
 ];
 function semaines() {
-var h = '<div class="sld" style="position:relative"><h4>📅 Ta barbe, semaine après semaine</h4><div class="pic">' + SEMIMG.map(function (u, i) { return '<img src="' + u + '" alt="Barbe semaine ' + i + '" style="opacity:' + (i ? 0 : 1) + '">'; }).join("") + '<span class="wk">Avant</span><span class="ill">Illustration</span><div class="lock">🔒 Le résultat est à la semaine 3 👉</div></div><div class="trk"><input type="range" min="0" max="3" step="0.01" value="0"><span class="hand">👆</span><span class="goal"><img src="' + SEMIMG[3] + '" alt=""><i>🔒</i></span></div><div class="lb"><span class="on">Avant</span><span>Sem. 1</span><span>Sem. 2</span><span>Sem. 3 🎯</span></div><div class="cap"><b></b><span></span></div><div class="hint">👆 Glisse jusqu\'à la semaine 3 pour voir le résultat</div><small>Les résultats peuvent varier d\'une personne à l\'autre.</small></div>';
-bot(["Regarde comment le kit travaille 👇", { card: h }], function () {
+var h = '<div class="sld" style="position:relative"><h4>📅 Semaine après semaine</h4><div class="pic">' + SEMIMG.map(function (u, i) { return '<img src="' + u + '" alt="Barbe semaine ' + i + '" style="opacity:' + (i ? 0 : 1) + '">'; }).join("") + '<span class="wk">Avant</span><span class="ill">Illustration</span><div class="lock">🔒 Semaine 3 👉</div></div><div class="trk"><input type="range" min="0" max="3" step="0.01" value="0"><span class="hand">👆</span><span class="goal"><img src="' + SEMIMG[3] + '" alt=""><i>🔒</i></span></div><div class="lb"><span class="on">Avant</span><span>Sem. 1</span><span>Sem. 2</span><span>Sem. 3 🎯</span></div><div class="cap"><b></b><span></span></div><div class="hint">👆 Glisse</div><small>Le résultat varie selon chacun.</small></div>';
+bot([{ card: h }], function () {
 var c = chat.querySelectorAll(".sld"); c = c[c.length - 1];
 var rg = c.querySelector("input"), im = c.querySelectorAll(".pic img"), wk = c.querySelector(".wk"), lb = c.querySelectorAll(".lb span"), cb = c.querySelector(".cap b"), cs = c.querySelector(".cap span"), hint = c.querySelector(".hint"), hand = c.querySelector(".hand"), goal = c.querySelector(".goal"), lock = c.querySelector(".lock");
 var went = false;
-var HINT = ["👆 Glisse jusqu'à la semaine 3 pour voir le résultat", "👉 Continue, ça commence…", "🔥 Encore un peu, tu y es presque !", "😍 Voilà le résultat !"];
+var HINT = ["👆 Glisse", "👉 Continue", "🔥 Encore", "😍 Voilà !"];
 function set(v, user) {
 rg.value = v; rg.style.setProperty("--p", (v / 3 * 100) + "%");
 im.forEach(function (x, i) { x.style.opacity = i ? Math.min(1, Math.max(0, v - i + 1)) : 1; });
@@ -649,19 +690,20 @@ goal.classList.add("open"); hint.textContent = HINT[3]; hint.style.animation = "
 try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
 var pic = c.querySelector(".pic");
 ["🎉", "✨", "🔥", "👏", "✨", "🎉"].forEach(function (e, i) { var f = document.createElement("span"); f.className = "cf"; f.textContent = e; f.style.left = (15 + i * 14) + "%"; f.style.top = "60%"; f.style.setProperty("--x", ((i - 2.5) * 14) + "px"); f.style.animationDelay = (i * 0.06) + "s"; pic.appendChild(f); setTimeout(function () { f.remove(); }, 1600); });
-setTimeout(function () { bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); }, 1400);
+setTimeout(function () { bot(["Chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); }, 1400);
 }
 rg.addEventListener("input", function () { set(+rg.value, true); });
 set(0);
 /* si le client ne touche pas en 15 s, on continue quand même */
-setTimeout(function () { if (!went) { went = true; bot(["Le secret, c'est la régularité : chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); } }, 15000);
+setTimeout(function () { if (!went) { went = true; bot(["Chaque jour, sans sauter 💪🏾"], function () { prog(40); contenu(); }); } }, 15000);
 });
 }
 function contenu() {
-var P = [["huile", "Huile de pousse", "Elle aide ta barbe à pousser"], ["shampoing", "Shampoing", "Il lave ta barbe"], ["baume", "Baume", "Ta barbe devient douce"]];
-var h = '<div class="bx"><h4>📦 Voici ce que tu vas recevoir</h4><div class="bar"><i></i></div><div class="cnt">Ton kit se remplit : <b>0/3</b></div><div class="lst"></div><div class="scene"><button class="colis" aria-label="Ouvrir le colis"><span class="lid"></span><span class="corps">WillShop</span></button></div><div class="tap">👆 Touche le colis</div></div>';
+var P = [["huile", "Huile", ""], ["shampoing", "Shampoing", ""], ["baume", "Baume", ""]];
+var h = '<div class="bx"><h4>📦 Ton colis</h4><div class="bar"><i></i></div><div class="cnt"><b>0/3</b></div><div class="lst"></div><div class="scene"><button class="colis" aria-label="Ouvrir le colis"><span class="lid"></span><span class="corps">WillShop</span></button></div><div class="tap">👆 Touche</div></div>';
 bot([{ card: h }], function () {
 var all = chat.querySelectorAll(".bx"), c = all[all.length - 1];
+c.parentNode.classList.add("rescen");
 var colis = c.querySelector(".colis"), lst = c.querySelector(".lst"), bar = c.querySelector(".bar i"), num = c.querySelector(".cnt b"), tap = c.querySelector(".tap");
 var n = 0, busy = false, auto;
 function arme() { clearTimeout(auto); auto = setTimeout(ouvrir, 12000); }
@@ -670,23 +712,29 @@ if (busy || n >= 3 || !c.isConnected) return;
 busy = true; clearTimeout(auto);
 var p = P[n];
 colis.classList.remove("go"); void colis.offsetWidth; colis.classList.add("go", "open");
-lst.insertAdjacentHTML("beforeend", '<div class="lg l' + n + '"><i>' + (n + 1) + '</i><img src="' + M + p[0] + '.jpg" alt=""><span><b>' + p[1] + '</b><small>' + p[2] + '</small></span></div>');
+lst.insertAdjacentHTML("beforeend", '<div class="lg"><div class="im"><img src="' + M + p[0] + '-flacon.jpg" alt="' + p[1] + '"><i>' + (n + 1) + '</i></div><b>' + p[1] + '</b></div>');
 scroll();
 try { navigator.vibrate && navigator.vibrate(n === 2 ? [60, 60, 120] : 40); } catch (e) {}
 n++;
 bar.style.width = (n * 100 / 3) + "%"; num.textContent = n + "/3";
-if (n < 3) { tap.textContent = "👆 Touche encore"; setTimeout(function () { busy = false; }, 500); arme(); return; }
-c.classList.add("fini"); tap.textContent = "✅ Ton kit est complet";
+if (n < 3) { tap.textContent = "👆 Encore"; setTimeout(function () { busy = false; }, 500); arme(); return; }
+c.classList.add("fini"); tap.textContent = "✅ Complet";
 ["🎉", "✨", "🔥", "👏", "✨", "🎉"].forEach(function (e, i) { var f = document.createElement("span"); f.className = "cf"; f.textContent = e; f.style.left = (8 + i * 16) + "%"; f.style.animationDelay = (i * 0.06) + "s"; c.querySelector(".scene").appendChild(f); setTimeout(function () { f.remove(); }, 1800); });
 setTimeout(utiliser, 2200);
 }
 colis.onclick = ouvrir; arme(); scroll();
 });
 }
+/* Comment l'utiliser : 3 grandes images, l'une après l'autre */
+var USE = [["use-lave", "Lave", "Shampoing"], ["use-masse", "Masse", "Huile"], ["use-coiffe", "Coiffe", "Baume"]];
 function utiliser() {
-var g = [["shampoing", "Lave", "avec le shampoing"], ["huile", "Masse", "avec l’huile"], ["baume", "Coiffe", "avec le baume"]];
-var h = '<div class="bx use"><h4>🪮 Comment l’utiliser</h4><div class="lst">' + g.map(function (x, i) { return '<div class="lg" style="animation-delay:' + (0.2 + i * 0.6) + 's"><i>' + (i + 1) + '</i><img src="' + M + x[0] + '.jpg" alt=""><span><b>' + x[1] + '</b><small>' + x[2] + '</small></span></div>'; }).join("") + '</div></div>';
-bot([{ card: h }], function () { setTimeout(function () { bot(["💬 Et on te suit sur WhatsApp."], function () { setTimeout(zone, 700); }); }, 2600); });
+USE.forEach(function (x) { new Image().src = M + x[0] + ".jpg"; });
+bot(["3 gestes 👇"], function () {
+var h = '<div class="ug">' + USE.map(function (x, i) { return '<div class="g" style="animation-delay:' + (0.2 + i * 0.9) + 's"><div class="im"><img src="' + M + x[0] + '.jpg" alt="' + x[1] + ' ' + x[2] + '"><i>' + (i + 1) + '</i></div><b>' + x[1] + '</b><span>' + x[2] + '</span></div>'; }).join("") + '<small>🔍 Touche pour voir · Illustration</small></div>';
+var row = add('<div class="row rescen">' + AV + h + '</div>');
+agrandir(row.querySelectorAll(".ug img"), "Illustration");
+setTimeout(zone, 4500);
+});
 }
 function zone() {
 prog(45);
@@ -701,7 +749,7 @@ bot([r[1]], ouOu);
 }, "faq");
 }
 function ouOu() {
-ask(["À Ouaga", "Autre ville", "❓ J’ai une question"], function (a) {
+ask(["À Ouaga", "Autre ville", "❓ Question"], function (a) {
 if (/question/i.test(a)) return faq();
 S.zone = a === "À Ouaga" ? "ouaga" : "ville";
 px("VilleChoisie", { zone: S.zone }, true);
@@ -714,9 +762,9 @@ lieuStep();
 function lieuStep() {
 prog(52);
 var ouaga = S.zone === "ouaga";
-bot([ouaga ? "Tu es dans quel quartier de Ouaga ?" : "Tu es dans quelle ville ?"], function () {
+bot([ouaga ? "Ton quartier ?" : "Ta ville ?"], function () {
 dock.className = "";
-dock.innerHTML = '<div class="form"><input class="fld" id="flieu" placeholder="' + (ouaga ? "Ton quartier (ex : Pissy, Tampouy)" : "Ta ville (ex : Bobo, Koudougou)") + '" aria-label="' + (ouaga ? "Ton quartier" : "Ta ville") + '"><button class="cta" id="lieuok">Continuer</button></div>';
+dock.innerHTML = '<div class="form ligne"><input class="fld" id="flieu" placeholder="' + (ouaga ? "Ex : Pissy" : "Ex : Bobo") + '" aria-label="' + (ouaga ? "Ton quartier" : "Ta ville") + '"><button class="cta" id="lieuok">OK</button></div>';
 var f = document.getElementById("flieu");
 function ok() { var v = f.value.trim(); if (v.length < 2) { f.style.borderColor = "#B42335"; f.focus(); return; } S.lieu = v; dock.innerHTML = ""; me(v); track("Quartier"); setTimeout(jour, 250); }
 document.getElementById("lieuok").onclick = ok;
@@ -735,18 +783,18 @@ if (ouaga) return jourOuaga();
 var C = [];
 if (new Date().getUTCHours() < 18) C.push("Aujourd’hui"); /* heure de Ouaga */
 C.push("Demain", "Un autre jour");
-bot([ouaga ? "On te livre quel jour ?" : "On t’expédie ton kit quel jour ?"], function () {
+bot(["Envoi quel jour ?"], function () {
 ask(C, function (a) {
 if (a === "Un autre jour") return autreJour();
 S.day = a; track("Jour"); phoneStep();
-}, "");
+}, "trois");
 });
 }
 function jourOuaga() {
 var soir = new Date().getUTCHours() >= 18; /* heure de Ouaga */
 var A = soir ? "Demain matin" : "Aujourd’hui";
 var B = soir ? "Après-demain" : "Demain";
-bot(["On te livre quel jour ?<br>🎁 Livraison <b>offerte</b> à Ouaga.<br>✓ Tu paies quand tu reçois."], function () {
+bot(["Quel jour ?<br>🎁 Livraison <b>offerte</b><br>✓ Tu paies à la réception"], function () {
 ask([A, B], function (a) { S.day = a; track("Jour"); phoneStep(); }, "jr");
 });
 }
@@ -760,20 +808,20 @@ ask(L, function (j) { S.day = j; track("Jour"); phoneStep(); }, "days");
 
 /* Étape 3 */
 /* Les 3 offres : n = nom client, p = prix, sku = nom envoyé au Sheet (« Kit Barbe » dedans = le kit sort du stock) */
-var OF = [{ n: "Pack Premium (kit + tondeuse)", p: 10700, sku: "Kit Barbe + tondeuse" }, { n: "Kit Barbe complet", p: 8000, sku: "Kit Barbe" }, { n: "Huile de pousse seule", p: 5300, sku: "Huile barbe seule" }];
+var OF = [{ n: "Pack Premium (kit + tondeuse, couleur selon arrivage)", p: 10700, sku: "Kit Barbe + tondeuse" }, { n: "Kit Barbe complet", p: 8000, sku: "Kit Barbe" }, { n: "Huile de pousse seule", p: 5300, sku: "Huile barbe seule" }];
 function offre() {
 prog(80);
 var ouaga = S.zone === "ouaga";
 px("OffreVue", { zone: S.zone }, true);
 track("Offre vue");
-bot([ouaga ? "Choisis ton offre 👇" : "Choisis ton offre 👇<br><small>Expédition : 1 000 F</small>"], function () {
+bot([ouaga ? "Ton offre 👇" : "Ton offre 👇<br><small>Expédition : 1 000 F</small>"], function () {
 var img = function (n) { return '<img src="' + M + n + '.jpg" alt="">'; };
 var ic = function (e) { return '<i>' + e + '</i>'; };
 var box = function (i, cls, tag, pics, titre, ligne) { return '<button class="of ' + cls + '" data-i="' + i + '">' + (tag ? '<span class="otag">' + tag + '</span>' : '') + '<span class="pics">' + pics + '</span><span class="bas"><span class="tx"><b>' + titre + '</b><small>' + ligne + '</small></span><em>' + fmt(OF[i].p) + '</em></span></button>'; };
 dock.className = "offres";
 dock.innerHTML = '<div class="liste">' +
-box(0, "", "", img("kit") + ic("➕") + ic("✂️"), "Pack Premium", "Kit complet + tondeuse") +
-box(1, "best", "⭐ CONSEILLÉ", img("huile") + img("shampoing") + img("baume"), "Kit complet", "Shampoing + huile + baume") +
+box(0, "", "", img("kit") + ic("➕") + img("tondeuse-verte"), "Pack Premium", "Kit + tondeuse") +
+box(1, "best", "⭐ CONSEILLÉ", img("huile") + img("shampoing") + img("baume"), "Kit complet", "3 produits") +
 box(2, "", "", img("huile"), "Huile seule", "1 produit") +
 '</div><button class="cta" id="go" onclick="order()">' + WA_ICON + '<span id="gotxt"></span></button><p class="bot" id="bot"></p>';
 dock.querySelectorAll(".of").forEach(function (o) { o.onclick = function () { choisir(+o.dataset.i); }; });
@@ -785,7 +833,8 @@ function choisir(i) {
 S.of = i;
 dock.querySelectorAll(".of").forEach(function (o) { o.classList.toggle("sel", +o.dataset.i === i); });
 document.getElementById("gotxt").textContent = "Commander · " + fmt(total());
-document.getElementById("bot").textContent = S.zone === "ouaga" ? "✓ Tu paies à la livraison" : "✓ Vidéo de ton kit avant de payer";
+document.getElementById("bot").textContent = S.zone === "ouaga" ? "✓ Tu paies à la livraison" : "✓ Vidéo avant de payer";
+if (i === 0) document.getElementById("bot").insertAdjacentHTML("afterbegin", "<b>🎨 Couleur selon arrivage</b><br>");
 }
 function off() { return OF[S.of] || OF[1]; }
 function kits() { return off().n; }

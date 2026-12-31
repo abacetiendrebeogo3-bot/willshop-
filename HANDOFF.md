@@ -603,3 +603,7 @@ Même modèle que le Kit, livraison à 1 000 F. En attente de la vidéo d'Awa av
 - Barre « Promo / stock limité » enlevée. Pas de peigne offert (pas en stock).
 - Noms envoyés au Sheet : « Kit Barbe », « Kit Barbe + tondeuse », « Huile barbe seule ». Le pack sort 1 Kit Barbe du stock, la tondeuse n'est pas comptée. L'huile seule n'est reliée ni au stock ni aux caisses tant qu'elle n'est pas ajoutée dans Stock et Reglages.
 - `build_kit_barbe.py` est dépassé : modifier la page directement.
+
+## 31/12 soir — Tunnel Kit Barbe : horizontal et textes courts
+- Résultats, colis, mode d'emploi, jours et 3 offres côte à côte (3 colonnes). Textes réduits au minimum : garder courts.
+- Photos : `*-flacon.jpg` (colis), `use-*.jpg` (mode d'emploi, IA), `tondeuse-verte.jpg` (pack, couleur selon arrivage). `agrandir()` ouvre une photo en grand.
