@@ -674,6 +674,7 @@ const I_MAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const I_SPARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/></svg>';
 
 /* ---------- État ---------- */
+let memOk = false;
 let pPhoto = "", sample = null, cred = null, myName = "", realRole = null, drivers = [], stock = [], moves = [], stockPanel = null, remises = [], journal = [], agentInfo = null;
 let orders = [], visits = [], team = [], tasks = [];
 let loaded = false, visitsLoaded = false, teamLoaded = false, lastSync = null;
@@ -877,7 +878,7 @@ function applyData(d) {
     const pending = orders.filter(o => o.row >= 100000 && (nowTime - (o.date ? o.date.getTime() : 0)) < 1800000);
     const stillPending = pending.filter(po => !fetched.some(fo => fo.tel === po.tel && fo.produit === po.produit && Math.abs((fo.date || 0) - (po.date || 0)) < 120000));
     orders = [...stillPending, ...fetched];
-    drivers = d.drivers || []; if (d.livCfg) livCfg = d.livCfg; convOk = !!d.convOk;
+    drivers = d.drivers || []; if (d.livCfg) livCfg = d.livCfg; convOk = !!d.convOk; if (d.team) memOk = !!d.memOk;
     if (d.visits) { visits = d.visits.map(v => ({ date: parseDate(v[0]), produit: v[1] || "", step: v[3] || "Arrivée" })); visitsLoaded = true; }
     if (d.team) { team = d.team; teamLoaded = true; }
     if (d.stock) stock = d.stock;
@@ -1092,6 +1093,36 @@ async function addMember(nom, r, tel, pin) {
 async function setMember(m, p, okText) {
   try { await api("setMember", Object.assign({ nom: m.nom }, p)); toast(okText); load(true); }
   catch (e) { banner("Pas enregistré : " + esc(e.message)); }
+}
+
+// 31/12 : modifier ou supprimer quelqu'un de l'équipe
+function editMember(nom) {
+  const m = team.find(x => x.nom === nom); if (!m) return;
+  if (!memOk) return cvOpen(`<h2>Encore une étape</h2><p>Recolle le script Google (Apps Script), puis ferme et ouvre l'app.</p><button class="cv-x" data-cv="close">Fermer</button>`);
+  const liv = /livr/i.test(m.role), $ = id => document.getElementById(id);
+  cvOpen(`<h2>✏️ ${esc(m.nom)}</h2>
+    <label class="meta">Prénom${liv ? " (ne se change pas pour un livreur)" : ""}</label><input class="field" id="emNom" value="${esc(m.nom)}" ${liv ? "disabled" : ""}>
+    <label class="meta">Numéro</label><input class="field" id="emTel" type="tel" inputmode="numeric" value="${esc(m.tel)}">
+    <label class="meta">Nouveau code (vide = garder l'ancien)</label><input class="field" id="emPin" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password">
+    <button class="cv-sort" style="background:#2f7d3a;color:#fff;margin-top:10px" id="emOk">✅ Enregistrer</button>
+    <button class="cv-sort" style="background:#fff;color:#b3261e;border:2px solid #b3261e;margin-top:8px" id="emDel">🗑 Supprimer</button>
+    <button class="cv-x" data-cv="close">Annuler</button>`);
+  $("emOk").onclick = e => {
+    e.stopPropagation();
+    const nn = $("emNom").value.trim(), tel = $("emTel").value.trim(), pin = $("emPin").value.replace(/\D/g, "");
+    if (!nn) return toast("Écris le prénom");
+    if ($("emPin").value && pin.length < 4) return toast("Le code doit avoir au moins 4 chiffres");
+    cvClose(); setMember(m, Object.assign({ newNom: nn, tel }, pin ? { pin } : {}), "Enregistré ✓");
+  };
+  $("emDel").onclick = e => {
+    e.stopPropagation(); const b = e.currentTarget;
+    if (!b.dataset.sur) { b.dataset.sur = "1"; b.textContent = "Tu es sûr ? Touche encore pour supprimer"; return; }
+    cvClose(); delMember(m);
+  };
+}
+async function delMember(m) {
+  try { await api("delMember", { nom: m.nom }); team = team.filter(x => x !== m); render(); toast(m.nom + " supprimé"); load(true); }
+  catch (e) { banner("Pas supprimé : " + esc(e.message)); }
 }
 
 /* ---------- Connexion ---------- */
@@ -1968,6 +1999,7 @@ function renderTeam() {
       <div class="actions">
         ${m.nom !== myName ? `<a class="btn small pri" href="${esc(waLink(m.tel, invite(m)))}" target="_blank" rel="noopener">${I_WA} Inviter</a>` : ""}
         ${m.tel && m.nom !== myName ? `<a class="btn small" href="${esc(waLink(m.tel, ""))}" target="_blank" rel="noopener">${I_WA} Écrire</a>` : ""}
+        ${m.nom !== myName ? `<button class="btn small" data-medit="${esc(m.nom)}">✏️ Modifier</button>` : ""}
         ${m.nom !== myName ? `<button class="btn small ghost" data-member="${esc(m.nom)}" data-actif="${m.actif ? 0 : 1}">${m.actif ? "Désactiver" : "Réactiver"}</button>` : ""}
       </div>
       ${/livr/i.test(m.role) ? `<div class="stats"><span>À livrer <b>${toDo}</b></span><span>Livrées aujourd'hui <b>${done.length}</b></span><span>Encaissé <b>${F(done.reduce((s, o) => s + o.prix, 0))}</b></span><span>Échecs <b>${fails}</b></span></div>` : ""}
@@ -3743,6 +3775,7 @@ function bind() {
     img.onload = () => { const k = Math.min(1, 500 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); pPhoto = c.toDataURL("image/jpeg", .75); URL.revokeObjectURL(u); const pi = document.getElementById("pPhImg"); pi.src = pPhoto; pi.hidden = false; };
     img.src = u; };
   view.querySelectorAll("[data-pedit]").forEach(b => b.onclick = () => { const x = stock.find(y => y.produit === b.dataset.pedit); if (!x) return; document.getElementById("pNom").value = x.produit; document.getElementById("pSeuil").value = x.seuil || ""; document.getElementById("pAchat").value = x.achat || ""; document.getElementById("pVente").value = x.vente || ""; pPhoto = ""; const pi = document.getElementById("pPhImg"); if (x.photo) { pi.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(x.photo) + "&sz=w200"; pi.hidden = false; } else pi.hidden = true; document.getElementById("prodForm").scrollIntoView({ behavior: "smooth", block: "center" }); document.getElementById("pAchat").focus(); });
+  view.querySelectorAll("[data-medit]").forEach(b => b.onclick = () => editMember(b.dataset.medit));
   view.querySelectorAll("[data-member]").forEach(b => b.onclick = () => { const m = team.find(x => x.nom === b.dataset.member); if (m) { m.actif = b.dataset.actif === "1"; render(); setMember(m, { actif: m.actif }, m.nom + (m.actif ? " réactivé" : " désactivé")); } });
   const lo = document.getElementById("out"); if (lo) lo.onclick = () => logout("");
   const ms = document.getElementById("meSel"); if (ms) ms.onchange = () => { me = ms.value; store("ws_me", me); render(); };
@@ -4695,7 +4728,7 @@ async function pushAct(what) {
     const r = await api("pushTest"); if (!(r && r.ok)) toast("⚠️ Activé, mais le test n'est pas parti.");
   } catch (e) { toast("⚠️ " + (e.message || "Erreur")); }
 }
-const APP_V = 208; // même numéro que willshop-vN dans sw.js
+const APP_V = 209; // même numéro que willshop-vN dans sw.js
 /* ---------- Actions de l'assistant : il propose, l'humain confirme ---------- */
 const normTxt = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 function aiFindStock(name) {

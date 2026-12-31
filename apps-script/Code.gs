@@ -3513,7 +3513,7 @@ function api(action, cred, p) {
     var out = rows.map(function (r, i) { return { row: i + 2, v: r }; });
     if (role === "driver") out = out.filter(function (x) { return x.v[14] === me.nom; });
     var t = team_();
-    var res = { convOk: 1, livCfg: caisCfg_(), rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
+    var res = { convOk: 1, memOk: 1, livCfg: caisCfg_(), rows: out, drivers: t.filter(function (m) { return /livr/i.test(m.role) && m.actif; }).map(function (m) { return m.nom; }) };
     if (role !== "driver") res.stock = stockRows_().map(function (x) { return { produit: x.produit, stock: x.stock, seuil: x.seuil, achat: role === "ceo" ? x.achat : 0, vente: x.vente, maj: x.maj, photo: x.photo }; });
     var rem = remises_();
     if (role === "driver") res.remises = rem.filter(function (x) { return x.livreur === me.nom; }).slice(-10);
@@ -3716,7 +3716,32 @@ function api(action, cred, p) {
     if (!m) throw new Error("Membre introuvable");
     var tsh = ss_().getSheetByName("Équipe");
     if (p.actif !== undefined) tsh.getRange(m.row, 4).setValue(p.actif ? "Oui" : "Non");
+    // 31/12 : modifier le prénom et le numéro. Le nom d'un livreur ne change pas : ses livraisons et son argent sont à ce nom.
+    var nn = String(p.newNom || "").trim().slice(0, 60);
+    if (nn && nn !== m.nom) {
+      if (m.nom === me.nom) throw new Error("Tu ne peux pas changer ton propre nom");
+      if (/livr/i.test(m.role)) throw new Error("Le nom d'un livreur ne se change pas : ses livraisons sont à ce nom");
+      if (team_().some(function (x) { return x.row !== m.row && x.nom.toLowerCase() === nn.toLowerCase(); })) throw new Error("Ce nom existe déjà");
+      tsh.getRange(m.row, 1).setValue(nn);
+    }
+    if (p.tel !== undefined) tsh.getRange(m.row, 3).setValue(p.tel ? "'" + String(p.tel).slice(0, 25) : "");
     if (p.pin) tsh.getRange(m.row, 5).setValue("'" + String(p.pin).replace(/\D/g, "").slice(0, 8));
+    return { ok: true };
+  }
+  if (action === "delMember") { // 31/12 : supprimer quelqu'un ; ses anciennes commandes restent
+    if (role !== "ceo") throw new Error("Réservé à la direction");
+    var dm = team_().filter(function (x) { return x.nom === p.nom; })[0];
+    if (!dm) throw new Error("Membre introuvable");
+    if (dm.nom === me.nom || roleOf_(dm.role) === "ceo") throw new Error("La Direction ne peut pas être supprimée");
+    if (roleOf_(dm.role) === "driver") {
+      var oc = ss_().getSheetByName("Commandes"), on = oc.getLastRow();
+      var rs = on < 2 ? [] : oc.getRange(2, 1, on - 1, Math.min(29, oc.getMaxColumns())).getDisplayValues();
+      var dd = {}; try { dd = JSON.parse(PropertiesService.getScriptProperties().getProperty("LIV_DETTE") || "{}"); } catch (e) {}
+      if (rs.some(function (r) { return (r[14] === dm.nom && /^(confirm|en livr|reprog)/i.test(r[8])) || (r[19] === dm.nom && r[18] && !r[20]); }) || (dd[dm.nom] && dd[dm.nom].m > 0))
+        throw new Error(dm.nom + " a encore des livraisons ou de l'argent à toi. Règle ça d'abord, ou touche Désactiver.");
+    }
+    ss_().getSheetByName("Équipe").deleteRow(dm.row);
+    journal_(me.nom, "Membre supprimé : " + dm.nom, "", "", "");
     return { ok: true };
   }
   if (action === "remise") {

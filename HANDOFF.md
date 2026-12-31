@@ -3,6 +3,11 @@
 > Donne ce fichier en premier à l'outil : « Lis HANDOFF.md, puis fais [ta demande] ».
 > Langue de travail : français. Le patron s'appelle Wilfried. La boutique est à Ouagadougou (Burkina Faso).
 
+## 31/12 : Équipe, Modifier et Supprimer (v209)
+- Fiche Équipe : « ✏️ Modifier » (prénom, numéro, code) et « 🗑 Supprimer » (deux touches). Actions Code.gs `setMember` (newNom, tel) et `delMember`.
+- Nom d'un livreur non modifiable ; livreur avec livraisons ou argent en attente non supprimable ; Direction protégée.
+- **Code.gs à recoller + nouvelle version** (sinon le bouton affiche « Encore une étape »).
+
 ## 31/12 : écran commerciale simplifié (v208)
 - Barre du bas : Aujourd'hui + Commandes (WhatsApp, Clients, Assistant retirés pour ce rôle).
 - `renderDay` : 5 cases (Confirmer, Relancer, Envoyer au livreur, Suivre les clients, Mes tâches), puis un client à la fois (`comCarte`, `bindCom`). Croquis : artifact dcacc0fe-301d-41ec-bab6-0d1bc4e3dabc.
